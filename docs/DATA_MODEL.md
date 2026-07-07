@@ -1,6 +1,6 @@
-# Planowany model danych
+# Model danych
 
-Etap 1 nie tworzy jeszcze kolekcji PocketBase. Ten dokument opisuje docelowy model dla kolejnych etapów.
+Etap 3 tworzy pierwsze kolekcje PocketBase: `users`, `households` i `household_members`. Pozostałe kolekcje są nadal planem dla kolejnych etapów.
 
 ## users
 
@@ -13,6 +13,8 @@ Najważniejsze pola:
 * pola auth zarządzane przez PocketBase
 
 Użytkownik nie jest hardcodowany w logice aplikacji.
+
+W etapie 3 konta użytkowników są tworzone ręcznie w panelu PocketBase przez superusera. Publiczna rejestracja nie jest włączona.
 
 ## households
 
@@ -30,6 +32,8 @@ Relacje:
 * ma wielu członków przez `household_members`
 * ma pokoje, kategorie, zadania, wykonania i cele tygodniowe
 
+W etapie 3 użytkownik tworzy pierwsze gospodarstwo po zalogowaniu i zostaje jego ownerem.
+
 ## household_members
 
 Członkostwo użytkownika w gospodarstwie.
@@ -44,6 +48,8 @@ Najważniejsze pola:
 Relacje:
 
 * łączy `users` z `households`
+
+W etapie 3 dodanie kolejnych członków odbywa się ręcznie w panelu PocketBase.
 
 ## rooms
 

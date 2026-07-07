@@ -1,6 +1,6 @@
 # Roadmapa HomeScore
 
-## Etap 1 - Szkielet projektu i dev runner
+## Etap 1 - Szkielet projektu i dev runner - zrobione
 
 * Struktura repo.
 * Frontend React/Vite/TypeScript.
@@ -11,7 +11,7 @@
 * Minimalny ekran startowy.
 * Brak auth i brak logiki biznesowej.
 
-## Etap 2 - Stabilne uruchamianie dev i bazowy layout aplikacji
+## Etap 2 - Stabilne uruchamianie dev i bazowy layout aplikacji - zrobione
 
 * Sprawdzenie, że projekt uruchamia się czysto w WSL.
 * Bazowy layout mobile-first.
@@ -21,7 +21,7 @@
 * Prostszy layout desktopowy.
 * Nadal bez CRUD i bez auth, chyba że będzie to konieczne do przygotowania tras.
 
-## Etap 3 - PocketBase auth i gospodarstwo domowe
+## Etap 3 - PocketBase auth i gospodarstwo domowe - zrobione
 
 * Logowanie użytkowników.
 * Rejestracja albo ręczne tworzenie kont.
@@ -30,6 +30,8 @@
 * Ochrona tras.
 * Logout.
 * Brak hardcodowania Bartka i Martyny w logice aplikacji.
+* Konta użytkowników tworzone ręcznie w PocketBase.
+* Pierwsze gospodarstwo tworzone w aplikacji po pierwszym logowaniu.
 
 ## Etap 4 - Model danych i kolekcje PocketBase
 

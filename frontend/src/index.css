@@ -2,6 +2,7 @@
 
 :root {
   --color-primary: #0a0a0a;
+  --color-primary-disabled: #e5e5e5;
   --color-ink: #0a0a0a;
   --color-body: #3a3a3a;
   --color-body-strong: #1a1a1a;
@@ -16,6 +17,7 @@
   --color-brand-lavender: #b8a4ed;
   --color-brand-peach: #ffb084;
   --color-brand-ochre: #e8b94a;
+  --color-error: #ef4444;
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
@@ -52,6 +54,14 @@ select {
   font: inherit;
 }
 
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -75,6 +85,13 @@ a {
   gap: var(--space-md);
   width: min(100%, 1120px);
   margin: 0 auto var(--space-lg);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-xs);
 }
 
 .eyebrow,
@@ -128,6 +145,7 @@ h3 {
 .pb-pill {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   min-height: 44px;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-sm);
@@ -138,6 +156,12 @@ h3 {
   font-size: 13px;
   line-height: 1.4;
   white-space: nowrap;
+}
+
+.pb-pill strong {
+  overflow: hidden;
+  max-width: 160px;
+  text-overflow: ellipsis;
 }
 
 .pb-pill span {
@@ -263,6 +287,124 @@ h3 {
   height: 24px;
 }
 
+.brand-lockup img {
+  display: block;
+  width: min(100%, 180px);
+  height: auto;
+}
+
+.auth-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: var(--space-lg) var(--space-md);
+  background: var(--color-canvas);
+}
+
+.auth-card {
+  display: grid;
+  width: min(100%, 520px);
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-soft);
+}
+
+.auth-card p {
+  color: var(--color-body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.auth-form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.auth-form label {
+  display: grid;
+  gap: var(--space-xs);
+  color: var(--color-body-strong);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.auth-form .checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 500;
+}
+
+.checkbox-field input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--color-brand-lavender);
+}
+
+.auth-form input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px var(--space-md);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.auth-form input:not([type='checkbox']):focus {
+  border-color: var(--color-ink);
+  outline: none;
+}
+
+.form-error {
+  color: var(--color-error);
+}
+
+.primary-button,
+.text-button,
+.icon-button {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.primary-button {
+  padding: 12px 20px;
+  background: var(--color-primary);
+  color: var(--color-on-dark);
+}
+
+.primary-button:disabled {
+  background: var(--color-primary-disabled);
+  color: var(--color-muted);
+}
+
+.text-button {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.icon-button {
+  display: grid;
+  width: 44px;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+
 .mobile-nav {
   position: fixed;
   right: max(var(--space-xs), env(safe-area-inset-right));
@@ -355,6 +497,10 @@ h3 {
   }
 
   .app-frame {
+    padding: var(--space-xl);
+  }
+
+  .auth-card {
     padding: var(--space-xl);
   }
 

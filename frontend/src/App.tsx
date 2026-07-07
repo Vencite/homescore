@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import {
   CalendarDays,
   Clock3,
@@ -6,12 +13,22 @@ import {
   Home,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   MapPinned,
   Settings,
   Zap,
   type LucideProps,
 } from 'lucide-react'
-import { pocketBaseUrl } from './lib/pocketbase'
+import { pocketBaseUrl, pb } from './lib/pocketbase'
+import {
+  createHousehold,
+  loadSession,
+  login,
+  logout,
+  refreshAuth,
+  shouldKeepStoredAuth,
+  type SessionState,
+} from './lib/homescore'
 
 type AppRoute = {
   path: string
@@ -91,7 +108,7 @@ const routes: AppRoute[] = [
     title: 'Ustawienia',
     eyebrow: 'Konfiguracja',
     summary: 'Miejsce na ustawienia gospodarstwa, pomieszczeń i użytkowników.',
-    emptyState: 'Auth i ustawienia kont pojawią się po etapie PocketBase auth.',
+    emptyState: 'Konta i gospodarstwo są już podłączone. Ustawienia struktury zadań pojawią się później.',
     accent: 'lavender',
     icon: Settings,
   },
@@ -103,12 +120,45 @@ function getCurrentPath() {
 
 function App() {
   const [path, setPath] = useState(getCurrentPath)
+  const [session, setSession] = useState<SessionState | null>(null)
+  const [isBooting, setIsBooting] = useState(true)
 
   useEffect(() => {
     const handlePopState = () => setPath(getCurrentPath())
     window.addEventListener('popstate', handlePopState)
 
     return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    let isActive = true
+
+    const boot = async () => {
+      if (pb.authStore.isValid && !shouldKeepStoredAuth()) {
+        pb.authStore.clear()
+      }
+
+      await refreshAuth()
+      const nextSession = await loadSession()
+
+      if (isActive) {
+        setSession(nextSession)
+        setIsBooting(false)
+      }
+    }
+
+    boot().catch(() => {
+      pb.authStore.clear()
+
+      if (isActive) {
+        setSession(null)
+        setIsBooting(false)
+      }
+    })
+
+    return () => {
+      isActive = false
+    }
   }, [])
 
   const activeRoute = useMemo(
@@ -125,25 +175,58 @@ function App() {
     setPath(nextPath)
   }
 
+  const reloadSession = async () => {
+    setSession(await loadSession())
+  }
+
+  if (isBooting) {
+    return <AuthShell title="Ładowanie" summary="Sprawdzam sesję HomeScore." />
+  }
+
+  if (!session) {
+    return (
+      <LoginScreen
+        onLoggedIn={async () => {
+          await reloadSession()
+        }}
+      />
+    )
+  }
+
+  if (!session.household) {
+    return <HouseholdSetup session={session} onCreated={reloadSession} />
+  }
+
   return (
     <div className="app-shell">
       <aside className="desktop-sidebar" aria-label="Główna nawigacja">
-        <div className="brand-lockup">
-          <Home aria-hidden="true" />
-          <span>HomeScore</span>
-        </div>
+        <BrandLockup />
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
       </aside>
 
       <div className="app-frame">
         <header className="top-bar">
           <div>
-            <p className="eyebrow">HomeScore</p>
+            <p className="eyebrow">{session.household.name}</p>
             <h1>{activeRoute.title}</h1>
           </div>
-          <div className="pb-pill" title={pocketBaseUrl}>
-            <span>PB</span>
-            <strong>dev</strong>
+          <div className="top-actions">
+            <div className="pb-pill" title={pocketBaseUrl}>
+              <span>PB</span>
+              <strong>{session.user.name || session.user.email}</strong>
+            </div>
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Wyloguj"
+              title="Wyloguj"
+              onClick={() => {
+                logout()
+                setSession(null)
+              }}
+            >
+              <LogOut aria-hidden="true" />
+            </button>
           </div>
         </header>
 
@@ -162,19 +245,180 @@ function App() {
           <section className="placeholder-grid" aria-label="Status widoku">
             <article className="info-card">
               <ListChecks aria-hidden="true" />
-              <h3>Placeholder etapu 2</h3>
+              <h3>Placeholder etapu 3</h3>
               <p>{activeRoute.emptyState}</p>
             </article>
             <article className="info-card">
               <Home aria-hidden="true" />
-              <h3>PocketBase</h3>
-              <p>Panel admina działa osobno pod adresem /_/ na porcie 8090.</p>
+              <h3>Gospodarstwo</h3>
+              <p>Jesteś zalogowany w gospodarstwie {session.household.name}. Zadania i historia pojawią się w kolejnych etapach.</p>
             </article>
           </section>
         </main>
       </div>
 
       <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="mobile" />
+    </div>
+  )
+}
+
+function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(true)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      await login(email, password, remember)
+      await onLoggedIn()
+    } catch {
+      setError('Nie udało się zalogować. Sprawdź email i hasło.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <AuthShell
+      title="HomeScore"
+      summary="Zaloguj się kontem utworzonym ręcznie w panelu PocketBase."
+    >
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label>
+          Email
+          <input
+            autoComplete="email"
+            inputMode="email"
+            name="email"
+            required
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label>
+          Hasło
+          <input
+            autoComplete="current-password"
+            name="password"
+            required
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        <label className="checkbox-field">
+          <input
+            checked={remember}
+            type="checkbox"
+            onChange={(event) => setRemember(event.target.checked)}
+          />
+          Zapamiętaj logowanie
+        </label>
+        {error ? <p className="form-error">{error}</p> : null}
+        <button className="primary-button" disabled={isSubmitting} type="submit">
+          {isSubmitting ? 'Logowanie...' : 'Zaloguj'}
+        </button>
+      </form>
+    </AuthShell>
+  )
+}
+
+function HouseholdSetup({
+  session,
+  onCreated,
+}: {
+  session: SessionState
+  onCreated: () => Promise<void>
+}) {
+  const [name, setName] = useState('Dom')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      await createHousehold(name, session.user)
+      await onCreated()
+    } catch {
+      setError('Nie udało się utworzyć gospodarstwa.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <AuthShell
+      title="Utwórz gospodarstwo"
+      summary="To będzie wspólny kontekst dla użytkowników, zadań i historii."
+    >
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label>
+          Nazwa gospodarstwa
+          <input
+            autoComplete="organization"
+            name="household"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        {error ? <p className="form-error">{error}</p> : null}
+        <button className="primary-button" disabled={isSubmitting} type="submit">
+          {isSubmitting ? 'Tworzenie...' : 'Utwórz gospodarstwo'}
+        </button>
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => {
+            logout()
+            window.location.reload()
+          }}
+        >
+          Wyloguj
+        </button>
+      </form>
+    </AuthShell>
+  )
+}
+
+function AuthShell({
+  title,
+  summary,
+  children,
+}: {
+  title: string
+  summary: string
+  children?: ReactNode
+}) {
+  return (
+    <main className="auth-shell">
+      <section className="auth-card">
+        <BrandLockup />
+        <div>
+          <p className="eyebrow">Prywatna aplikacja</p>
+          <h1>{title}</h1>
+          <p>{summary}</p>
+        </div>
+        {children}
+      </section>
+    </main>
+  )
+}
+
+function BrandLockup() {
+  return (
+    <div className="brand-lockup">
+      <img alt="HomeScore" src="/brand/homescore_logo_horizontal.svg" />
     </div>
   )
 }

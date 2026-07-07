@@ -295,6 +295,7 @@ Current durable preferences:
 * Keep implementation changes surgical.
 * Avoid speculative abstractions.
 * Prefer direct, concise, technical communication.
+* Do not spend agent usage on visual/manual browser checks that the user can easily perform as a non-technical reviewer. Provide a short manual checklist instead, unless automated visual verification is explicitly requested or the issue cannot be checked reliably by the user.
 
 ## Project Learnings
 

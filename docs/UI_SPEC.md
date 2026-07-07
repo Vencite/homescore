@@ -82,6 +82,8 @@ Docelowo zawiera ustawienia gospodarstwa, użytkowników, kategorii, pomieszcze�
 
 ## Logowanie
 
-Logowanie pojawi się w późniejszym etapie przez PocketBase auth.
+Etap 3 dodaje prosty ekran logowania przez PocketBase auth.
 
-Etap 2 nie zawiera logowania ani ochrony tras.
+Ekran logowania ma opcję `Zapamiętaj logowanie`. Zaznaczona opcja utrzymuje sesję po zamknięciu karty, a odznaczona ogranicza ją do bieżącej karty.
+
+Jeśli użytkownik nie ma jeszcze gospodarstwa, aplikacja pokazuje ekran utworzenia pierwszego gospodarstwa. Po zalogowaniu istniejące trasy są chronione i nadal pokazują placeholdery widoków.

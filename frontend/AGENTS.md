@@ -15,7 +15,8 @@ React/Vite frontend for the HomeScore web app.
 * Use React + Vite + TypeScript.
 * Use Tailwind, shadcn/ui-compatible structure, Radix UI primitives, and lucide-react.
 * Communicate with PocketBase through the official PocketBase JavaScript SDK.
-* Do not implement auth, CRUD, recommendations, history, scoring, or PocketBase collections until the matching roadmap stage.
+* Auth is implemented through PocketBase `users`.
+* Do not implement task CRUD, recommendations, history, scoring, or additional PocketBase collections until the matching roadmap stage.
 
 ## Work Guidance
 
@@ -28,6 +29,7 @@ React/Vite frontend for the HomeScore web app.
 * Run `npm run typecheck`.
 * Run `npm run lint`.
 * Run `npm run build`.
+* For visual/layout checks, give the user a concise manual browser checklist instead of running screenshots/headless visual tests, unless explicitly requested.
 
 ## Child DOX Index
 

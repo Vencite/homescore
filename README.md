@@ -2,7 +2,7 @@
 
 HomeScore to prywatna, self-hosted aplikacja webowa do domowych obowiązków, punktów i historii wykonania zadań. Ma zastąpić ręczny arkusz i docelowo pomagać wybrać, co najbardziej warto zrobić teraz.
 
-Obecny etap zawiera szkielet projektu, dev runner, PocketBase w Dockerze oraz bazowy layout z placeholderami widoków. Nie ma jeszcze logowania, CRUD zadań, historii, punktacji ani rekomendacji.
+Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, podstawowy model gospodarstwa domowego oraz bazowy layout z placeholderami widoków. Nie ma jeszcze CRUD zadań, historii, punktacji ani rekomendacji.
 
 ## Szybki start
 
@@ -43,7 +43,7 @@ API health check jest dostępny pod `http://localhost:8090/api/health`.
 
 ### Pierwsze logowanie do PocketBase
 
-PocketBase ma osobny panel administracyjny. To nie jest jeszcze logowanie do aplikacji HomeScore.
+PocketBase ma osobny panel administracyjny. To jest konto techniczne superusera, inne niż konto użytkownika HomeScore.
 
 1. Uruchom środowisko:
 
@@ -67,7 +67,22 @@ docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 
 6. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
 
-Na etapie 2 nie twórz jeszcze kolekcji ani kont użytkowników HomeScore. Kolekcje i auth aplikacji są zaplanowane na późniejsze etapy.
+Po starcie PocketBase uruchamia migracje z `pocketbase/pb_migrations/`. Po etapie 3 panel powinien zawierać kolekcje `users`, `households` i `household_members`.
+
+### Użytkownicy HomeScore
+
+Konta użytkowników aplikacji tworzy się ręcznie w panelu PocketBase:
+
+1. Zaloguj się jako superuser pod `http://localhost:8090/_/`.
+2. Wejdź w kolekcję `users`.
+3. Utwórz rekord użytkownika z emailem, hasłem i opcjonalnym polem `name`.
+4. Zaloguj się tym emailem i hasłem w frontendzie HomeScore.
+
+Jeśli użytkownik nie ma jeszcze gospodarstwa, frontend pokaże ekran utworzenia pierwszego gospodarstwa. Osoba, która je utworzy, dostaje rolę `owner` w `household_members`.
+
+Checkbox `Zapamiętaj logowanie` zostawia sesję w przeglądarce po zamknięciu karty. Bez zaznaczenia sesja działa tylko w bieżącej karcie.
+
+Dodanie kolejnej osoby w etapie 3 jest ręczne: superuser tworzy konto w `users`, a następnie rekord w `household_members` dla istniejącego gospodarstwa. Formularze zaproszeń i publiczna rejestracja nie są częścią tego etapu.
 
 Dane PocketBase są trzymane lokalnie w:
 
@@ -113,6 +128,7 @@ npm run build
 
 ```bash
 docker compose config
+docker compose exec pocketbase /pb/pocketbase migrate up
 ```
 
 ## Struktura
@@ -126,7 +142,7 @@ dev.sh         główny skrypt dev dla WSL
 
 ## Trasy aplikacji
 
-Etap 2 zawiera placeholdery:
+Etap 3 zawiera chronione placeholdery:
 
 * `/` - Dzisiaj
 * `/zalegle` - Zaległe

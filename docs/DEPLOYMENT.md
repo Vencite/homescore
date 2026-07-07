@@ -18,7 +18,7 @@ Skrypt startuje PocketBase i frontend oraz wypisuje adresy usług.
 
 ## Docker Compose
 
-Obecny Compose zawiera tylko usługę PocketBase.
+Obecny Compose zawiera tylko usługę PocketBase. Frontend działa lokalnie przez Vite.
 
 ```bash
 docker compose up -d pocketbase
@@ -45,7 +45,7 @@ Endpointy PocketBase w dev:
 
 ## PocketBase admin
 
-PocketBase admin jest osobnym panelem technicznym. W etapie 2 nie jest jeszcze połączony z logowaniem do aplikacji HomeScore.
+PocketBase admin jest osobnym panelem technicznym. Konto superusera PocketBase nie jest kontem użytkownika HomeScore.
 
 Pierwsze wejście:
 
@@ -59,7 +59,13 @@ Pierwsze wejście:
 docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 ```
 
-Nie twórz jeszcze kolekcji aplikacyjnych. Model danych i reguły dostępu zaczynają się w późniejszych etapach.
+Po etapie 3 migracje tworzą kolekcje aplikacyjne `users`, `households` i `household_members`. Jeśli panel admina jest pusty poza kolekcjami systemowymi, sprawdź logi kontenera i uruchom ręcznie:
+
+```bash
+docker compose exec pocketbase /pb/pocketbase migrate up
+```
+
+Konta HomeScore tworzy się ręcznie w kolekcji `users`. Pierwsze gospodarstwo użytkownik tworzy po zalogowaniu w aplikacji.
 
 ## Dane PocketBase
 
@@ -70,6 +76,12 @@ pocketbase/pb_data/
 ```
 
 Katalog nie jest wersjonowany.
+
+Migracje są wersjonowane w:
+
+```text
+pocketbase/pb_migrations/
+```
 
 ## Homelab
 

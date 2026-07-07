@@ -8,4 +8,5 @@ services:
       - "${POCKETBASE_PORT:-8090}:8080"
     volumes:
       - ./pocketbase/pb_data:/pb/pb_data
+      - ./pocketbase/pb_migrations:/pb/pb_migrations
     restart: unless-stopped

@@ -10,7 +10,6 @@ frontend/dist/
 frontend/.vite/
 
 pocketbase/pb_data/
-pocketbase/pb_migrations/
 pocketbase/pb_hooks/
 graphify-out/
 marketing_files/

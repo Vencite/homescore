@@ -43,6 +43,23 @@ Endpointy PocketBase w dev:
 * Admin UI: `http://localhost:8090/_/`
 * Root `http://localhost:8090/` może zwracać 404 i nie jest używany jako ekran startowy.
 
+## PocketBase admin
+
+PocketBase admin jest osobnym panelem technicznym. W etapie 2 nie jest jeszcze połączony z logowaniem do aplikacji HomeScore.
+
+Pierwsze wejście:
+
+1. Uruchom `./dev.sh`.
+2. Otwórz `http://localhost:8090/_/`.
+3. Przy pierwszym uruchomieniu utwórz konto superusera w panelu instalacyjnym.
+4. Alternatywnie utwórz superusera z terminala:
+
+```bash
+docker compose exec pocketbase /pb/pocketbase superuser create EMAIL HASLO
+```
+
+Nie twórz jeszcze kolekcji aplikacyjnych. Model danych i reguły dostępu zaczynają się w późniejszych etapach.
+
 ## Dane PocketBase
 
 Dane są lokalnie w:

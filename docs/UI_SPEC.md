@@ -9,6 +9,22 @@ UI HomeScore jest po polsku, mobile-first i ma trzymać się `DESIGN-clay.md`.
 * Główne akcje muszą być łatwe do użycia jedną ręką.
 * Aplikacja ma pomagać wybrać zadanie, nie tylko wyświetlać tabelę.
 
+## Etap 2
+
+Etap 2 zawiera tylko bazowy shell aplikacji, routing i placeholdery widoków.
+
+Trasy:
+
+* `/` - Dzisiaj
+* `/zalegle` - Zaległe
+* `/szybkie-punkty` - Szybkie punkty
+* `/pomieszczenia` - Pomieszczenia
+* `/tydzien` - Tydzień
+* `/historia` - Historia
+* `/ustawienia` - Ustawienia
+
+Na mobile używana jest dolna nawigacja. Na desktopie używany jest prostszy układ z boczną nawigacją.
+
 ## Dzisiaj
 
 Widok startowy aplikacji po zalogowaniu w późniejszych etapach.

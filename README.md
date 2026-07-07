@@ -2,7 +2,7 @@
 
 HomeScore to prywatna, self-hosted aplikacja webowa do domowych obowiązków, punktów i historii wykonania zadań. Ma zastąpić ręczny arkusz i docelowo pomagać wybrać, co najbardziej warto zrobić teraz.
 
-Etap 1 zawiera tylko szkielet projektu: frontend React/Vite/TypeScript, PocketBase w Dockerze, konfigurację dev i dokumentację. Nie ma jeszcze logowania, CRUD zadań, historii, punktacji ani rekomendacji.
+Obecny etap zawiera szkielet projektu, dev runner, PocketBase w Dockerze oraz bazowy layout z placeholderami widoków. Nie ma jeszcze logowania, CRUD zadań, historii, punktacji ani rekomendacji.
 
 ## Szybki start
 
@@ -40,6 +40,33 @@ docker compose up -d pocketbase
 Panel administracyjny jest dostępny pod `http://localhost:8090/_/`.
 
 API health check jest dostępny pod `http://localhost:8090/api/health`.
+
+### Pierwsze logowanie do PocketBase
+
+PocketBase ma osobny panel administracyjny. To nie jest jeszcze logowanie do aplikacji HomeScore.
+
+1. Uruchom środowisko:
+
+```bash
+./dev.sh
+```
+
+2. Otwórz panel:
+
+```text
+http://localhost:8090/_/
+```
+
+3. Jeśli to pierwsze uruchomienie, utwórz konto superusera w panelu instalacyjnym.
+4. Jeśli chcesz utworzyć superusera z terminala, użyj:
+
+```bash
+docker compose exec pocketbase /pb/pocketbase superuser create EMAIL HASLO
+```
+
+5. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
+
+Na etapie 2 nie twórz jeszcze kolekcji ani kont użytkowników HomeScore. Kolekcje i auth aplikacji są zaplanowane na późniejsze etapy.
 
 Dane PocketBase są trzymane lokalnie w:
 
@@ -91,3 +118,15 @@ pocketbase/    Dockerfile i lokalne dane PocketBase
 docs/          specyfikacja produktu, roadmapa i notatki techniczne
 dev.sh         główny skrypt dev dla WSL
 ```
+
+## Trasy aplikacji
+
+Etap 2 zawiera placeholdery:
+
+* `/` - Dzisiaj
+* `/zalegle` - Zaległe
+* `/szybkie-punkty` - Szybkie punkty
+* `/pomieszczenia` - Pomieszczenia
+* `/tydzien` - Tydzień
+* `/historia` - Historia
+* `/ustawienia` - Ustawienia

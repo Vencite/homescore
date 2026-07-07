@@ -12,7 +12,7 @@ PocketBase runtime files for local development and future migrations/hooks.
 ## Local Contracts
 
 * Keep PocketBase as the backend/auth/database/storage service.
-* Do not add collections, migrations, hooks, or auth logic in Etap 1.
+* Do not add collections, migrations, hooks, or auth logic until the matching roadmap stage.
 * Keep `pb_data` local and untracked.
 
 ## Work Guidance

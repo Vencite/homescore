@@ -37,6 +37,12 @@ docker compose down
 
 Porty można nadpisać przez `.env`.
 
+Endpointy PocketBase w dev:
+
+* API health: `http://localhost:8090/api/health`
+* Admin UI: `http://localhost:8090/_/`
+* Root `http://localhost:8090/` może zwracać 404 i nie jest używany jako ekran startowy.
+
 ## Dane PocketBase
 
 Dane są lokalnie w:

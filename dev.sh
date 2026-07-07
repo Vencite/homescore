@@ -44,11 +44,12 @@ fi
 
 echo
 echo "HomeScore dev"
-echo "Frontend:   http://localhost:$FRONTEND_PORT"
-echo "PocketBase: http://localhost:$POCKETBASE_PORT"
+echo "Frontend:         http://localhost:$FRONTEND_PORT"
+echo "PocketBase API:   http://localhost:$POCKETBASE_PORT/api/health"
+echo "PocketBase admin: http://localhost:$POCKETBASE_PORT/_/"
 echo
 echo "Ctrl+C zatrzymuje frontend. PocketBase zatrzymasz: docker compose down"
 echo
 
 cd "$FRONTEND_DIR"
-exec npm run dev -- --host 127.0.0.1 --port "$FRONTEND_PORT"
+exec npm run dev -- --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort

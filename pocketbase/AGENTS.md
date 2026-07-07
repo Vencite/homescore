@@ -23,7 +23,7 @@ PocketBase runtime files for local development and future migrations/hooks.
 ## Verification
 
 * Run `docker compose config` after Compose or Dockerfile edits.
-* For runtime changes, start PocketBase and check `http://localhost:8090`.
+* For runtime changes, start PocketBase and check `http://localhost:8090/api/health` and `http://localhost:8090/_/`.
 
 ## Child DOX Index
 

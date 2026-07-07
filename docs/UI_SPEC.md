@@ -22,6 +22,9 @@ Trasy:
 * `/tydzien` - Tydzień
 * `/historia` - Historia
 * `/ustawienia` - Ustawienia
+* `/ustawienia/zadania` - Katalog zadań
+* `/ustawienia/pomieszczenia` - Zarządzanie pomieszczeniami
+* `/ustawienia/kategorie` - Zarządzanie kategoriami
 
 Na mobile używana jest dolna nawigacja. Na desktopie używany jest prostszy układ z boczną nawigacją.
 
@@ -78,7 +81,37 @@ Docelowo wspiera filtrowanie po osobie, zadaniu, pomieszczeniu i dacie.
 
 ## Ustawienia
 
-Docelowo zawiera ustawienia gospodarstwa, użytkowników, kategorii, pomieszczeń i celów tygodniowych.
+Centrum konfiguracji gospodarstwa. Etap 5 zamknął tę stronę jako realny katalog: zamiast placeholdera pokazuje kafelki prowadzące do sekcji `Katalog zadań`, `Pomieszczenia`, `Kategorie` oraz informacyjny kafel `Gospodarstwo` (zarządzanie członkami czeka na późniejszy etap).
+
+## Pomieszczenia (`/ustawienia/pomieszczenia`)
+
+Słownik pomieszczeń gospodarstwa, dostępnny z Ustawień.
+
+* Lista wszystkich pomieszczeń (aktywnych i wyłączonych), posortowana: najpierw aktywne.
+* Każdy członek gospodarstwa może dodać pomieszczenie i edytować jego nazwę.
+* Można włączać i wyłączać pomieszczenie (`is_active`). Wyłączone nie pojawia się w formularzu ani w filtrach katalogu zadań.
+* Pełny widok pomieszczeń z podsumowaniem stanu powstanie w etapie 10 — obecny widok to tylko zarządzanie słownikiem.
+
+## Kategorie (`/ustawienia/kategorie`)
+
+Słownik kategorii gospodarstwa, dostępny z Ustawień.
+
+* Lista kategorii własnych oraz globalnych (`household` puste). Globalne są oznaczone jako `Współdzielona` i read-only z poziomu aplikacji.
+* Każdy członek gospodarstwa może dodać kategorię i edytować jej nazwę oraz rodzaj.
+* Rodzaj kategorii: `cleaning` → Sprzątanie, `cooking` → Gotowanie, `pets` → Zwierzęta, `other` → Inne.
+* Można włączać i wyłączać własne kategorie. Wyłączone nie pojawiają się w formularzu ani w filtrach katalogu zadań.
+
+## Katalog zadań (`/ustawienia/zadania`)
+
+Etap 5 dodaje pełny CRUD zadań pod ścieżką `/ustawienia/zadania`, dostępną z widoku Ustawienia, poza dolną nawigacją.
+
+* Lista zadań z wyszukiwarką (nazwa i opis) oraz filtrami: pomieszczenie, kategoria i typ zadania.
+* Przełącznik pokazywania zadań zarchiwizowanych.
+* Każdy członek gospodarstwa może dodawać, edytować i archiwizować zadania. Przywracanie zadania przywraca je do aktywnej listy.
+* Zamiast twardego usuwania zadanie jest archiwizowane (ustawiane `archived_at`), dzięki czemu historia wykonań pozostaje spójna.
+* Formularz zadania otwiera się jako bottom-sheet na mobile i dialog na desktopie. Wymaga nazwy, pomieszczenia, kategorii, typu, interwału w dniach i punktów (dopuszczalne ułamki). Opis, priorytet, liczenie w celu tygodniowym i aktywność są opcjonalne.
+* Jeśli gospodarstwo nie ma jeszcze pomieszczenia albo kategorii, katalog pokazuje akcję `Dodaj pierwsze pomieszczenie` i `Dodaj pierwszą kategorię`. Formularze te tworzą rekordy bezpośrednio z poziomu aplikacji — panel PocketBase nie jest wymagany do zamknięcia pierwszego zadania.
+* Formularz pomieszczenia wymaga tylko nazwy. Formularz kategorii wymaga nazwy i rodzaju (`cleaning`/`cooking`/`pets`/`other`), pokazywanego po polsku. Sort order i `is_active` przyjmują wartości domyślne.
 
 ## Logowanie
 

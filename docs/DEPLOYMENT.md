@@ -59,7 +59,7 @@ Pierwsze wejście:
 docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 ```
 
-Po etapie 3 migracje tworzą kolekcje aplikacyjne `users`, `households` i `household_members`. Jeśli panel admina jest pusty poza kolekcjami systemowymi, sprawdź logi kontenera i uruchom ręcznie:
+Po etapie 4 migracje tworzą kolekcje aplikacyjne `users`, `households`, `household_members`, `rooms`, `task_categories`, `tasks`, `task_logs` i `weekly_goals`. Jeśli panel admina jest pusty poza kolekcjami systemowymi, sprawdź logi kontenera i uruchom ręcznie:
 
 ```bash
 docker compose exec pocketbase /pb/pocketbase migrate up
@@ -82,6 +82,8 @@ Migracje są wersjonowane w:
 ```text
 pocketbase/pb_migrations/
 ```
+
+Odtwarzanie modelu danych i checklistę weryfikacji reguł dostępu opisuje `docs/DATA_MODEL.md`.
 
 ## Homelab
 

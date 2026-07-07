@@ -2,7 +2,7 @@
 
 HomeScore to prywatna, self-hosted aplikacja webowa do domowych obowiązków, punktów i historii wykonania zadań. Ma zastąpić ręczny arkusz i docelowo pomagać wybrać, co najbardziej warto zrobić teraz.
 
-Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, podstawowy model gospodarstwa domowego oraz bazowy layout z placeholderami widoków. Nie ma jeszcze CRUD zadań, historii, punktacji ani rekomendacji.
+Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, model gospodarstwa domowego oraz kolekcje PocketBase pod zadania, historię i cele tygodniowe. Nadal nie ma pełnego CRUD zadań w UI, punktacji ani rekomendacji.
 
 ## Szybki start
 
@@ -67,7 +67,38 @@ docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 
 6. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
 
-Po starcie PocketBase uruchamia migracje z `pocketbase/pb_migrations/`. Po etapie 3 panel powinien zawierać kolekcje `users`, `households` i `household_members`.
+Po starcie PocketBase uruchamia migracje z `pocketbase/pb_migrations/`. Po etapie 4 panel powinien zawierać kolekcje `users`, `households`, `household_members`, `rooms`, `task_categories`, `tasks`, `task_logs` i `weekly_goals`.
+
+### Odtworzenie migracji od zera
+
+Jeśli chcesz odtworzyć schemat od pustego stanu lokalnie:
+
+1. Zatrzymaj PocketBase:
+
+```bash
+docker compose down
+```
+
+2. Usuń albo przenieś lokalne dane dev:
+
+```bash
+rm -rf pocketbase/pb_data
+mkdir -p pocketbase/pb_data
+```
+
+3. Uruchom usługę ponownie:
+
+```bash
+docker compose up -d pocketbase
+```
+
+4. Wymuś migracje ręcznie i sprawdź kolekcje:
+
+```bash
+docker compose exec pocketbase /pb/pocketbase migrate up
+```
+
+Po tym kroku admin UI pod `http://localhost:8090/_/` powinien zawierać kolekcje `users`, `households`, `household_members`, `rooms`, `task_categories`, `tasks`, `task_logs` i `weekly_goals`.
 
 ### Użytkownicy HomeScore
 
@@ -83,6 +114,8 @@ Jeśli użytkownik nie ma jeszcze gospodarstwa, frontend pokaże ekran utworzeni
 Checkbox `Zapamiętaj logowanie` zostawia sesję w przeglądarce po zamknięciu karty. Bez zaznaczenia sesja działa tylko w bieżącej karcie.
 
 Dodanie kolejnej osoby w etapie 3 jest ręczne: superuser tworzy konto w `users`, a następnie rekord w `household_members` dla istniejącego gospodarstwa. Formularze zaproszeń i publiczna rejestracja nie są częścią tego etapu.
+
+Etap 4 przygotowuje model danych i reguły dostępu, ale nie dodaje jeszcze ekranów CRUD dla `rooms`, `task_categories`, `tasks`, `task_logs` ani `weekly_goals`.
 
 Dane PocketBase są trzymane lokalnie w:
 
@@ -151,3 +184,6 @@ Etap 3 zawiera chronione placeholdery:
 * `/tydzien` - Tydzień
 * `/historia` - Historia
 * `/ustawienia` - Ustawienia
+* `/ustawienia/zadania` - Katalog zadań (dodawanie, edycja, archiwizacja)
+* `/ustawienia/pomieszczenia` - Zarządzanie słownikiem pomieszczeń
+* `/ustawienia/kategorie` - Zarządzanie kategoriami zadań

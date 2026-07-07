@@ -33,7 +33,7 @@
 * Konta użytkowników tworzone ręcznie w PocketBase.
 * Pierwsze gospodarstwo tworzone w aplikacji po pierwszym logowaniu.
 
-## Etap 4 - Model danych i kolekcje PocketBase
+## Etap 4 - Model danych i kolekcje PocketBase - zrobione
 
 * Kolekcje: users, households, household_members, rooms, task_categories, tasks, task_logs, weekly_goals.
 * Użytkownik widzi tylko dane swojego gospodarstwa.
@@ -43,7 +43,7 @@
 * Edycja struktury zadań może być ograniczona do członków gospodarstwa albo roli admin/owner.
 * Migracje lub powtarzalny sposób utworzenia kolekcji.
 
-## Etap 5 - Katalog zadań
+## Etap 5 - Katalog zadań - zrobione
 
 * Lista, dodawanie i edycja zadań.
 * Archiwizacja zadania zamiast twardego usuwania.

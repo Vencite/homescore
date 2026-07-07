@@ -1,6 +1,6 @@
 # Model danych
 
-Etap 3 tworzy pierwsze kolekcje PocketBase: `users`, `households` i `household_members`. Pozostałe kolekcje są nadal planem dla kolejnych etapów.
+Etap 4 tworzy docelowy szkielet kolekcji PocketBase pod zadania, historię i cele tygodniowe. Nadal nie ma tu pełnego CRUD w UI, punktacji tygodniowej ani rekomendacji, ale model i reguły dostępu są już odtwarzalne z migracji.
 
 ## users
 
@@ -12,9 +12,7 @@ Najważniejsze pola:
 * `name`
 * pola auth zarządzane przez PocketBase
 
-Użytkownik nie jest hardcodowany w logice aplikacji.
-
-W etapie 3 konta użytkowników są tworzone ręcznie w panelu PocketBase przez superusera. Publiczna rejestracja nie jest włączona.
+Konta użytkowników są nadal tworzone ręcznie w panelu PocketBase przez superusera. Publiczna rejestracja nie jest włączona.
 
 ## households
 
@@ -32,7 +30,7 @@ Relacje:
 * ma wielu członków przez `household_members`
 * ma pokoje, kategorie, zadania, wykonania i cele tygodniowe
 
-W etapie 3 użytkownik tworzy pierwsze gospodarstwo po zalogowaniu i zostaje jego ownerem.
+Użytkownik po zalogowaniu może utworzyć pierwsze gospodarstwo i zostaje jego ownerem.
 
 ## household_members
 
@@ -49,7 +47,7 @@ Relacje:
 
 * łączy `users` z `households`
 
-W etapie 3 dodanie kolejnych członków odbywa się ręcznie w panelu PocketBase.
+Dodanie kolejnych członków nadal odbywa się ręcznie w panelu PocketBase.
 
 ## rooms
 
@@ -59,8 +57,13 @@ Najważniejsze pola:
 
 * `household`
 * `name`
+* `icon`
 * `sort_order`
-* `active`
+* `is_active`
+
+Relacje:
+
+* każde pomieszczenie należy do jednego `household`
 
 ## task_categories
 
@@ -68,13 +71,29 @@ Kategorie zadań.
 
 Najważniejsze pola:
 
-* `household`
+* `household` opcjonalne
 * `name`
 * `kind`
-* `color`
-* `counts_for_clean_score`
+* `sort_order`
+* `is_active`
 
-Planowane kategorie startowe: sprzątanie, gotowanie/jedzenie, zwierzęta, inne.
+Obsługiwane `kind`:
+
+* `cleaning`
+* `cooking`
+* `pets`
+* `other`
+
+Decyzja etapu 4:
+
+* `household` jest opcjonalne.
+* Rekord z pustym `household` jest globalnym seedem współdzielonym między gospodarstwami.
+* Etap 4 nie dodaje jeszcze przykładowych seedów. Model tylko je dopuszcza.
+* Globalne seedy są read-only z poziomu zwykłego klienta i mogą być dodawane tylko administracyjnie albo przez przyszłą migrację seedującą.
+
+Decyzja etapu 5 (patch):
+
+* `sort_order` w `rooms` i `task_categories` jest opcjonalne. Domyślna wartość `0` oznacza naturalną kolejność. Wymóg `required` został zdjęty, ponieważ PocketBase traktuje `required` dla pola liczbowego jako wymóg wartości niezerowej, co blokowało tworzenie rekordu z domyślnym zerem.
 
 ## tasks
 
@@ -88,12 +107,30 @@ Najważniejsze pola:
 * `name`
 * `description`
 * `points`
-* `task_type` (`quick`, `normal`, `large`, `seasonal`)
+* `task_type` (`quick`, `normal`, `big`, `seasonal`)
 * `interval_days`
+* `counts_toward_weekly_goal`
 * `priority`
-* `counts_for_weekly_goal`
-* `active`
+* `is_active`
 * `archived_at`
+* `created_by`
+
+Relacje:
+
+* zadanie należy do jednego `household`
+* zadanie wskazuje jedno `room`
+* zadanie wskazuje jedną `task_category`
+
+Decyzja etapu 4:
+
+* Twarde kasowanie zadań z API klienta jest wyłączone.
+* Soft delete to kombinacja `is_active = false` oraz opcjonalnego `archived_at`.
+* `priority` jest opcjonalną liczbą całkowitą. Etap 4 nie narzuca jeszcze skali biznesowej ponad to, że większa wartość może oznaczać wyższy priorytet.
+
+Decyzja etapu 5:
+
+* `points` dopuszcza wartości ułamkowe (np. `0.25`, `0.5`), żeby wspierać drobne szybkie zadania.
+* Tworzenie, edycja i archiwizacja `tasks` jest dostępna dla każdego aktywnego członka gospodarstwa (nie tylko `owner`). Reguły wciąż wymagają, by `room` i `category` należały do tego samego gospodarstwa co zadanie, a `household` był niezmienny przy edycji.
 
 ## task_logs
 
@@ -104,11 +141,12 @@ Najważniejsze pola:
 * `household`
 * `task`
 * `user`
-* `done_at`
+* `completed_at`
 * `points_snapshot`
+* `task_name_snapshot`
 * `note`
 
-`points_snapshot` przechowuje punkty z momentu wykonania.
+`points_snapshot` i `task_name_snapshot` przechowują stan zadania z momentu wykonania, więc historia nie zależy od późniejszych zmian w rekordzie `tasks`.
 
 ## weekly_goals
 
@@ -118,16 +156,82 @@ Najważniejsze pola:
 
 * `household`
 * `week_start`
-* `points_target`
-* `clean_points_target`
+* `target_points`
+* `include_categories`
 
-Tydzień zaczyna się w poniedziałek i kończy w niedzielę.
+Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. Etap 4 przechowuje `week_start`; normalizacja do poniedziałku będzie wymuszana przez logikę aplikacji w kolejnych etapach.
 
 ## Zasady widoczności danych
 
 * Użytkownik widzi tylko dane gospodarstw, których jest aktywnym członkiem.
+* `rooms`, `tasks`, `task_logs` i `weekly_goals` są widoczne tylko w obrębie własnych gospodarstw.
+* `task_categories` są widoczne z własnych gospodarstw oraz jako globalne seedy z pustym `household`.
 * Zadania są wspólne dla gospodarstwa.
 * Wykonania są przypisane do konkretnego użytkownika.
-* Zwykły użytkownik może dodawać wykonania.
-* Edycja struktury zadań może być dostępna dla członków gospodarstwa albo ograniczona do roli `owner`.
-* Drugie gospodarstwo powinno być możliwe bez zmiany modelu danych.
+* Zwykły użytkownik może dodawać wykonania tylko dla siebie i tylko do zadań ze swojego gospodarstwa.
+* Zwykły użytkownik nie może dopisywać wykonania komuś innemu.
+* Zwykły użytkownik nie może dopisywać wykonania do zadania z obcego gospodarstwa.
+* Edycja struktury `weekly_goals` jest ograniczona do roli `owner`. Twarde usuwanie `rooms` i `task_categories` również pozostaje rolą `owner`.
+* Tworzenie i edycja `rooms` oraz `task_categories` (własnych gospodarstwa) jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5, patch). Edycja globalnych kategorii (`household = ""`) jest zablokowana z poziomu API klienta.
+* Tworzenie, edycja i archiwizacja `tasks` jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5). Reguły zachowują `created_by = auth.id` przy tworzeniu, weryfikują przynależność `room` i `category` do tego samego gospodarstwa oraz blokują zmianę `household` przy edycji.
+* Korekty i usuwanie `task_logs` pozostają na tym etapie poza API klienta; to obszar administracyjny do czasu wdrożenia świadomego UI.
+* Drugie gospodarstwo jest wspierane bez zmiany modelu danych.
+
+## Odtworzenie od zera
+
+1. Uruchom PocketBase:
+
+```bash
+docker compose up -d pocketbase
+```
+
+2. Wykonaj migracje:
+
+```bash
+docker compose exec pocketbase /pb/pocketbase migrate up
+```
+
+3. Sprawdź w panelu `http://localhost:8090/_/`, że istnieją kolekcje:
+
+* `users`
+* `households`
+* `household_members`
+* `rooms`
+* `task_categories`
+* `tasks`
+* `task_logs`
+* `weekly_goals`
+
+Migracje źródłowe:
+
+* `pocketbase/pb_migrations/1783431000_stage3_auth_households.js`
+* `pocketbase/pb_migrations/1783518000_stage4_task_model.js`
+* `pocketbase/pb_migrations/1783604400_stage5_task_catalog.js`
+* `pocketbase/pb_migrations/1783604401_stage5b_refs_member_rules.js`
+* `pocketbase/pb_migrations/1783604402_stage5c_sort_order_optional.js`
+
+## Jak zweryfikować reguły dostępu
+
+Najprostszy wariant to dwa konta użytkowników i dwa gospodarstwa:
+
+1. Utwórz w panelu PocketBase dwóch użytkowników, np. `owner-a@example.com` i `member-b@example.com`.
+2. Utwórz dwa gospodarstwa i odpowiednie rekordy w `household_members`, tak aby:
+   * użytkownik A był `owner` w gospodarstwie A,
+   * użytkownik B był `member` w gospodarstwie A,
+   * użytkownik B miał osobne gospodarstwo B albo nie był członkiem innego gospodarstwa.
+3. Zaloguj się tokenem użytkownika A i utwórz rekordy w `rooms`, `task_categories`, `tasks`, `weekly_goals`.
+4. Sprawdź, że użytkownik B:
+   * widzi dane gospodarstwa A, jeśli jest jego członkiem,
+   * nie widzi rekordów gospodarstwa, do którego nie należy,
+   * nie może tworzyć `weekly_goals`, jeśli nie jest `owner`,
+   * może tworzyć i edytować `rooms`, `task_categories` i `tasks` w swoim gospodarstwie jako zwykły członek,
+   * może utworzyć `task_logs` tylko z `user = własne_id`,
+   * dostaje błąd przy próbie utworzenia `task_logs` z `user = cudze_id`,
+   * dostaje błąd przy próbie utworzenia `task_logs` dla zadania spoza swojego gospodarstwa.
+
+Minimalny zestaw endpointów do ręcznej weryfikacji:
+
+* `GET /api/collections/tasks/records`
+* `GET /api/collections/weekly_goals/records`
+* `POST /api/collections/tasks/records`
+* `POST /api/collections/task_logs/records`

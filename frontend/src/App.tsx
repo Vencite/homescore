@@ -9,6 +9,7 @@ import {
 import {
   CalendarDays,
   Clock3,
+  DoorOpen,
   History,
   Home,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import {
   LogOut,
   MapPinned,
   Settings,
+  Tag,
   Zap,
   type LucideProps,
 } from 'lucide-react'
@@ -29,6 +31,9 @@ import {
   shouldKeepStoredAuth,
   type SessionState,
 } from './lib/homescore'
+import { TaskCatalog } from './views/TaskCatalog'
+import { RoomsManager } from './views/RoomsManager'
+import { CategoriesManager } from './views/CategoriesManager'
 
 type AppRoute = {
   path: string
@@ -48,7 +53,8 @@ const routes: AppRoute[] = [
     title: 'Dzisiaj',
     eyebrow: 'Start',
     summary: 'Miejsce na codzienny przegląd domu i najważniejsze skróty.',
-    emptyState: 'Dane pojawią się po dodaniu zadań i historii w kolejnych etapach.',
+    emptyState:
+      'Codzienny dashboard powstanie w późniejszym etapie. Zadania możesz już teraz skonfigurować w Ustawienia → Katalog zadań.',
     accent: 'lavender',
     icon: LayoutDashboard,
   },
@@ -58,7 +64,7 @@ const routes: AppRoute[] = [
     title: 'Zaległe',
     eyebrow: 'Priorytet',
     summary: 'Lista rzeczy, które dawno nie były zrobione.',
-    emptyState: 'Statusy zadań będą liczone dopiero po modelu danych i logice interwałów.',
+    emptyState: 'Statusy zaległości zadań powstaną w etapie 8.',
     accent: 'pink',
     icon: Clock3,
   },
@@ -68,7 +74,7 @@ const routes: AppRoute[] = [
     title: 'Szybkie punkty',
     eyebrow: 'Krótki czas',
     summary: 'Widok na małe zadania dobre do szybkiego odhaczenia.',
-    emptyState: 'Punkty i typy zadań pojawią się po katalogu zadań.',
+    emptyState: 'Szybkie zadania i rekomendacje powstaną w etapach 9 i 10.',
     accent: 'ochre',
     icon: Zap,
   },
@@ -77,8 +83,9 @@ const routes: AppRoute[] = [
     label: 'Pokoje',
     title: 'Pomieszczenia',
     eyebrow: 'Obszary',
-    summary: 'Przegląd stanu kuchni, łazienki, salonu i innych obszarów.',
-    emptyState: 'Kafelki pomieszczeń zostaną podpięte po utworzeniu kolekcji rooms.',
+    summary: 'Przegląd stanu pomieszczeń w domu.',
+    emptyState:
+      'Pełny widok pomieszczeń powstanie w etapie 10. Zarządzanie słownikiem pomieszczeń jest już dostępne w Ustawienia → Pomieszczenia.',
     accent: 'peach',
     icon: MapPinned,
   },
@@ -88,7 +95,7 @@ const routes: AppRoute[] = [
     title: 'Tydzień',
     eyebrow: 'Punkty',
     summary: 'Miejsce na wynik tygodnia od poniedziałku do niedzieli.',
-    emptyState: 'Cele i punkty tygodniowe są zaplanowane na późniejszy etap.',
+    emptyState: 'Punktacja tygodniowa i cele powstaną w etapie 7.',
     accent: 'teal',
     icon: CalendarDays,
   },
@@ -98,7 +105,7 @@ const routes: AppRoute[] = [
     title: 'Historia',
     eyebrow: 'Wykonania',
     summary: 'Lista wykonanych zadań i filtrów historii.',
-    emptyState: 'Historia będzie dostępna po zapisie wykonań do PocketBase.',
+    emptyState: 'Historia wykonań zadań powstanie w etapie 6.',
     accent: 'cream',
     icon: History,
   },
@@ -107,8 +114,8 @@ const routes: AppRoute[] = [
     label: 'Ustawienia',
     title: 'Ustawienia',
     eyebrow: 'Konfiguracja',
-    summary: 'Miejsce na ustawienia gospodarstwa, pomieszczeń i użytkowników.',
-    emptyState: 'Konta i gospodarstwo są już podłączone. Ustawienia struktury zadań pojawią się później.',
+    summary: 'Zarządzaj katalogiem zadań, pomieszczeniami i kategoriami gospodarstwa.',
+    emptyState: 'Wybierz jedną z sekcji poniżej, aby zacząć konfigurować gospodarstwo.',
     accent: 'lavender',
     icon: Settings,
   },
@@ -118,16 +125,35 @@ function getCurrentPath() {
   return window.location.pathname
 }
 
+function getActiveRoute(path: string): AppRoute {
+  const exact = routes.find((route) => route.path === path)
+  if (exact) return exact
+  const byPrefix = routes
+    .filter((route) => route.path !== '/' && path.startsWith(`${route.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)
+  return byPrefix[0] ?? routes[0]
+}
+
 function App() {
   const [path, setPath] = useState(getCurrentPath)
   const [session, setSession] = useState<SessionState | null>(null)
   const [isBooting, setIsBooting] = useState(true)
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
+  )
 
   useEffect(() => {
     const handlePopState = () => setPath(getCurrentPath())
     window.addEventListener('popstate', handlePopState)
 
     return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)')
+    const handleChange = () => setIsDesktop(media.matches)
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
   }, [])
 
   useEffect(() => {
@@ -161,10 +187,7 @@ function App() {
     }
   }, [])
 
-  const activeRoute = useMemo(
-    () => routes.find((route) => route.path === path) ?? routes[0],
-    [path],
-  )
+  const activeRoute = useMemo(() => getActiveRoute(path), [path])
 
   const navigate = (nextPath: string) => {
     if (nextPath === path) {
@@ -178,6 +201,31 @@ function App() {
   const reloadSession = async () => {
     setSession(await loadSession())
   }
+
+  const renderMainView = () => {
+    if (!session?.household) return null
+    if (path === '/ustawienia/zadania') {
+      return (
+        <TaskCatalog
+          householdId={session.household.id}
+          userId={session.user.id}
+          isDesktop={isDesktop}
+        />
+      )
+    }
+    if (path === '/ustawienia/pomieszczenia') {
+      return <RoomsManager householdId={session.household.id} isDesktop={isDesktop} />
+    }
+    if (path === '/ustawienia/kategorie') {
+      return <CategoriesManager householdId={session.household.id} isDesktop={isDesktop} />
+    }
+    if (path === '/ustawienia') {
+      return <SettingsTiles onNavigate={navigate} householdName={session.household.name} />
+    }
+    return null
+  }
+
+  const subview = renderMainView()
 
   if (isBooting) {
     return <AuthShell title="Ładowanie" summary="Sprawdzam sesję HomeScore." />
@@ -242,18 +290,33 @@ function App() {
             </div>
           </section>
 
-          <section className="placeholder-grid" aria-label="Status widoku">
-            <article className="info-card">
-              <ListChecks aria-hidden="true" />
-              <h3>Placeholder etapu 3</h3>
-              <p>{activeRoute.emptyState}</p>
-            </article>
-            <article className="info-card">
-              <Home aria-hidden="true" />
-              <h3>Gospodarstwo</h3>
-              <p>Jesteś zalogowany w gospodarstwie {session.household.name}. Zadania i historia pojawią się w kolejnych etapach.</p>
-            </article>
-          </section>
+          {subview ?? (
+            <section className="placeholder-grid" aria-label="Status widoku">
+              <article className="info-card">
+                <activeRoute.icon aria-hidden="true" />
+                <h3>{activeRoute.title}</h3>
+                <p>{activeRoute.emptyState}</p>
+                {path === '/' ? (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => navigate('/ustawienia/zadania')}
+                  >
+                    Otwórz katalog zadań →
+                  </button>
+                ) : null}
+                {path === '/pomieszczenia' ? (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => navigate('/ustawienia/pomieszczenia')}
+                  >
+                    Zarządzaj pomieszczeniami →
+                  </button>
+                ) : null}
+              </article>
+            </section>
+          )}
         </main>
       </div>
 
@@ -388,6 +451,71 @@ function HouseholdSetup({
         </button>
       </form>
     </AuthShell>
+  )
+}
+
+function SettingsTiles({
+  onNavigate,
+  householdName,
+}: {
+  onNavigate: (path: string) => void
+  householdName: string
+}) {
+  const tiles: Array<{
+    key: string
+    name: string
+    hint: string
+    path?: string
+    icon: ComponentType<LucideProps>
+  }> = [
+    {
+      key: 'tasks',
+      name: 'Katalog zadań',
+      hint: 'Twórz, edytuj i archiwizuj zadania gospodarstwa.',
+      path: '/ustawienia/zadania',
+      icon: ListChecks,
+    },
+    {
+      key: 'rooms',
+      name: 'Pomieszczenia',
+      hint: 'Zarządzaj słownikiem pomieszczeń.',
+      path: '/ustawienia/pomieszczenia',
+      icon: DoorOpen,
+    },
+    {
+      key: 'categories',
+      name: 'Kategorie',
+      hint: 'Zarządzaj kategoriami zadań i ich rodzajami.',
+      path: '/ustawienia/kategorie',
+      icon: Tag,
+    },
+  ]
+
+  return (
+    <div className="settings-tiles">
+      {tiles.map((tile) => {
+        const Icon = tile.icon
+        return (
+          <button
+            key={tile.key}
+            className="settings-tile"
+            type="button"
+            onClick={() => tile.path && onNavigate(tile.path)}
+          >
+            <Icon aria-hidden="true" />
+            <span className="settings-tile-name">{tile.name}</span>
+            <span className="settings-tile-hint">{tile.hint}</span>
+          </button>
+        )
+      })}
+      <article className="settings-tile is-info">
+        <Home aria-hidden="true" />
+        <span className="settings-tile-name">Gospodarstwo</span>
+        <span className="settings-tile-hint">
+          {householdName}. Zarządzanie członkami będzie dostępne później.
+        </span>
+      </article>
+    </div>
   )
 }
 

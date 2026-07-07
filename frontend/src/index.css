@@ -39,6 +39,7 @@
 }
 
 body {
+  width: 100%;
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
@@ -63,11 +64,12 @@ a {
 
 .app-frame {
   min-height: 100vh;
-  padding: var(--space-lg) var(--space-md) 96px;
+  padding: var(--space-lg) var(--space-md) calc(96px + env(safe-area-inset-bottom));
 }
 
 .top-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-md);
@@ -91,9 +93,17 @@ p {
   margin: 0;
 }
 
+h1,
+.top-bar > div:first-child,
+.view-panel,
+.hero-card,
+.info-card {
+  min-width: 0;
+}
+
 h1 {
   color: var(--color-ink);
-  font-size: 40px;
+  font-size: 32px;
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: 0;
@@ -150,7 +160,7 @@ h3 {
 .hero-card {
   display: grid;
   gap: var(--space-lg);
-  padding: var(--space-xl);
+  padding: var(--space-lg);
   border-radius: var(--radius-xl);
   color: var(--color-ink);
 }
@@ -255,9 +265,9 @@ h3 {
 
 .mobile-nav {
   position: fixed;
-  right: var(--space-md);
-  bottom: var(--space-md);
-  left: var(--space-md);
+  right: max(var(--space-xs), env(safe-area-inset-right));
+  bottom: max(var(--space-xs), env(safe-area-inset-bottom));
+  left: max(var(--space-xs), env(safe-area-inset-left));
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -296,6 +306,8 @@ h3 {
 
 .mobile-nav .nav-link {
   flex-direction: column;
+  min-height: 48px;
+  padding: 0;
 }
 
 .nav-link span {
@@ -305,12 +317,26 @@ h3 {
   white-space: nowrap;
 }
 
+.mobile-nav .nav-link span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .nav-link.active {
   background: var(--color-surface-card);
   color: var(--color-ink);
 }
 
 @media (min-width: 768px) {
+  h1 {
+    font-size: 40px;
+  }
+
   .app-shell {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -346,6 +372,7 @@ h3 {
   .hero-card {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
+    padding: var(--space-xl);
   }
 
   .placeholder-grid {

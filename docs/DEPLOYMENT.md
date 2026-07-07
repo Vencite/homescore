@@ -18,7 +18,7 @@ Skrypt startuje PocketBase i frontend oraz wypisuje adresy usług.
 
 ## Docker Compose
 
-Etap 1 Compose zawiera tylko usługę PocketBase.
+Obecny Compose zawiera tylko usługę PocketBase.
 
 ```bash
 docker compose up -d pocketbase
@@ -52,10 +52,11 @@ Pierwsze wejście:
 1. Uruchom `./dev.sh`.
 2. Otwórz `http://localhost:8090/_/`.
 3. Przy pierwszym uruchomieniu utwórz konto superusera w panelu instalacyjnym.
-4. Alternatywnie utwórz superusera z terminala:
+4. PocketBase może wypisać w logach link instalacyjny z adresem `0.0.0.0:8080`; w przeglądarce użyj tego samego path pod `http://localhost:8090`.
+5. Najprościej utworzyć albo nadpisać superusera z terminala:
 
 ```bash
-docker compose exec pocketbase /pb/pocketbase superuser create EMAIL HASLO
+docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 ```
 
 Nie twórz jeszcze kolekcji aplikacyjnych. Model danych i reguły dostępu zaczynają się w późniejszych etapach.
@@ -82,11 +83,13 @@ Planowany dostęp:
 
 ## Reverse proxy
 
-Reverse proxy nie jest częścią etapu 1. W późniejszym etapie można użyć Caddy, Nginx albo Traefik.
+Reverse proxy nie jest częścią etapu 2. W późniejszym etapie można użyć Caddy, Nginx albo Traefik.
+
+Produkcja musi mieć fallback SPA do `index.html` dla tras frontendu takich jak `/pomieszczenia` i `/historia`; inaczej odświeżenie deep linku zwróci 404.
 
 ## Backup
 
-Backup nie jest częścią etapu 1.
+Backup nie jest częścią etapu 2.
 
 Docelowo trzeba opisać:
 
@@ -97,4 +100,4 @@ Docelowo trzeba opisać:
 
 ## HTTPS
 
-HTTPS nie jest wymagany w etapie 1. Będzie potrzebny tylko, jeśli docelowy sposób dostępu tego wymaga.
+HTTPS nie jest wymagany w obecnym dev. Będzie potrzebny tylko, jeśli docelowy sposób dostępu tego wymaga.

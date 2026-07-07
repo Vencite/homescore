@@ -196,6 +196,7 @@ function Navigation({
 
         return (
           <a
+            aria-label={route.title}
             aria-current={isActive ? 'page' : undefined}
             className={isActive ? 'nav-link active' : 'nav-link'}
             href={route.path}

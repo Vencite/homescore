@@ -84,4 +84,4 @@ Docelowo zawiera ustawienia gospodarstwa, użytkowników, kategorii, pomieszcze�
 
 Logowanie pojawi się w późniejszym etapie przez PocketBase auth.
 
-Etap 1 nie zawiera logowania ani ochrony tras.
+Etap 2 nie zawiera logowania ani ochrony tras.

@@ -58,13 +58,14 @@ http://localhost:8090/_/
 ```
 
 3. Jeśli to pierwsze uruchomienie, utwórz konto superusera w panelu instalacyjnym.
-4. Jeśli chcesz utworzyć superusera z terminala, użyj:
+4. PocketBase wypisuje link instalacyjny w logach kontenera. Jeśli link zawiera `0.0.0.0:8080`, otwórz ten sam path pod `http://localhost:8090`.
+5. Najprostszy i powtarzalny wariant to utworzenie albo nadpisanie superusera z terminala:
 
 ```bash
-docker compose exec pocketbase /pb/pocketbase superuser create EMAIL HASLO
+docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 ```
 
-5. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
+6. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
 
 Na etapie 2 nie twórz jeszcze kolekcji ani kont użytkowników HomeScore. Kolekcje i auth aplikacji są zaplanowane na późniejsze etapy.
 
@@ -87,6 +88,10 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 Frontend używa `VITE_POCKETBASE_URL` ze środowiska lub domyślnie `http://127.0.0.1:8090`.
 
 Opcjonalnie skopiuj `.env.example` do `.env`. `./dev.sh` ładuje root `.env`, a Docker Compose używa go do portu PocketBase. Przy ręcznym uruchamianiu frontendu bez `./dev.sh` ustaw `VITE_POCKETBASE_URL` w shellu albo użyj wartości domyślnej.
+
+## Produkcyjne SPA fallback
+
+Przyszły deployment produkcyjny musi serwować frontend jako SPA: wszystkie ścieżki aplikacji, np. `/pomieszczenia`, mają fallbackować do `index.html`. Bez tego odświeżenie deep linku zwróci 404.
 
 ## Zatrzymanie środowiska dev
 

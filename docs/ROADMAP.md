@@ -101,51 +101,53 @@ Przykład dla interwału 7 dni:
 * Czynniki: dni po terminie, punkty, szybkość, rozmiar, zaległości pomieszczenia, brak historii, brakujące punkty do celu tygodniowego.
 * Bez LLM do wyboru zadań.
 
-## Etap 10 - Dashboard i widoki pomieszczeń
+## Etap 10 - Dashboard, pomieszczenia i wyszukiwanie
 
-* Dashboard `Dzisiaj`.
-* Sekcje: Najbardziej warto teraz zrobić, Szybkie punkty, Duże zadania.
-* Kafelki pomieszczeń ze statusem, liczbą zaległych zadań, liczbą szybkich zadań i ostatnią aktywnością.
-* Szczegół pomieszczenia z zadaniami, ostatnimi wykonaniami, zaległościami, szybkimi rzeczami i większymi rzeczami.
+* Dashboard `Start` jako widgety.
+* Kompaktowe `Co zrobić teraz?` (max 3).
+* Szybkie punkty (max 3).
+* Zaległe (liczba + max 3).
+* Cel tygodniowy.
+* Ostatnia aktywność (max 5).
+* Podsumowanie pomieszczeń.
+* Rozwijane pomieszczenia na dashboardzie z odhaczaniem.
+* Widok `Pomieszczenia` (lista ze statusem i licznikami).
+* Szczegół pomieszczenia `/pomieszczenia/:id`.
+* Wyszukiwarka zadań (nazwa, pomieszczenie, kategoria, rozmiar) z odhaczaniem.
+* Odhaczanie z dashboardu, pomieszczeń i wyników wyszukiwania bez ręcznego odświeżania.
+* Deterministyczne statusy pomieszczeń (`OK`, `Do ogarnięcia`, `Zaniedbane`), logika poza JSX.
 
-## Etap 11 - PWA i mobile polish
-
-* Manifest PWA.
-* Ikona aplikacji.
-* Możliwość dodania do ekranu głównego telefonu.
-* Dobre działanie na mobile.
-* Dolna nawigacja.
-* Duże przyciski do szybkiego odhaczania.
-* Loading states.
-* Empty states.
-* Toast po wykonaniu zadania.
-* Podstawowe offline/cache tylko jeśli nie komplikuje MVP.
-
-## Etap 12 - Statystyki i wykresy
+## Etap 11 - Statystyki i wykresy
 
 * Recharts.
-* Punkty w tygodniu.
-* Punkty użytkowników.
+* Punkty w tygodniu dzień po dniu (poniedziałek–niedziela).
+* Punkty użytkowników (ranking lub prosty wynik przy jednym użytkowniku).
 * Podział punktów według kategorii.
 * Najbardziej zaniedbane pomieszczenia.
 * Najczęściej wykonywane zadania.
-* Historia miesiąca.
+* Historia miesiąca (suma, liczba zadań, najlepsze dni, wykres).
 
-## Etap 13 - Backup i homelab deployment
+## Etap 12 - Mobile polish i PWA
 
-* Produkcyjny Docker Compose.
-* Trwały wolumen PocketBase.
-* Instrukcja backupu `pb_data`.
-* Instrukcja przywracania backupu.
-* Reverse proxy: Caddy, Nginx albo Traefik.
+* Poprawki mobile.
+* Dolna nawigacja, jeśli będzie potrzebna.
+* Duże przyciski na mobile.
+* Loading states.
+* Empty states.
+* Toast po wykonaniu zadania.
+* Manifest PWA.
+* Ikona aplikacji.
+* Dodanie do ekranu głównego.
+* Podstawowy offline/cache tylko jeśli nie komplikuje aplikacji.
+
+## Później / parking
+
+Nie implementować teraz. Przeniesione z aktywnych etapów technicznych:
+
+* Deployment na VPS.
+* Backup `pb_data` i instrukcja przywracania.
+* Homelab deployment (produkcyjny Docker Compose, trwały wolumen).
+* Reverse proxy (Caddy, Nginx albo Traefik).
 * Dostęp przez LAN albo Tailscale.
-* Nie wystawiać aplikacji publicznie jako domyślnej konfiguracji.
-* HTTPS tylko jeśli wymagane przez docelowy sposób dostępu.
-
-## Etap 14 - Opcjonalne AI do opisowych porad
-
-* AI/LLM nie jest wymagane do działania aplikacji.
-* Algorytm nadal wybiera zadania deterministycznie.
-* AI może tylko zamienić gotowe dane i rekomendacje na bardziej naturalny opis.
-* Przykład: `W tym tygodniu kuchnia trochę odstaje, ale większość zaległości to szybkie rzeczy. Najlepiej zacząć od zlewu, śmieci i mikrofali.`
-* Etap całkowicie opcjonalny.
+* Opcjonalne AI / LLM do opisowych porad (algorytm nadal wybiera zadania deterministycznie).
+* Mobile push.

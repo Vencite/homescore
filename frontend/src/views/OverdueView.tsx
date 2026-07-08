@@ -52,7 +52,9 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
     return () => window.clearTimeout(timer)
   }, [errorMsg])
 
-  const tasks = tasksQuery.data ?? []
+  const tasks = (tasksQuery.data ?? []).filter(
+    (t) => t.cadence_type !== 'on_demand'
+  )
   const logs = logsQuery.data ?? []
   const statusMap = useMemo(
     () => buildTaskStatusMap(tasks, logs),

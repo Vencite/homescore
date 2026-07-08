@@ -35,6 +35,7 @@ export async function upsertWeeklyGoal(input: WeeklyGoalInput): Promise<WeeklyGo
   const existing = await getWeeklyGoal(input.household, input.week_start)
   if (existing) {
     return pb.collection('weekly_goals').update<WeeklyGoal>(existing.id, {
+      household: input.household,
       target_points: input.target_points,
     })
   }

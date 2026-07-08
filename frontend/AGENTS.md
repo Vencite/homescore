@@ -17,6 +17,10 @@ React/Vite frontend for the HomeScore web app.
 * Communicate with PocketBase through the official PocketBase JavaScript SDK.
 * Auth is implemented through PocketBase `users`.
 * Do not implement task CRUD, recommendations, history, scoring, or additional PocketBase collections until the matching roadmap stage.
+* Dashboard `Start` (`/`) is a widget dashboard, not a task list. Widget max 3 items.
+* `useCompleteTask` hook is the single completion path for all `Zrobione` buttons.
+* Room status logic lives in `frontend/src/lib/roomStatus.ts` (deterministic, outside JSX).
+* `/pomieszczenia` = list view; `/pomieszczenia/:id` = detail. Sidebar label is `Pomieszczenia`.
 
 ## Work Guidance
 

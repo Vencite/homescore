@@ -101,7 +101,7 @@ Przykład dla interwału 7 dni:
 * Czynniki: dni po terminie, punkty, szybkość, rozmiar, zaległości pomieszczenia, brak historii, brakujące punkty do celu tygodniowego.
 * Bez LLM do wyboru zadań.
 
-## Etap 10 - Dashboard, pomieszczenia i wyszukiwanie
+## Etap 10 - Dashboard, pomieszczenia i wyszukiwanie - zrobione
 
 * Dashboard `Start` jako widgety.
 * Kompaktowe `Co zrobić teraz?` (max 3).

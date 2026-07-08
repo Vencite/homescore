@@ -11,6 +11,12 @@ import {
   type Task,
   type TaskType,
 } from '../lib/tasks'
+import { useTaskLogs } from '../lib/taskLogs'
+import {
+  buildTaskStatusMap,
+  describeLastDone,
+  type TaskStatus,
+} from '../lib/taskStatus'
 import { TaskFormSheet } from './TaskFormSheet'
 import { RefCreateSheet } from './RefCreateSheet'
 
@@ -22,12 +28,14 @@ type TaskCatalogProps = {
 
 type TaskFilter = '' | TaskType
 type RefKind = 'room' | 'category'
+type StatusFilter = '' | TaskStatus
 
 export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps) {
   const [search, setSearch] = useState('')
   const [roomFilter, setRoomFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState<TaskFilter>('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
   const [showArchived, setShowArchived] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -35,6 +43,7 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
   const [reopenTaskAfterRef, setReopenTaskAfterRef] = useState(false)
 
   const tasksQuery = useTasks(householdId, true)
+  const logsQuery = useTaskLogs(householdId, {})
   const roomsQuery = useRooms(householdId)
   const categoriesQuery = useCategories(householdId)
   const toggleMutation = useToggleTaskActive(householdId)
@@ -42,6 +51,12 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
   const rooms = roomsQuery.data ?? []
   const categories = categoriesQuery.data ?? []
   const allTasks = tasksQuery.data ?? []
+  const logs = logsQuery.data ?? []
+
+  const statusMap = useMemo(
+    () => buildTaskStatusMap(allTasks, logs),
+    [allTasks, logs],
+  )
 
   const roomNameById = useMemo(() => {
     const map = new Map<string, string>()
@@ -71,6 +86,11 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
       .filter((task) => (categoryFilter ? task.category === categoryFilter : true))
       .filter((task) => (typeFilter ? task.task_type === typeFilter : true))
       .filter((task) =>
+        statusFilter
+          ? statusMap.get(task.id)?.status === statusFilter && task.is_active
+          : true,
+      )
+      .filter((task) =>
         term
           ? task.name.toLowerCase().includes(term) ||
             (task.description?.toLowerCase().includes(term) ?? false)
@@ -80,7 +100,7 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
         if (a.is_active !== b.is_active) return a.is_active ? -1 : 1
         return a.name.localeCompare(b.name, 'pl')
       })
-  }, [allTasks, showArchived, roomFilter, categoryFilter, typeFilter, search])
+  }, [allTasks, showArchived, roomFilter, categoryFilter, typeFilter, statusFilter, search, statusMap])
 
   const hasAnyTasks = allTasks.length > 0
   const hasActiveTasks = allTasks.some((task) => task.is_active)
@@ -179,6 +199,21 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
               ))}
             </select>
           </label>
+          <label className="filter-field">
+            <span>Status (aktywne)</span>
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
+            >
+              <option value="">Wszystkie</option>
+              <option value="no_history">brak historii</option>
+              <option value="ok">ok</option>
+              <option value="soon">zbliża się</option>
+              <option value="should_do">warto zrobić</option>
+              <option value="overdue">zaległe</option>
+              <option value="very_overdue">mocno zaległe</option>
+            </select>
+          </label>
           <label className="checkbox-field catalog-archive-toggle">
             <input
               type="checkbox"
@@ -243,6 +278,8 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
             const interval = describeInterval(task.interval_days)
             const category = categories.find((entry) => entry.id === task.category)
             const kindLabel = category ? categoryKindLabels[category.kind] : null
+            const statusInfo = statusMap.get(task.id)
+            const showActiveStatus = task.is_active && statusInfo
 
             return (
               <li
@@ -253,6 +290,14 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
                   <div className="task-headline">
                     <h3>{task.name}</h3>
                     <span className="points-pill">{task.points} pkt</span>
+                    {showActiveStatus && statusInfo ? (
+                      <span
+                        className={`status-pill status-${statusInfo.status}`}
+                        aria-label={`Status: ${statusInfo.label}`}
+                      >
+                        {statusInfo.label}
+                      </span>
+                    ) : null}
                   </div>
                   {task.description ? <p className="task-description">{task.description}</p> : null}
                   <ul className="task-meta">
@@ -266,6 +311,12 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
                     <li>{typeName}</li>
                     <li aria-hidden="true">·</li>
                     <li>{interval}</li>
+                    <li aria-hidden="true">·</li>
+                    <li>
+                      {statusInfo
+                        ? describeLastDone(statusInfo)
+                        : 'brak historii'}
+                    </li>
                   </ul>
                 </div>
                 <div className="task-actions">

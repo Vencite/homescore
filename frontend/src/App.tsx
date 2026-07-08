@@ -34,6 +34,7 @@ import {
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
+import { DashboardView } from './views/DashboardView'
 import { TodayView } from './views/TodayView'
 import { HistoryView } from './views/HistoryView'
 import { WeekView } from './views/WeekView'
@@ -54,13 +55,23 @@ type AppRoute = {
 const routes: AppRoute[] = [
   {
     path: '/',
+    label: 'Start',
+    title: 'Co zrobić teraz?',
+    eyebrow: 'Pulpit',
+    summary: 'Rekomendacje zadań na podstawie statusów, punktów i pomieszczeń.',
+    emptyState: 'Nie masz jeszcze aktywnych zadań. Dodaj je w Ustawienia → Katalog zadań.',
+    accent: 'lavender',
+    icon: LayoutDashboard,
+  },
+  {
+    path: '/dzisiaj',
     label: 'Dzisiaj',
     title: 'Dzisiaj',
     eyebrow: 'Start',
     summary: 'Aktywne zadania do odhaczenia dzisiaj.',
     emptyState: 'Nie masz jeszcze aktywnych zadań. Dodaj je w Ustawienia → Katalog zadań.',
-    accent: 'lavender',
-    icon: LayoutDashboard,
+    accent: 'teal',
+    icon: ListChecks,
   },
   {
     path: '/zalegle',
@@ -209,6 +220,15 @@ function App() {
   const renderMainView = () => {
     if (!session?.household) return null
     if (path === '/') {
+      return (
+        <DashboardView
+          householdId={session.household.id}
+          userId={session.user.id}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path === '/dzisiaj') {
       return (
         <TodayView
           householdId={session.household.id}

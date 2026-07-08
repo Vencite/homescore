@@ -2,7 +2,7 @@
 
 HomeScore to prywatna, self-hosted aplikacja webowa do domowych obowiązków, punktów i historii wykonania zadań. Ma zastąpić ręczny arkusz i docelowo pomagać wybrać, co najbardziej warto zrobić teraz.
 
-Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, model gospodarstwa domowego, kolekcje PocketBase pod zadania, historię i cele tygodniowe, katalog zadań, widok Dzisiaj z zapisem wykonań, widok Historia z filtrami oraz widok Tydzień z punktacją i celem tygodniowym. Nadal nie ma statusów zaległości, rekomendacji ani wykresów.
+Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, model gospodarstwa domowego, kolekcje PocketBase pod zadania, historię i cele tygodniowe, katalog zadań, widok Dzisiaj z zapisem wykonań, widok Historia z filtrami, widok Tydzień z punktacją i celem tygodniowym oraz deterministyczne statusy zadań (etap 8). Nadal nie ma rekomendacji `Co zrobić teraz?` ani wykresów.
 
 ## Szybki start
 
@@ -181,10 +181,10 @@ dev.sh         główny skrypt dev dla WSL
 
 Etap 3 wprowadza chronione trasy. Etap 5 zastąpił placeholder katalogu zadań pełnym CRUD, a etap 6 zamienił `/` i `/historia` na realne widoki:
 
-* `/` - Dzisiaj (lista aktywnych zadań + przycisk `Zrobione`)
-* `/zalegle` - Zaległe (placeholder, etap 8)
-* `/szybkie-punkty` - Szybkie punkty (placeholder, etap 9)
-* `/pomieszczenia` - Pomieszczenia (placeholder, etap 10)
+* `/` - Dzisiaj (lista aktywnych zadań + statusy + przycisk `Zrobione`)
+* `/zalegle` - Zaległe (statusy `brak historii`, `warto zrobić`, `zaległe`, `mocno zaległe`, sekcja `Zbliżające się`, opcjonalnie `ok`)
+* `/szybkie-punkty` - Szybkie punkty (aktywne zadania typu `Szybkie` ze statusem)
+* `/pomieszczenia` - Pomieszczenia (placeholder, pełny widok w etapie 10; statusy zadań są już dostępne w Dzisiaj, Zaległe i katalogu)
 * `/tydzien` - Tydzień (wynik, cel tygodniowy, punkty per użytkownik, podział kategorii, historia tygodnia)
 * `/historia` - Historia (lista wykonań + filtry + usuwanie własnego wpisu)
 * `/ustawienia` - Ustawienia

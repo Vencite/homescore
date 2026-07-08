@@ -34,6 +34,8 @@ Widok startowy aplikacji po zalogowaniu.
 
 Etap 6: prosta lista aktywnych zadań gospodarstwa (`is_active = true`, niezarchiwizowane). Każda pozycja pokazuje nazwę, pomieszczenie, kategorię, typ, punkty i interwał oraz przycisk `Zrobione`. Klik `Zrobione` zapisuje wykonanie natychmiast (data = dzisiaj, brak modala, brak notatki) — przycisk pokazuje `Zapisywanie…`, po zapisie pojawia się krótki komunikat inline, a zadanie zostaje na liście (nie znika). Błędny wpis usuwa się w `/historia`. Brak aktywnych zadań pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
 
+Etap 8: każda karta pokazuje też status zadania (`brak historii`, `ok`, `zbliża się`, `warto zrobić`, `zaległe`, `mocno zaległe`) oraz tekst ostatniego wykonania (`ostatnio: dzisiaj`, `ostatnio: N dni temu` albo `brak historii`). Lista domyślnie posortowana po pilności (od `mocno zaległe` do `ok`). Pełny dashboard i sekcja rekomendacji to etap 10 — tu nie ma podsumowania tygodnia ani rekomendacji.
+
 Docelowo (etapy 10+) pokazuje też:
 
 * najbardziej sensowne zadania na teraz,
@@ -43,21 +45,27 @@ Docelowo (etapy 10+) pokazuje też:
 
 ## Zaległe
 
-Lista zadań w statusach `warto zrobić`, `zaległe` i `mocno zaległe`.
+Realny widok od etapu 8 (wcześniej placeholder). Pokazuje aktywne zadania wymagające uwagi:
 
-Docelowo umożliwia filtrowanie po pomieszczeniu, kategorii i typie zadania.
+* `mocno zaległe`, `zaległe`, `warto zrobić` oraz `brak historii` w sekcji `Zaległe i wymagające uwagi`.
+* `zbliża się` w osobnej sekcji `Zbliżające się`.
+* `ok` jest ukryte domyślnie. Przełącznik `Pokaż wszystko (w tym OK)` włącza sekcję `Na bieżąco`.
+
+Każda karta pokazuje nazwę, status, pomieszczenie, kategorię, typ, punkty, interwał, ostatnie wykonanie oraz ile dni minęło, a dla aktywnych niezarchiwizowanych — przycisk `Zrobione` (ten sam co w Dzisiaj). Stan pusty: `Brak zaległych zadań. Na ten moment wszystko wygląda dobrze.`
+
+Kolejność kart w obrębie sekcji to sortowanie po pilności (patrz `RECOMMENDATION_LOGIC.md`). Pełne filtry po pomieszczeniu, kategorii i typie to przyszłe etapy — w etapie 8 statusy są dostępne też w katalogu zadań z filtrem statusu.
 
 ## Szybkie punkty
 
-Widok krótkich zadań, które można zrobić od razu.
+Od etapu 8: prosty widok aktywnych zadań typu `Szybkie` z bieżącym statusem i przyciskiem `Zrobione`. Brak trybów 5/15/30 minut, brak naboru punktów i logiki weekendowej — to etap 9.
 
-Docelowo wspiera tryby `mam 5 minut` i `mam 15 minut`.
+Stan pusty: `Brak szybkich zadań. Dodaj zadania typu „Szybkie” w katalogu.`
 
 ## Pomieszczenia
 
-Lista pomieszczeń z podsumowaniem stanu.
+Placeholder. Pełny widok pomieszczeń z podsumowaniem stanu powstanie w etapie 10. Statusy zadań są już dostępne w Dzisiaj, Zaległe i katalogu zadań. Zarządzanie słownikiem pomieszczeń jest dostępne w `Ustawienia → Pomieszczenia`.
 
-Kafelek pomieszczenia pokazuje:
+Docelowo (etap 10) kafelek pomieszczenia pokazuje:
 
 * status,
 * liczbę zaległych zadań,
@@ -114,8 +122,9 @@ Słownik kategorii gospodarstwa, dostępny z Ustawień.
 
 Etap 5 dodaje pełny CRUD zadań pod ścieżką `/ustawienia/zadania`, dostępną z widoku Ustawienia, poza dolną nawigacją.
 
-* Lista zadań z wyszukiwarką (nazwa i opis) oraz filtrami: pomieszczenie, kategoria i typ zadania.
-* Przełącznik pokazywania zadań zarchiwizowanych.
+* Lista zadań z wyszukiwarką (nazwa i opis) oraz filtrami: pomieszczenie, kategoria, typ zadania oraz status (tylko zadania aktywne).
+* Przełącznik pokazywania zadań zarchiwizowanych. Zarchiwizowane pokazują tekst ostatniego wykonania, ale nie pokazują aktywnego statusu ani przycisku `Zrobione`.
+* Od etapu 8 każde aktywne zadanie pokazuje na liście status oraz ostatnie wykonanie (`brak historii`, `ostatnio: dzisiaj`, `ostatnio: N dni temu`).
 * Każdy członek gospodarstwa może dodawać, edytować i archiwizować zadania. Przywracanie zadania przywraca je do aktywnej listy.
 * Zamiast twardego usuwania zadanie jest archiwizowane (ustawiane `archived_at`), dzięki czemu historia wykonań pozostaje spójna.
 * Formularz zadania otwiera się jako bottom-sheet na mobile i dialog na desktopie. Wymaga nazwy, pomieszczenia, kategorii, typu, interwału w dniach i punktów (dopuszczalne ułamki). Opis, priorytet, liczenie w celu tygodniowym i aktywność są opcjonalne.

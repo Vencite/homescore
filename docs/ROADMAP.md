@@ -77,7 +77,7 @@
 * Wynik ogólny i wynik stricte porządkowy.
 * Tydzień liczony od poniedziałku do niedzieli.
 
-## Etap 8 - Statusy zadań na podstawie daty
+## Etap 8 - Statusy zadań na podstawie daty - zrobione
 
 * Status każdego zadania liczony deterministycznie.
 * Statusy: brak historii, ok, zbliża się, warto zrobić, zaległe, mocno zaległe.

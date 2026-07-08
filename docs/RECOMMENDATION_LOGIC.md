@@ -6,21 +6,34 @@ Opcjonalne AI może kiedyś wyłącznie opisać gotową rekomendację naturalnym
 
 ## Statusy zadań
 
-Planowane statusy:
+Statusy zadań są zaimplementowane w etapie 8 jako funkcje deterministyczne w `frontend/src/lib/taskStatus.ts`. To NIE są rekomendacje — to label liczony z daty i interwału, używany do sortowania i do widoku `/zalegle`.
 
-* `brak historii`
+Statusy:
+
+* `brak historii` (no_history)
 * `ok`
-* `zbliża się`
-* `warto zrobić`
-* `zaległe`
-* `mocno zaległe`
+* `zbliża się` (soon)
+* `warto zrobić` (should_do)
+* `zaległe` (overdue)
+* `mocno zaległe` (very_overdue)
 
 Status jest liczony na podstawie:
 
-* ostatniej daty wykonania,
-* interwału zadania,
-* typu zadania,
-* ewentualnego priorytetu.
+* ostatniej daty wykonania (`task_logs.completed_at`, najnowszy wpis),
+* interwału zadania (`interval_days`),
+* typu zadania i priorytetu wpływają wyłącznie na sortowanie pilności, NIE na sam label.
+
+Algorytm:
+
+* Brak logu wykonania -> `brak historii` (wymaga uwagi, ale NIE jest traktowane jako zaległe).
+* Liczba dni kalendarzowych od ostatniego wykonania (`differenceInCalendarDays` z `date-fns`), ujemne wartości (przyszłe daty) są zwijane do 0.
+* Niepoprawny interwał (< 1) -> bezpieczny fallback `zbliża się` (soon), bez crashu.
+* Progi dla `interval_days = i`:
+  * `ok` gdy dni <= floor(i * 0.75)
+  * `zbliża się` gdy dni <= i
+  * `warto zrobić` gdy dni <= floor(i * 1.5)
+  * `zaległe` gdy dni <= i * 2
+  * `mocno zaległe` gdy dni > i * 2
 
 Przykład dla interwału 7 dni:
 
@@ -29,6 +42,10 @@ Przykład dla interwału 7 dni:
 * 8-10 dni: `warto zrobić`
 * 11-14 dni: `zaległe`
 * 15+ dni: `mocno zaległe`
+
+Sortowanie pilności (od najpilniejszego): `mocno zaległe` > `zaległe` > `warto zrobić` > `brak historii` > `zbliża się` > `ok`. W obrębie tego samego statusu decyduje priorytet, potem liczba dni od wykonania, potem typ zadania (szybkie wyżej w szybkich listach), na końcu nazwa.
+
+`urgencyScore` to liczona wartość używana tylko do sortowania (`weight * 1000 + priority * 10 + days + typeBoost`). Status sam w sobie pozostaje deterministycznym labelem, a nie rankingiem.
 
 ## Scoring rekomendacji
 

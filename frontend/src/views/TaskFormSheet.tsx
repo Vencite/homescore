@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
 import { z } from 'zod'
 import {
+  cadenceLabels,
   categoryKindLabels,
   intervalPresets,
   taskTypeLabels,
@@ -11,22 +12,34 @@ import {
   useCreateTask,
   useRooms,
   useUpdateTask,
+  type CadenceType,
   type Task,
   type TaskType,
 } from '../lib/tasks'
 
-const taskSchema = z.object({
-  name: z.string().min(1, 'Podaj nazwę').max(160, 'Maksymalnie 160 znaków'),
-  description: z.string().max(2000, 'Maksymalnie 2000 znaków').optional(),
-  room: z.string().min(1, 'Wybierz pomieszczenie'),
-  category: z.string().min(1, 'Wybierz kategorię'),
-  points: z.coerce.number().positive('Punkty muszą być > 0').max(100, 'Maksymalnie 100'),
-  task_type: z.enum(['quick', 'normal', 'big', 'seasonal']),
-  interval_days: z.coerce.number().int().min(1, 'Interwał min. 1 dzień'),
-  counts_toward_weekly_goal: z.boolean(),
-  priority: z.coerce.number().int().min(0).optional(),
-  is_active: z.boolean(),
-})
+const taskSchema = z
+  .object({
+    name: z.string().min(1, 'Podaj nazwę').max(160, 'Maksymalnie 160 znaków'),
+    description: z.string().max(2000, 'Maksymalnie 2000 znaków').optional(),
+    room: z.string().min(1, 'Wybierz pomieszczenie'),
+    category: z.string().min(1, 'Wybierz kategorię'),
+    points: z.coerce.number().positive('Punkty muszą być > 0').max(100, 'Maksymalnie 100'),
+    task_type: z.enum(['quick', 'normal', 'big', 'seasonal']),
+    cadence_type: z.enum(['interval', 'on_demand']).default('interval'),
+    interval_days: z.coerce.number().int().min(1, 'Interwał min. 1 dzień').optional(),
+    counts_toward_weekly_goal: z.boolean(),
+    priority: z.coerce.number().int().min(0).optional(),
+    is_active: z.boolean(),
+  })
+  .refine(
+    (data) =>
+      data.cadence_type === 'on_demand' ||
+      (typeof data.interval_days === 'number' && data.interval_days >= 1),
+    {
+      message: 'Podaj interwał w dniach (>= 1) dla zadania cyklicznego',
+      path: ['interval_days'],
+    },
+  )
 
 type TaskFormValues = z.infer<typeof taskSchema>
 
@@ -47,6 +60,7 @@ const defaultValues: TaskFormValues = {
   category: '',
   points: 1,
   task_type: 'normal',
+  cadence_type: 'interval',
   interval_days: 7,
   counts_toward_weekly_goal: true,
   priority: 0,
@@ -78,6 +92,7 @@ export function TaskFormSheet({
       category: task.category ?? '',
       points: task.points ?? 1,
       task_type: (task.task_type as TaskType) ?? 'normal',
+      cadence_type: (task.cadence_type as CadenceType) ?? 'interval',
       interval_days: task.interval_days ?? 7,
       counts_toward_weekly_goal: task.counts_toward_weekly_goal ?? true,
       priority: task.priority ?? 0,
@@ -112,6 +127,7 @@ export function TaskFormSheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  const cadence = watch('cadence_type')
   const intervalValue = watch('interval_days')
 
   const onSubmit = async (values: TaskFormValues) => {
@@ -123,7 +139,8 @@ export function TaskFormSheet({
       description: values.description?.trim() ? values.description.trim() : undefined,
       points: values.points,
       task_type: values.task_type,
-      interval_days: values.interval_days,
+      cadence_type: values.cadence_type,
+      interval_days: values.cadence_type === 'interval' ? values.interval_days : null,
       counts_toward_weekly_goal: values.counts_toward_weekly_goal,
       priority: values.priority ?? 0,
       is_active: values.is_active,
@@ -253,35 +270,62 @@ export function TaskFormSheet({
               </label>
             </div>
 
-            <label className="field">
-              <span>Interwał (dni)</span>
-              <input
-                type="number"
-                step="1"
-                min="1"
-                placeholder="np. 7"
-                {...register('interval_days')}
-              />
-              {errors.interval_days ? (
-                <span className="field-error">{errors.interval_days.message}</span>
-              ) : null}
-              <span className="field-presets" aria-hidden="true">
-                {intervalPresets.map((preset) => (
-                  <button
-                    key={preset.value}
-                    className={
-                      Number(intervalValue) === preset.value
-                        ? 'preset-chip active'
-                        : 'preset-chip'
-                    }
-                    type="button"
-                    onClick={() => setValue('interval_days', preset.value, { shouldValidate: true })}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </span>
-            </label>
+            <div className="field-row">
+              <div className="field">
+                <span>Harmonogram</span>
+                <div className="cadence-toggle">
+                  {(['interval', 'on_demand'] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`cadence-chip ${cadence === value ? 'is-active' : ''}`}
+                      onClick={() => setValue('cadence_type', value, { shouldValidate: true })}
+                    >
+                      {cadenceLabels[value]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {cadence === 'on_demand' ? (
+              <p className="field-hint">
+                To zadanie nie będzie liczone jako zaległe na podstawie daty. Nadal może dawać
+                punkty po wykonaniu.
+              </p>
+            ) : (
+              <label className="field">
+                <span>Interwał (dni)</span>
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  placeholder="np. 7"
+                  {...register('interval_days')}
+                />
+                {errors.interval_days ? (
+                  <span className="field-error">{errors.interval_days.message}</span>
+                ) : null}
+                <span className="field-presets" aria-hidden="true">
+                  {intervalPresets.map((preset) => (
+                    <button
+                      key={preset.value}
+                      className={
+                        Number(intervalValue) === preset.value
+                          ? 'preset-chip active'
+                          : 'preset-chip'
+                      }
+                      type="button"
+                      onClick={() =>
+                        setValue('interval_days', preset.value, { shouldValidate: true })
+                      }
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </span>
+              </label>
+            )}
 
             <label className="field">
               <span>Priorytet (opcjonalnie, większy = ważniejsze)</span>

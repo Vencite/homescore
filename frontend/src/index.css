@@ -858,6 +858,38 @@ h3 {
   color: var(--color-ink);
 }
 
+.cadence-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.cadence-chip {
+  min-height: 44px;
+  padding: 8px var(--space-md);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--color-canvas);
+  color: var(--color-body);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cadence-chip.is-active {
+  background: var(--color-surface-card);
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.field-hint {
+  margin: 0;
+  padding: var(--space-xs) 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .field-row {
   display: grid;
   grid-template-columns: 1fr;

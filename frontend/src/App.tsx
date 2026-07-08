@@ -36,6 +36,7 @@ import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
 import { TodayView } from './views/TodayView'
 import { HistoryView } from './views/HistoryView'
+import { WeekView } from './views/WeekView'
 
 type AppRoute = {
   path: string
@@ -95,8 +96,8 @@ const routes: AppRoute[] = [
     label: 'Tydzień',
     title: 'Tydzień',
     eyebrow: 'Punkty',
-    summary: 'Miejsce na wynik tygodnia od poniedziałku do niedzieli.',
-    emptyState: 'Punktacja tygodniowa i cele powstaną w etapie 7.',
+    summary: 'Wynik tygodnia od poniedziałku do niedzieli, cele i punkty gospodarstwa.',
+    emptyState: 'Punktacja tygodniowa jest dostępna w widoku Tydzień.',
     accent: 'teal',
     icon: CalendarDays,
   },
@@ -219,6 +220,15 @@ function App() {
         <HistoryView
           householdId={session.household.id}
           userId={session.user.id}
+          isDesktop={isDesktop}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path === '/tydzien') {
+      return (
+        <WeekView
+          householdId={session.household.id}
           isDesktop={isDesktop}
           onNavigate={navigate}
         />

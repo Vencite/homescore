@@ -66,7 +66,7 @@
 * Usuwanie własnego błędnego wpisu z historii (z potwierdzeniem).
 * Reguły `task_logs`: zapis tylko dla aktywnego i niezarchiwizowanego zadania, usuwanie tylko własnego wpisu.
 
-## Etap 7 - Tydzień i punktacja
+## Etap 7 - Tydzień i punktacja - zrobione
 
 * Widok obecnego tygodnia.
 * Punkty per użytkownik.

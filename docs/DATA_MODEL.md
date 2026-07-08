@@ -166,7 +166,15 @@ Najważniejsze pola:
 * `target_points`
 * `include_categories`
 
-Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. Etap 4 przechowuje `week_start`; normalizacja do poniedziałku będzie wymuszana przez logikę aplikacji w kolejnych etapach.
+Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. `week_start` przechowuje datę poniedziałku danego tygodnia. Etap 7 normalizuje `week_start` do poniedziałku (`date-fns startOfWeek(weekStartsOn: 1)`) przy pobieraniu i zapisie celu.
+
+Decyzja etapu 7:
+
+* `target_points` dopuszcza wartości ułamkowe (zmiana względem etapu 4, gdzie pole było liczbą całkowitą), żeby cel tygodniowy mógł pasować do ułamkowych `points_snapshot`.
+* `createRule` pozwala każdemu aktywnemu członkowi gospodarstwa utworzyć cel (zmiana względem etapu 4, gdzie był to tylko `owner`).
+* `updateRule` pozwala każdemu aktywnemu członkowi gospodarstwa zmienić cel przy niezmiennym `household` (zmiana względem etapu 4, gdzie był to tylko `owner`).
+* `deleteRule` pozostaje rolą `owner`.
+* Unikalny indeks `idx_weekly_goals_household_week_start` na `(household, week_start)` gwarantuje brak duplikatów celu dla tego samego tygodnia — aplikacja robi upsert (znajdź istniejący rekord, aktualizuj; utwórz, jeśli nie istnieje).
 
 ## Zasady widoczności danych
 
@@ -178,7 +186,7 @@ Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. Etap 4 p
 * Zwykły użytkownik może dodawać wykonania tylko dla siebie i tylko do zadań ze swojego gospodarstwa.
 * Zwykły użytkownik nie może dopisywać wykonania komuś innemu.
 * Zwykły użytkownik nie może dopisywać wykonania do zadania z obcego gospodarstwa.
-* Edycja struktury `weekly_goals` jest ograniczona do roli `owner`. Twarde usuwanie `rooms` i `task_categories` również pozostaje rolą `owner`.
+* Edycja struktury `weekly_goals` (tworzenie i aktualizacja celu) jest dostępna dla każdego aktywnego członka gospodarstwa (etap 7). Twarde usuwanie `weekly_goals` oraz `rooms` i `task_categories` pozostaje rolą `owner`.
 * Tworzenie i edycja `rooms` oraz `task_categories` (własnych gospodarstwa) jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5, patch). Edycja globalnych kategorii (`household = ""`) jest zablokowana z poziomu API klienta.
 * Tworzenie, edycja i archiwizacja `tasks` jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5). Reguły zachowują `created_by = auth.id` przy tworzeniu, weryfikują przynależność `room` i `category` do tego samego gospodarstwa oraz blokują zmianę `household` przy edycji.
 * Korekty `task_logs` pozostają poza API klienta (brak `updateRule`). Usuwanie własnego wpisu jest dozwolone od etapu 6 (`deleteRule`: aktywny członek gospodarstwa i `user = auth.id`).
@@ -217,6 +225,7 @@ Migracje źródłowe:
 * `pocketbase/pb_migrations/1783604401_stage5b_refs_member_rules.js`
 * `pocketbase/pb_migrations/1783604402_stage5c_sort_order_optional.js`
 * `pocketbase/pb_migrations/1783690800_stage6_task_logs_rules.js`
+* `pocketbase/pb_migrations/1783800000_stage7_weekly_goals_rules.js`
 
 ## Jak zweryfikować reguły dostępu
 
@@ -231,8 +240,8 @@ Najprostszy wariant to dwa konta użytkowników i dwa gospodarstwa:
 4. Sprawdź, że użytkownik B:
    * widzi dane gospodarstwa A, jeśli jest jego członkiem,
    * nie widzi rekordów gospodarstwa, do którego nie należy,
-   * nie może tworzyć `weekly_goals`, jeśli nie jest `owner`,
-   * może tworzyć i edytować `rooms`, `task_categories` i `tasks` w swoim gospodarstwie jako zwykły członek,
+   * nie może tworzyć `weekly_goals` dla gospodarstwa, do którego nie należy,
+   * może tworzyć, edytować i usuwać `rooms`, `task_categories` i `tasks` w swoim gospodarstwie jako zwykły członek (tworzenie/edycja `weekly_goals` od etapu 7, usuwanie `weekly_goals` nadal tylko `owner`),
    * może utworzyć `task_logs` tylko z `user = własne_id`,
    * dostaje błąd przy próbie utworzenia `task_logs` z `user = cudze_id`,
    * dostaje błąd przy próbie utworzenia `task_logs` dla zadania spoza swojego gospodarstwa,

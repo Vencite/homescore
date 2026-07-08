@@ -2,7 +2,7 @@
 
 HomeScore to prywatna, self-hosted aplikacja webowa do domowych obowiązków, punktów i historii wykonania zadań. Ma zastąpić ręczny arkusz i docelowo pomagać wybrać, co najbardziej warto zrobić teraz.
 
-Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, model gospodarstwa domowego oraz kolekcje PocketBase pod zadania, historię i cele tygodniowe. Nadal nie ma pełnego CRUD zadań w UI, punktacji ani rekomendacji.
+Obecny etap zawiera dev runner, PocketBase w Dockerze, logowanie użytkowników HomeScore z opcją zapamiętania sesji, model gospodarstwa domowego, kolekcje PocketBase pod zadania, historię i cele tygodniowe, katalog zadań, widok Dzisiaj z zapisem wykonań, widok Historia z filtrami oraz widok Tydzień z punktacją i celem tygodniowym. Nadal nie ma statusów zaległości, rekomendacji ani wykresów.
 
 ## Szybki start
 
@@ -185,7 +185,7 @@ Etap 3 wprowadza chronione trasy. Etap 5 zastąpił placeholder katalogu zadań 
 * `/zalegle` - Zaległe (placeholder, etap 8)
 * `/szybkie-punkty` - Szybkie punkty (placeholder, etap 9)
 * `/pomieszczenia` - Pomieszczenia (placeholder, etap 10)
-* `/tydzien` - Tydzień (placeholder, etap 7)
+* `/tydzien` - Tydzień (wynik, cel tygodniowy, punkty per użytkownik, podział kategorii, historia tygodnia)
 * `/historia` - Historia (lista wykonań + filtry + usuwanie własnego wpisu)
 * `/ustawienia` - Ustawienia
 * `/ustawienia/zadania` - Katalog zadań (dodawanie, edycja, archiwizacja)

@@ -66,14 +66,19 @@ Kafelek pomieszczenia pokazuje:
 
 ## Tydzień
 
-Widok punktów od poniedziałku do niedzieli.
+Widok punktacji od poniedziałku do niedzieli. Etap 7 zamienił placeholder na realny widok `/tydzien`.
 
-Docelowo pokazuje:
+Sekcje:
 
-* punkty per użytkownik,
-* punkty całego gospodarstwa,
-* cel tygodniowy,
-* podział według kategorii.
+* Nagłówek z zakresem dat (np. `08.07 - 14.07`) i informacją, że tydzień liczony jest od poniedziałku do niedzieli.
+* Podsumowanie gospodarstwa: wynik ogólny (suma `points_snapshot` z `task_logs` obecnego tygodnia) i liczba wykonanych zadań.
+* Wynik ogólny i wynik porządkowy (suma punktów tylko z kategorii rodzaju `cleaning`).
+* Cel tygodniowy z paskiem postępu: procent realizacji, brakujące punkty lub nadwyżkę. Cel ustawia i zmienia dowolny członek gospodarstwa przez modal (`Ustaw cel` / `Zmień cel`). Rekord `weekly_goals` jest unikalny dla `(household, week_start)`, więc zapis to upsert. Brak celu pokazuje stan pusty z akcją `Ustaw cel`.
+* Punkty per użytkownik: każdy członek gospodarstwa widoczny jest z sumą punktów i liczbą zadań, również przy 0 punktach. Sortowanie malejąco po punktach, potem stabilnie po nazwie.
+* Podział według kategorii: cztery kafelki — `Sprzątanie`, `Gotowanie`, `Zwierzęta`, `Inne` — każdy z sumą punktów i liczbą zadań. Bez wykresów (etap 12).
+* Historia tygodnia: lista wpisów `task_logs` obecnego tygodnia od najnowszych, w układzie z `/historia`. Brak wpisów pokazuje stan pusty z linkiem do `/`.
+
+Tydzień liczony jest wyłącznie z `points_snapshot`, więc zmiana `tasks.points` nie wpływa na stary wynik. Widok pokazuje tylko bieżący tydzień; nawigacja po poprzednich tygodniach nie jest zaimplementowana.
 
 ## Historia
 

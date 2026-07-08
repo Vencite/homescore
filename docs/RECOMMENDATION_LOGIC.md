@@ -16,6 +16,9 @@ Statusy:
 * `warto zrobić` (should_do)
 * `zaległe` (overdue)
 * `mocno zaległe` (very_overdue)
+* `na żądanie` (on_demand)
+
+Status `na żądanie` dotyczy zadań z `cadence_type = on_demand`. Takie zadanie nie ma interwału, nigdy nie staje się zaległe i ma neutralny status — jest dostępne do wykonania, ale nie pojawia się w widoku `/zalegle`.
 
 Status jest liczony na podstawie:
 
@@ -49,34 +52,46 @@ Sortowanie pilności (od najpilniejszego): `mocno zaległe` > `zaległe` > `wart
 
 ## Scoring rekomendacji
 
-Planowany scoring może brać pod uwagę:
+Etap 9 implementuje scoring w `frontend/src/lib/recommendations.ts`. Silnik jest czystą funkcją: przyjmuje zadania, statusy, logi i kontekst, zwraca posortowaną listę rekomendacji. Nie ma LLM, losowości ani zapisu — wynik liczony jest na żywo przy każdym renderze pulpitu.
 
-* ile dni zadanie jest po terminie,
-* ile punktów daje zadanie,
-* czy zadanie jest szybkie,
-* czy zadanie jest duże,
-* czy pomieszczenie ma dużo zaległości,
-* czy zadanie nie było nigdy robione,
-* ile punktów brakuje do celu tygodniowego.
+Wspólne wagi statusu (`STATUS_BASE_WEIGHT`):
+
+* `mocno zaległe`: 1000
+* `zaległe`: 600
+* `warto zrobić`: 400
+* `brak historii`: 300
+* `zbliża się`: 200
+* `ok`: 100
+* `na żądanie`: 50
+
+Składowe oceny zadania:
+
+* waga statusu (powyższa tabela),
+* premia za punkty — `min(points, 50) * 2`,
+* premia za zaległości pomieszczenia — `veryOverdue * 40 + overdue * 20 + noHistory * 10`, ograniczona do 300; przy co najmniej 3 zadaniach wymagających uwagi dodatkowo reason,
+* wagi trybu (patrz niżej),
+* kara za wykonanie dzisiaj — `-1500`, żeby nie powtarzać tego samego zadania w sesji.
+
+Ostateczny score jest sprowadzany do `max(0, score)`. Lista sortowana jest po: score malejąco, pilności (`urgencyScore`) malejąco, punktach malejąco, nazwie rosnąco (`pl`).
+
+Kontekst rekomendacji (`RecommendationContext`) zbiera: początek tygodnia, cel tygodniowy, bieżący wynik tygodnia, zaległości per pomieszczenie (`buildRoomBacklog`) oraz zbiór zadań wykonanych dzisiaj.
 
 ## Tryby rekomendacji
 
-Planowane tryby:
+Siedem zaimplementowanych trybów na pulpicie:
 
-* `mam 5 minut`
-* `mam 15 minut`
-* `mam 30 minut`
-* `chcę nabić punkty`
-* `chcę ogarnąć najbardziej zaniedbane`
-* `chcę jedno większe zadanie`
-* `weekend`
+* `mam 5 minut` — wpuszcza tylko zadania typu `quick`; kara dla `on_demand`, inaczej neutralne.
+* `mam 15 minut` — lekka premia dla `quick` i dla `big` zaległych/mocno zaległych.
+* `mam 30 minut` — premia dla `normal`, większa dla zaległych `big`, niewielka dla `quick`.
+* `chcę nabić punkty` — gdy brakuje punktów do celu, premiuje min(points, brakuje) * 5; inaczej points * 2.
+* `chcę ogarnąć najbardziej zaniedbane` — duża premia dla `very_overdue`, mniejsza dla `overdue` i `no_history`, kara dla `ok`.
+* `chcę jedno większe zadanie` — premia dla `big`, mniejsza dla `seasonal`, jeszcze mniejsza dla `on_demand` z dużą punktacją, kara dla `quick`.
+* `weekend` — premia dla `big`, `seasonal` i zaległych, kara dla `quick`.
 
-## Przykładowe reguły
+## Powody rekomendacji
 
-* Tryb `mam 5 minut` premiuje zadania typu `quick`.
-* Tryb `chcę nabić punkty` premiuje wysoki stosunek punktów do czasu.
-* Tryb `chcę ogarnąć najbardziej zaniedbane` premiuje pomieszczenia z dużą liczbą zaległości.
-* Zadania bez historii dostają premię, żeby nie znikały z kolejki.
-* Zadania mocno zaległe mają wyższy priorytet niż zadania dopiero zbliżające się do terminu.
+Każda rekomendacja niesie listę `reasons` pokazywaną jako chipy na karcie. Słownik powodów (polski): `mocno zaległe`, `zaległe`, `warto zrobić`, `brak historii`, `zadanie na żądanie`, `dużo punktów` (>= 5), `pomieszczenie ma dużo zaległości`, `szybkie zadanie`, `duże zadanie`, `sezonowe`, `brakuje punktów do celu`, `wykonane dzisiaj`.
 
-Szczegółowe progi i wagi powinny trafić do testowalnych funkcji w etapie rekomendacji.
+## Sekcja pomieszczeń
+
+`getRoomRecommendationSummary` agreguje per pomieszczenie: liczbę zadań aktywnych, wymagających uwagi, mocno zaległych, bez historii, szybkich oraz najwyżej ocenioną rekomendację. Pomieszczenia sortowane są od najbardziej zaniedbanych.

@@ -108,7 +108,8 @@ Najważniejsze pola:
 * `description`
 * `points`
 * `task_type` (`quick`, `normal`, `big`, `seasonal`)
-* `interval_days`
+* `cadence_type` (`interval`, `on_demand`)
+* `interval_days` (opcjonalne; wymagane tylko gdy `cadence_type = interval`)
 * `counts_toward_weekly_goal`
 * `priority`
 * `is_active`
@@ -131,6 +132,12 @@ Decyzja etapu 5:
 
 * `points` dopuszcza wartości ułamkowe (np. `0.25`, `0.5`), żeby wspierać drobne szybkie zadania.
 * Tworzenie, edycja i archiwizacja `tasks` jest dostępna dla każdego aktywnego członka gospodarstwa (nie tylko `owner`). Reguły wciąż wymagają, by `room` i `category` należały do tego samego gospodarstwa co zadanie, a `household` był niezmienny przy edycji.
+
+Decyzja etapu 9:
+
+* `cadence_type` rozróżnia zadania cykliczne (`interval`) od wykonywanych na żądanie (`on_demand`).
+* Dla `cadence_type = on_demand` pole `interval_days` nie jest wymagane i może być puste; takie zadanie nigdy nie staje się zaległe (otrzymuje neutralny status `na żądanie`) i nie pojawia się w widoku `/zalegle`.
+* Zmiana dotyczy wyłącznie statusu i widoczności — punkty, cel tygodniowy i historia wykonań działają tak samo dla obu typów kadencji.
 
 ## task_logs
 
@@ -226,6 +233,7 @@ Migracje źródłowe:
 * `pocketbase/pb_migrations/1783604402_stage5c_sort_order_optional.js`
 * `pocketbase/pb_migrations/1783690800_stage6_task_logs_rules.js`
 * `pocketbase/pb_migrations/1783800000_stage7_weekly_goals_rules.js`
+* `pocketbase/pb_migrations/1783900100_stage9_task_cadence_type.js`
 
 ## Jak zweryfikować reguły dostępu
 

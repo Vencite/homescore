@@ -15,7 +15,8 @@ Etap 2 zawiera tylko bazowy shell aplikacji, routing i placeholdery widoków.
 
 Trasy:
 
-* `/` - Dzisiaj
+* `/` - Pulpit (rekomendacje)
+* `/dzisiaj` - Dzisiaj (lista zadań)
 * `/zalegle` - Zaległe
 * `/szybkie-punkty` - Szybkie punkty
 * `/pomieszczenia` - Pomieszczenia
@@ -28,20 +29,25 @@ Trasy:
 
 Na mobile używana jest dolna nawigacja. Na desktopie używany jest prostszy układ z boczną nawigacją.
 
-## Dzisiaj
+## Pulpit (`/`)
 
-Widok startowy aplikacji po zalogowaniu.
+Widok startowy aplikacji po zalogowaniu (etap 9). Pomaga wybrać zadanie na teraz zamiast wyświetlać surową listę. Zastąpił widok Dzisiaj na trasie `/`; dawna lista zadań jest dostępna pod `/dzisiaj`.
 
-Etap 6: prosta lista aktywnych zadań gospodarstwa (`is_active = true`, niezarchiwizowane). Każda pozycja pokazuje nazwę, pomieszczenie, kategorię, typ, punkty i interwał oraz przycisk `Zrobione`. Klik `Zrobione` zapisuje wykonanie natychmiast (data = dzisiaj, brak modala, brak notatki) — przycisk pokazuje `Zapisywanie…`, po zapisie pojawia się krótki komunikat inline, a zadanie zostaje na liście (nie znika). Błędny wpis usuwa się w `/historia`. Brak aktywnych zadań pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
+Sekcje:
 
-Etap 8: każda karta pokazuje też status zadania (`brak historii`, `ok`, `zbliża się`, `warto zrobić`, `zaległe`, `mocno zaległe`) oraz tekst ostatniego wykonania (`ostatnio: dzisiaj`, `ostatnio: N dni temu` albo `brak historii`). Lista domyślnie posortowana po pilności (od `mocno zaległe` do `ok`). Pełny dashboard i sekcja rekomendacji to etap 10 — tu nie ma podsumowania tygodnia ani rekomendacji.
+* Nagłówek `Co zrobić teraz?` i krótki wstęp zachęcający do wyboru trybu.
+* Skrót tygodniowego wyniku: cel gospodarstwa z paskiem postępu, brakujące punkty albo nadwyżkę oraz punkty per członek gospodarstwa (kto zaliczył ile). Brak celu pokazuje przycisk prowadzący do `/tydzien`.
+* Przełącznik trybów rekomendacji — pozioma lista chipów z siedmioma trybami: `mam 5 minut`, `mam 15 minut`, `mam 30 minut`, `chcę nabić punkty`, `chcę ogarnąć najbardziej zaniedbane`, `chcę jedno większe zadanie`, `weekend`.
+* Lista rekomendacji dla wybranego trybu: każda karta pokazuje nazwę, status, pomieszczenie, kategorię, typ, kadencję, punkty, powody rekomendacji oraz przycisk `Zrobione` (zapis wykonania natychmiast, data = dzisiaj, bez modala i notatki). Brak rekomendacji pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
+* Skrót pomieszczeń: dla każdego aktywnego pomieszczenia liczba zadań wymagających uwagi, liczba mocno zaległych, liczba bez historii, liczba szybkich oraz najwyżej oceniona rekomendacja w tym pomieszczeniu.
+* Szybkie dostęp do `/katalog`, `/zalegle` i `/szybkie-punkty`.
+* Link do pełnego widoku tygodnia pod `/tydzien`.
 
-Docelowo (etapy 10+) pokazuje też:
+Rekomendacje są deterministyczne, regułowe i liczone na żywo — patrz `RECOMMENDATION_LOGIC.md`. Nie korzystają z LLM ani z losowości i nie są nigdzie zapisywane.
 
-* najbardziej sensowne zadania na teraz,
-* szybkie punkty,
-* większe zadania,
-* skrót do tygodniowego wyniku.
+## Dzisiaj (`/dzisiaj`)
+
+Dawna lista aktywnych zadań gospodarstwa (`is_active = true`, niezarchiwizowane), przeniesiona z `/` w etapie 9. Każda pozycja pokazuje nazwę, pomieszczenie, kategorię, typ, punkty, kadencję i interwał oraz przycisk `Zrobione`. Klik `Zrobione` zapisuje wykonanie natychmiast (data = dzisiaj, brak modala, brak notatki). Status zadania i tekst ostatniego wykonania pojawiają się jak w widoku Zaległe. Brak aktywnych zadań pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
 
 ## Zaległe
 
@@ -57,7 +63,7 @@ Kolejność kart w obrębie sekcji to sortowanie po pilności (patrz `RECOMMENDA
 
 ## Szybkie punkty
 
-Od etapu 8: prosty widok aktywnych zadań typu `Szybkie` z bieżącym statusem i przyciskiem `Zrobione`. Brak trybów 5/15/30 minut, brak naboru punktów i logiki weekendowej — to etap 9.
+Od etapu 8: prosty widok aktywnych zadań typu `Szybkie` z bieżącym statusem i przyciskiem `Zrobione`. Od etapu 9 tryby 5/15/30 minut, nabór punktów i logika weekendowa żyją na trasie `/` (Pulpit) — tu pozostaje prosta lista szybkich zadań.
 
 Stan pusty: `Brak szybkich zadań. Dodaj zadania typu „Szybkie” w katalogu.`
 
@@ -127,7 +133,7 @@ Etap 5 dodaje pełny CRUD zadań pod ścieżką `/ustawienia/zadania`, dostępn�
 * Od etapu 8 każde aktywne zadanie pokazuje na liście status oraz ostatnie wykonanie (`brak historii`, `ostatnio: dzisiaj`, `ostatnio: N dni temu`).
 * Każdy członek gospodarstwa może dodawać, edytować i archiwizować zadania. Przywracanie zadania przywraca je do aktywnej listy.
 * Zamiast twardego usuwania zadanie jest archiwizowane (ustawiane `archived_at`), dzięki czemu historia wykonań pozostaje spójna.
-* Formularz zadania otwiera się jako bottom-sheet na mobile i dialog na desktopie. Wymaga nazwy, pomieszczenia, kategorii, typu, interwału w dniach i punktów (dopuszczalne ułamki). Opis, priorytet, liczenie w celu tygodniowym i aktywność są opcjonalne.
+* Formularz zadania otwiera się jako bottom-sheet na mobile i dialog na desktopie. Wymaga nazwy, pomieszczenia, kategorii, typu, kadencji (`interval` albo `on_demand`), punktów (dopuszczalne ułamki) oraz — tylko dla kadencji `interval` — interwału w dniach. Opis, priorytet, liczenie w celu tygodniowym i aktywność są opcjonalne.
 * Jeśli gospodarstwo nie ma jeszcze pomieszczenia albo kategorii, katalog pokazuje akcję `Dodaj pierwsze pomieszczenie` i `Dodaj pierwszą kategorię`. Formularze te tworzą rekordy bezpośrednio z poziomu aplikacji — panel PocketBase nie jest wymagany do zamknięcia pierwszego zadania.
 * Formularz pomieszczenia wymaga tylko nazwy. Formularz kategorii wymaga nazwy i rodzaju (`cleaning`/`cooking`/`pets`/`other`), pokazywanego po polsku. Sort order i `is_active` przyjmują wartości domyślne.
 

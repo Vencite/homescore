@@ -1533,6 +1533,15 @@ h3 {
   justify-self: start;
 }
 
+.dashboard-header h1 { margin: 0; }
+.dashboard-rooms { margin-top: var(--space-lg, 24px); }
+.rooms-expandable-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm, 12px);
+  margin-top: var(--space-xs, 8px);
+}
+
 .dashboard-grid {
   display: grid;
   gap: var(--space-md, 16px);
@@ -1604,8 +1613,8 @@ h3 {
 }
 .widget-done {
   flex: 0 0 auto;
-  padding: 8px 10px;
-  min-height: 36px;
+  padding: 0 10px;
+  min-height: 44px;
 }
 .widget-link {
   align-self: flex-start;

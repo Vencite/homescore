@@ -23,6 +23,15 @@ need() {
   fi
 }
 
+cleanup() {
+  local exit_code=$?
+  trap - EXIT INT TERM
+  echo
+  echo "Stop HomeScore dev..."
+  docker compose down >/dev/null 2>&1 || true
+  exit "$exit_code"
+}
+
 need docker
 need node
 need npm
@@ -33,9 +42,16 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 
 cd "$ROOT_DIR"
+trap cleanup EXIT INT TERM
+
+echo "Stop PocketBase..."
+docker compose down >/dev/null 2>&1 || true
 
 echo "Start PocketBase..."
 docker compose up -d pocketbase
+
+echo "PocketBase migrations..."
+docker compose exec -T pocketbase /pb/pocketbase migrate up
 
 if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
   echo "Instalacja zaleznosci frontendu..."
@@ -48,8 +64,8 @@ echo "Frontend:         http://localhost:$FRONTEND_PORT"
 echo "PocketBase API:   http://localhost:$POCKETBASE_PORT/api/health"
 echo "PocketBase admin: http://localhost:$POCKETBASE_PORT/_/"
 echo
-echo "Ctrl+C zatrzymuje frontend. PocketBase zatrzymasz: docker compose down"
+echo "Ctrl+C zatrzymuje frontend i PocketBase"
 echo
 
 cd "$FRONTEND_DIR"
-exec npm run dev -- --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort
+npm run dev -- --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort

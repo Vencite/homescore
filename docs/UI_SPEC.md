@@ -30,9 +30,11 @@ Na mobile używana jest dolna nawigacja. Na desktopie używany jest prostszy uk�
 
 ## Dzisiaj
 
-Widok startowy aplikacji po zalogowaniu w późniejszych etapach.
+Widok startowy aplikacji po zalogowaniu.
 
-Docelowo pokazuje:
+Etap 6: prosta lista aktywnych zadań gospodarstwa (`is_active = true`, niezarchiwizowane). Każda pozycja pokazuje nazwę, pomieszczenie, kategorię, typ, punkty i interwał oraz przycisk `Zrobione`. Klik `Zrobione` zapisuje wykonanie natychmiast (data = dzisiaj, brak modala, brak notatki) — przycisk pokazuje `Zapisywanie…`, po zapisie pojawia się krótki komunikat inline, a zadanie zostaje na liście (nie znika). Błędny wpis usuwa się w `/historia`. Brak aktywnych zadań pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
+
+Docelowo (etapy 10+) pokazuje też:
 
 * najbardziej sensowne zadania na teraz,
 * szybkie punkty,
@@ -77,7 +79,9 @@ Docelowo pokazuje:
 
 Lista wykonanych zadań.
 
-Docelowo wspiera filtrowanie po osobie, zadaniu, pomieszczeniu i dacie.
+Etap 6: lista wpisów `task_logs` bieżącego gospodarstwa, od najnowszych. Każdy wpis pokazuje nazwę (snapshot), wykonawcę, datę wykonania, punkty (snapshot), pomieszczenie i kategorię (z relacji `task`) oraz opcjonalną notatkę. Filtry: osoba (członkowie gospodarstwa), zadanie, pomieszczenie i zakres dat (`Od`/`Do` na `completed_at`), plus presety `Ostatnie 7 dni` i `Ostatnie 30 dni` oraz `Wyczyść filtry`. Brak sumowania punktów — to etap 7. Własny błędny wpis można usunąć przyciskiem kosza z potwierdzeniem; wpisów innych osób usuwać nie można.
+
+Docelowo wspiera też filtrowanie po pomieszczeniu i dacie (zrealizowane w etapie 6) oraz podsumowania tygodniowe (etap 7).
 
 ## Ustawienia
 

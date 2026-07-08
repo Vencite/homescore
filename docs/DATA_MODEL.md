@@ -148,6 +148,13 @@ Najważniejsze pola:
 
 `points_snapshot` i `task_name_snapshot` przechowują stan zadania z momentu wykonania, więc historia nie zależy od późniejszych zmian w rekordzie `tasks`.
 
+Decyzja etapu 6:
+
+* `points_snapshot` dopuszcza wartości ułamkowe (zgodnie z `tasks.points` od etapu 5).
+* `createRule` wymaga, by zadanie było aktywne (`is_active = true`) i niezarchiwizowane (`archived_at = ""`).
+* `deleteRule` pozwala aktywnemu członkowi gospodarstwa usunąć tylko własny wpis (`user = @request.auth.id`).
+* Brak `updateRule` — snapshotty i pozostałe pola są niezmienne z poziomu API klienta po utworzeniu.
+
 ## weekly_goals
 
 Cele tygodniowe gospodarstwa.
@@ -174,7 +181,7 @@ Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. Etap 4 p
 * Edycja struktury `weekly_goals` jest ograniczona do roli `owner`. Twarde usuwanie `rooms` i `task_categories` również pozostaje rolą `owner`.
 * Tworzenie i edycja `rooms` oraz `task_categories` (własnych gospodarstwa) jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5, patch). Edycja globalnych kategorii (`household = ""`) jest zablokowana z poziomu API klienta.
 * Tworzenie, edycja i archiwizacja `tasks` jest dostępna dla każdego aktywnego członka gospodarstwa (etap 5). Reguły zachowują `created_by = auth.id` przy tworzeniu, weryfikują przynależność `room` i `category` do tego samego gospodarstwa oraz blokują zmianę `household` przy edycji.
-* Korekty i usuwanie `task_logs` pozostają na tym etapie poza API klienta; to obszar administracyjny do czasu wdrożenia świadomego UI.
+* Korekty `task_logs` pozostają poza API klienta (brak `updateRule`). Usuwanie własnego wpisu jest dozwolone od etapu 6 (`deleteRule`: aktywny członek gospodarstwa i `user = auth.id`).
 * Drugie gospodarstwo jest wspierane bez zmiany modelu danych.
 
 ## Odtworzenie od zera
@@ -209,6 +216,7 @@ Migracje źródłowe:
 * `pocketbase/pb_migrations/1783604400_stage5_task_catalog.js`
 * `pocketbase/pb_migrations/1783604401_stage5b_refs_member_rules.js`
 * `pocketbase/pb_migrations/1783604402_stage5c_sort_order_optional.js`
+* `pocketbase/pb_migrations/1783690800_stage6_task_logs_rules.js`
 
 ## Jak zweryfikować reguły dostępu
 
@@ -227,7 +235,10 @@ Najprostszy wariant to dwa konta użytkowników i dwa gospodarstwa:
    * może tworzyć i edytować `rooms`, `task_categories` i `tasks` w swoim gospodarstwie jako zwykły członek,
    * może utworzyć `task_logs` tylko z `user = własne_id`,
    * dostaje błąd przy próbie utworzenia `task_logs` z `user = cudze_id`,
-   * dostaje błąd przy próbie utworzenia `task_logs` dla zadania spoza swojego gospodarstwa.
+   * dostaje błąd przy próbie utworzenia `task_logs` dla zadania spoza swojego gospodarstwa,
+   * dostaje błąd przy próbie utworzenia `task_logs` dla zadania zarchiwizowanego lub nieaktywnego,
+   * może usunąć tylko własny wpis `task_logs` (etap 6),
+   * nie może usunąć wpisu `task_logs` innego członka gospodarstwa.
 
 Minimalny zestaw endpointów do ręcznej weryfikacji:
 
@@ -235,3 +246,4 @@ Minimalny zestaw endpointów do ręcznej weryfikacji:
 * `GET /api/collections/weekly_goals/records`
 * `POST /api/collections/tasks/records`
 * `POST /api/collections/task_logs/records`
+* `DELETE /api/collections/task_logs/records/{id}`

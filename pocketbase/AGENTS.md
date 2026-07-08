@@ -20,6 +20,7 @@ PocketBase runtime files for local development and future migrations/hooks.
 
 * Prefer the standalone PocketBase binary in Docker for dev.
 * Prefer repeatable migrations over manual-only collection setup.
+* `./dev.sh` must run `docker compose exec -T pocketbase /pb/pocketbase migrate up` after `docker compose up -d pocketbase`, so empty local `pb_data` rebuilds schema from `pb_migrations/`.
 
 ## Verification
 

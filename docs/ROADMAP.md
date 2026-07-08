@@ -52,7 +52,7 @@
 * Flaga, czy zadanie liczy się do punktów tygodniowych.
 * Flaga, czy zadanie jest aktywne.
 
-## Etap 6 - Historia wykonań
+## Etap 6 - Historia wykonań - zrobione
 
 * Przycisk `Zrobione`.
 * Zapis wykonania do `task_logs`.
@@ -63,6 +63,8 @@
 * Opcjonalna notatka.
 * Widok historii.
 * Filtrowanie historii po osobie, zadaniu, pomieszczeniu i dacie.
+* Usuwanie własnego błędnego wpisu z historii (z potwierdzeniem).
+* Reguły `task_logs`: zapis tylko dla aktywnego i niezarchiwizowanego zadania, usuwanie tylko własnego wpisu.
 
 ## Etap 7 - Tydzień i punktacja
 

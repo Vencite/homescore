@@ -296,6 +296,8 @@ Current durable preferences:
 * Avoid speculative abstractions.
 * Prefer direct, concise, technical communication.
 * Do not spend agent usage on visual/manual browser checks that the user can easily perform as a non-technical reviewer. Provide a short manual checklist instead, unless automated visual verification is explicitly requested or the issue cannot be checked reliably by the user.
+* `./dev.sh` should own the local dev lifecycle: restart PocketBase cleanly on launch and stop it again when the script exits.
+* After each completed repo change, create a git commit unless the user explicitly asks not to.
 
 ## Project Learnings
 

@@ -34,6 +34,8 @@ import {
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
+import { TodayView } from './views/TodayView'
+import { HistoryView } from './views/HistoryView'
 
 type AppRoute = {
   path: string
@@ -52,9 +54,8 @@ const routes: AppRoute[] = [
     label: 'Dzisiaj',
     title: 'Dzisiaj',
     eyebrow: 'Start',
-    summary: 'Miejsce na codzienny przegląd domu i najważniejsze skróty.',
-    emptyState:
-      'Codzienny dashboard powstanie w późniejszym etapie. Zadania możesz już teraz skonfigurować w Ustawienia → Katalog zadań.',
+    summary: 'Aktywne zadania do odhaczenia dzisiaj.',
+    emptyState: 'Nie masz jeszcze aktywnych zadań. Dodaj je w Ustawienia → Katalog zadań.',
     accent: 'lavender',
     icon: LayoutDashboard,
   },
@@ -104,8 +105,8 @@ const routes: AppRoute[] = [
     label: 'Historia',
     title: 'Historia',
     eyebrow: 'Wykonania',
-    summary: 'Lista wykonanych zadań i filtrów historii.',
-    emptyState: 'Historia wykonań zadań powstanie w etapie 6.',
+    summary: 'Lista wykonanych zadań z filtrami.',
+    emptyState: 'Nie ma jeszcze żadnych wykonanych zadań.',
     accent: 'cream',
     icon: History,
   },
@@ -204,6 +205,25 @@ function App() {
 
   const renderMainView = () => {
     if (!session?.household) return null
+    if (path === '/') {
+      return (
+        <TodayView
+          householdId={session.household.id}
+          userId={session.user.id}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path === '/historia') {
+      return (
+        <HistoryView
+          householdId={session.household.id}
+          userId={session.user.id}
+          isDesktop={isDesktop}
+          onNavigate={navigate}
+        />
+      )
+    }
     if (path === '/ustawienia/zadania') {
       return (
         <TaskCatalog
@@ -349,8 +369,8 @@ function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> }) {
 
   return (
     <AuthShell
-      title="HomeScore"
-      summary="Zaloguj się kontem utworzonym ręcznie w panelu PocketBase."
+      title="Zaloguj się"
+      summary=""
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>
@@ -533,9 +553,8 @@ function AuthShell({
       <section className="auth-card">
         <BrandLockup />
         <div>
-          <p className="eyebrow">Prywatna aplikacja</p>
           <h1>{title}</h1>
-          <p>{summary}</p>
+          {summary ? <p>{summary}</p> : null}
         </div>
         {children}
       </section>

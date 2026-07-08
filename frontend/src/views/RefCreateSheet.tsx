@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { zodResolver } from '@hookform/resolvers/zod'
+import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
 import { z } from 'zod'
@@ -55,7 +55,7 @@ export function RefCreateSheet({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<RefFormValues>({
-    resolver: zodResolver(refSchema),
+    resolver: standardSchemaResolver(refSchema),
     defaultValues: { name: '', kind: 'cleaning' },
   })
 

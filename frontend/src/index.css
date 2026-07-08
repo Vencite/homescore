@@ -943,6 +943,130 @@ h3 {
   font-weight: 600;
 }
 
+.today-view,
+.history-view {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.today-empty,
+.history-empty {
+  align-content: start;
+  text-align: left;
+}
+
+.today-item {
+  align-items: center;
+}
+
+.today-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px var(--space-md);
+  flex: 0 0 auto;
+}
+
+.today-done svg {
+  width: 18px;
+  height: 18px;
+}
+
+.success-toast {
+  margin: 0;
+  padding: 10px var(--space-md);
+  border: 1px solid var(--color-brand-teal, var(--color-ink));
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.history-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-soft);
+}
+
+.history-filters .filter-field {
+  min-width: 0;
+}
+
+.history-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-entry {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+}
+
+.history-entry-main {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.history-entry-headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.history-entry-headline h3 {
+  font-size: 16px;
+  word-break: break-word;
+}
+
+.history-note {
+  margin: 0;
+  padding-left: var(--space-sm);
+  border-left: 2px solid var(--color-hairline);
+  color: var(--color-body);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.history-entry-actions {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.confirm-dialog {
+  width: min(100%, 420px);
+  max-height: 88vh;
+  border-radius: var(--radius-xl);
+}
+
+.primary-button.danger {
+  background: var(--color-error);
+  color: var(--color-on-dark);
+}
+
 @media (min-width: 768px) {
   .sheet-overlay {
     align-items: center;
@@ -965,5 +1089,9 @@ h3 {
 
   .settings-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+.history-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

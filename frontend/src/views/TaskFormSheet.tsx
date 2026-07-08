@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { zodResolver } from '@hookform/resolvers/zod'
+import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
 import { z } from 'zod'
@@ -93,7 +93,7 @@ export function TaskFormSheet({
     watch,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
-    resolver: zodResolver(taskSchema),
+    resolver: standardSchemaResolver(taskSchema),
     defaultValues: initialValues,
   })
 

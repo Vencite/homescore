@@ -19,9 +19,11 @@ FRONTEND_PORT=5174 ./dev.sh
 Skrypt:
 
 * sprawdza `docker`, `docker compose`, `node` i `npm`,
-* uruchamia PocketBase przez Docker Compose,
+* gasi wcześniejszy lokalny PocketBase z Compose i startuje go od nowa,
+* aplikuje `pocketbase/pb_migrations/` przez `migrate up`,
 * instaluje zależności frontendu, jeśli brakuje `node_modules`,
-* uruchamia Vite dev server na wskazanym porcie bez automatycznego przełączania na inny port.
+* uruchamia Vite dev server na wskazanym porcie bez automatycznego przełączania na inny port,
+* przy wyjściu z `./dev.sh` zatrzymuje też PocketBase.
 
 ## Porty
 
@@ -67,7 +69,7 @@ docker compose exec pocketbase /pb/pocketbase superuser upsert EMAIL HASLO
 
 6. Zaloguj się w `http://localhost:8090/_/` tym adresem email i hasłem.
 
-Po starcie PocketBase uruchamia migracje z `pocketbase/pb_migrations/`. Po etapie 4 panel powinien zawierać kolekcje `users`, `households`, `household_members`, `rooms`, `task_categories`, `tasks`, `task_logs` i `weekly_goals`.
+Start przez `./dev.sh` aplikuje migracje z `pocketbase/pb_migrations/`. Przy ręcznym `docker compose up -d pocketbase` uruchom jeszcze `docker compose exec pocketbase /pb/pocketbase migrate up`. Po etapie 4 panel powinien zawierać kolekcje `users`, `households`, `household_members`, `rooms`, `task_categories`, `tasks`, `task_logs` i `weekly_goals`.
 
 ### Odtworzenie migracji od zera
 
@@ -92,7 +94,9 @@ mkdir -p pocketbase/pb_data
 docker compose up -d pocketbase
 ```
 
-4. Wymuś migracje ręcznie i sprawdź kolekcje:
+4. Wymuś migracje ręcznie i sprawdź kolekcje.
+
+`./dev.sh` robi ten krok automatycznie. Samo `docker compose up -d pocketbase` nie aplikuje migracji:
 
 ```bash
 docker compose exec pocketbase /pb/pocketbase migrate up
@@ -143,8 +147,8 @@ Przyszły deployment produkcyjny musi serwować frontend jako SPA: wszystkie śc
 
 ## Zatrzymanie środowiska dev
 
-* `Ctrl+C` zatrzymuje frontend uruchomiony przez `./dev.sh`.
-* PocketBase zatrzymasz osobno:
+* `Ctrl+C` w `./dev.sh` zatrzymuje frontend i PocketBase.
+* Jeśli PocketBase był uruchomiony ręcznie poza `./dev.sh`, zatrzymasz go osobno:
 
 ```bash
 docker compose down
@@ -175,14 +179,14 @@ dev.sh         główny skrypt dev dla WSL
 
 ## Trasy aplikacji
 
-Etap 3 zawiera chronione placeholdery:
+Etap 3 wprowadza chronione trasy. Etap 5 zastąpił placeholder katalogu zadań pełnym CRUD, a etap 6 zamienił `/` i `/historia` na realne widoki:
 
-* `/` - Dzisiaj
-* `/zalegle` - Zaległe
-* `/szybkie-punkty` - Szybkie punkty
-* `/pomieszczenia` - Pomieszczenia
-* `/tydzien` - Tydzień
-* `/historia` - Historia
+* `/` - Dzisiaj (lista aktywnych zadań + przycisk `Zrobione`)
+* `/zalegle` - Zaległe (placeholder, etap 8)
+* `/szybkie-punkty` - Szybkie punkty (placeholder, etap 9)
+* `/pomieszczenia` - Pomieszczenia (placeholder, etap 10)
+* `/tydzien` - Tydzień (placeholder, etap 7)
+* `/historia` - Historia (lista wykonań + filtry + usuwanie własnego wpisu)
 * `/ustawienia` - Ustawienia
 * `/ustawienia/zadania` - Katalog zadań (dodawanie, edycja, archiwizacja)
 * `/ustawienia/pomieszczenia` - Zarządzanie słownikiem pomieszczeń

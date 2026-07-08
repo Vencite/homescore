@@ -1963,3 +1963,6 @@ h3 {
 .rooms-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs, 8px); }
 .rooms-list-name { font-weight: 600; }
 .rooms-list-top { font-size: 0.8125rem; color: var(--color-body, #3a3a3a); margin-top: var(--space-xxs, 4px); }
+.room-detail-head { display: flex; align-items: center; gap: var(--space-sm, 12px); margin-top: var(--space-xs, 8px); }
+.room-detail-head h1 { margin: 0; }
+.room-detail-group { margin-top: var(--space-lg, 24px); }

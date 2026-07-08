@@ -1954,3 +1954,12 @@ h3 {
 .task-search-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; color: var(--color-muted, #6a6a6a); flex: 1 1 140px; }
 .task-search-filters select { padding: var(--space-xs, 8px); border: 1px solid var(--color-hairline, #e5e5e5); border-radius: var(--radius-md, 12px); background: var(--color-canvas, #fffaf0); }
 .task-search-empty, .task-search-hint { color: var(--color-muted, #6a6a6a); }
+.rooms-list { list-style: none; padding: 0; margin: var(--space-md, 16px) 0 0; display: flex; flex-direction: column; gap: var(--space-sm, 12px); }
+.rooms-list-button {
+  width: 100%; text-align: left; background: var(--color-canvas, #fffaf0);
+  border: 1px solid var(--color-hairline, #e5e5e5); border-radius: var(--radius-lg, 16px);
+  padding: var(--space-md, 16px); cursor: pointer;
+}
+.rooms-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs, 8px); }
+.rooms-list-name { font-weight: 600; }
+.rooms-list-top { font-size: 0.8125rem; color: var(--color-body, #3a3a3a); margin-top: var(--space-xxs, 4px); }

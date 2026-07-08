@@ -8,7 +8,12 @@ import {
   useTasks,
   type Task,
 } from '../lib/tasks'
-import { useCreateTaskLog } from '../lib/taskLogs'
+import { useCreateTaskLog, useTaskLogs } from '../lib/taskLogs'
+import {
+  buildTaskStatusMap,
+  describeLastDone,
+  sortTasksByUrgency,
+} from '../lib/taskStatus'
 
 type TodayViewProps = {
   householdId: string
@@ -18,6 +23,8 @@ type TodayViewProps = {
 
 export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
   const tasksQuery = useTasks(householdId, false)
+  // Etap 8: pelna historia gospodarstwa (bez filtru tygodnia) - statusy z najnowszego completed_at.
+  const logsQuery = useTaskLogs(householdId, {})
   const createLogMutation = useCreateTaskLog()
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
@@ -36,15 +43,15 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
   }, [errorMsg])
 
   const tasks = tasksQuery.data ?? []
+  const logs = logsQuery.data ?? []
+  const statusMap = useMemo(
+    () => buildTaskStatusMap(tasks, logs),
+    [tasks, logs]
+  )
 
   const sortedTasks = useMemo(() => {
-    return [...tasks].sort((a, b) => {
-      const pa = a.priority ?? 0
-      const pb = b.priority ?? 0
-      if (pa !== pb) return pb - pa
-      return a.name.localeCompare(b.name, 'pl')
-    })
-  }, [tasks])
+    return sortTasksByUrgency(tasks, statusMap)
+  }, [tasks, statusMap])
 
   const handleComplete = async (task: Task) => {
     setPendingId(task.id)
@@ -107,6 +114,7 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
               : null
             const interval = describeInterval(task.interval_days)
             const isPending = pendingId === task.id
+            const statusInfo = statusMap.get(task.id)
 
             return (
               <li key={task.id} className="task-item today-item">
@@ -114,6 +122,14 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
                   <div className="task-headline">
                     <h3>{task.name}</h3>
                     <span className="points-pill">{task.points} pkt</span>
+                    {statusInfo ? (
+                      <span
+                        className={`status-pill status-${statusInfo.status}`}
+                        aria-label={`Status: ${statusInfo.label}`}
+                      >
+                        {statusInfo.label}
+                      </span>
+                    ) : null}
                   </div>
                   <ul className="task-meta">
                     <li>{roomName}</li>
@@ -126,6 +142,8 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
                     <li>{typeName}</li>
                     <li aria-hidden="true">·</li>
                     <li>{interval}</li>
+                    <li aria-hidden="true">·</li>
+                    <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
                   </ul>
                 </div>
                 <div className="task-actions">

@@ -93,7 +93,7 @@ Przykład dla interwału 7 dni:
 * 11-14 dni: zaległe
 * 15+ dni: mocno zaległe
 
-## Etap 9 - Rekomendacje `Co zrobić teraz?`
+## Etap 9 - Rekomendacje `Co zrobić teraz?` - zrobione
 
 * Ekran rekomendacji.
 * Tryby: mam 5 minut, mam 15 minut, mam 30 minut, chcę nabić punkty, chcę ogarnąć najbardziej zaniedbane, chcę jedno większe zadanie, weekend.

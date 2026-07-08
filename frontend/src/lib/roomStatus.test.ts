@@ -97,7 +97,7 @@ test("inactivity 14-29 days with ok tasks -> needs_attention", () => {
     {
       task: "t1",
       expand: { task: { room: "r1" } },
-      completed_at: "2026-06-25T00:00:00Z",
+      completed_at: "2026-06-24T00:00:00Z",
     } as TaskLog,
   ];
   const r = getRoomStatus("r1", tasks, sm, logs, NOW);

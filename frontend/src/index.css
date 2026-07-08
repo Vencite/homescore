@@ -1504,3 +1504,255 @@ h3 {
   align-content: start;
   text-align: left;
 }
+
+/* ----- Etap 9: Dashboard rekomendacji ----- */
+
+.status-pill.status-on_demand {
+  background: color-mix(in srgb, var(--color-brand-lavender) 18%, transparent);
+  color: color-mix(in srgb, var(--color-brand-lavender) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-lavender) 35%, transparent);
+}
+
+.dashboard-view {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.dashboard-intro {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.dashboard-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.dashboard-week-link {
+  justify-self: start;
+}
+
+/* Weekly summary */
+
+.weekly-summary {
+  display: grid;
+  gap: var(--space-md);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+.weekly-summary-goal {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.weekly-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.weekly-summary-total {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.progress-bar {
+  height: 10px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--color-brand-teal);
+  border-radius: var(--radius-pill);
+  transition: width 0.3s ease;
+}
+
+.weekly-summary-hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.weekly-summary-hint--ok {
+  color: color-mix(in srgb, var(--color-brand-teal) 80%, var(--color-primary));
+  font-weight: 600;
+}
+
+.weekly-summary-nogoal {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.weekly-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.weekly-member {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: 14px;
+}
+
+.weekly-member-name {
+  color: var(--color-body);
+}
+
+.weekly-member-score {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Mode switcher */
+
+.mode-switcher {
+  display: flex;
+  gap: var(--space-xs);
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.mode-switcher::-webkit-scrollbar {
+  display: none;
+}
+
+.mode-chip {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--color-canvas);
+  color: var(--color-body);
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-chip.is-active {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  border-color: var(--color-ink);
+}
+
+/* Recommendation list */
+
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.rec-reasons {
+  list-style: none;
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rec-reason {
+  font-size: 12px;
+  color: var(--color-muted);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-sm);
+}
+
+/* Rooms dashboard */
+
+.rooms-dashboard {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.rooms-dashboard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.rooms-dashboard-item {
+  display: grid;
+  gap: var(--space-xs);
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+.rooms-dashboard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.rooms-dashboard-name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.rooms-dashboard-count {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.rooms-dashboard-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.room-pill {
+  font-size: 12px;
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--color-hairline);
+}
+
+.room-pill--overdue {
+  background: color-mix(in srgb, var(--color-error) 14%, transparent);
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+}
+
+.room-pill--new {
+  background: color-mix(in srgb, var(--color-brand-lavender) 16%, transparent);
+  color: color-mix(in srgb, var(--color-brand-lavender) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-lavender) 32%, transparent);
+}
+
+.room-pill--quick {
+  background: color-mix(in srgb, var(--color-brand-teal) 16%, transparent);
+  color: color-mix(in srgb, var(--color-brand-teal) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-teal) 32%, transparent);
+}
+
+.rooms-dashboard-top {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-body);
+}

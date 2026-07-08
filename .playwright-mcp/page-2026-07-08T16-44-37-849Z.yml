@@ -1,0 +1,15 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - img "HomeScore" [ref=e6]
+    - heading "Zaloguj się" [level=1] [ref=e8]
+    - generic [ref=e9]:
+      - generic [ref=e10]:
+        - text: Email
+        - textbox "Email" [ref=e11]
+      - generic [ref=e12]:
+        - text: Hasło
+        - textbox "Hasło" [ref=e13]
+      - generic [ref=e14]:
+        - checkbox "Zapamiętaj logowanie" [checked] [ref=e15]
+        - text: Zapamiętaj logowanie
+      - button "Zaloguj" [ref=e16] [cursor=pointer]

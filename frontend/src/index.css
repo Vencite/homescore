@@ -1391,3 +1391,84 @@ h3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Etap 8 - statusy zadań */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.status-pill.status-ok {
+  background: color-mix(in srgb, var(--color-brand-teal) 18%, transparent);
+  color: color-mix(in srgb, var(--color-brand-teal) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-teal) 35%, transparent);
+}
+
+.status-pill.status-soon {
+  background: color-mix(in srgb, var(--color-brand-ochre) 18%, transparent);
+  color: color-mix(in srgb, var(--color-brand-ochre) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-ochre) 35%, transparent);
+}
+
+.status-pill.status-should_do {
+  background: color-mix(in srgb, var(--color-brand-peach) 22%, transparent);
+  color: color-mix(in srgb, var(--color-brand-peach) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-peach) 40%, transparent);
+}
+
+.status-pill.status-overdue {
+  background: color-mix(in srgb, var(--color-brand-pink) 20%, transparent);
+  color: color-mix(in srgb, var(--color-brand-pink) 75%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-brand-pink) 38%, transparent);
+}
+
+.status-pill.status-very_overdue {
+  background: color-mix(in srgb, var(--color-error) 22%, transparent);
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+  font-weight: 700;
+}
+
+.status-pill.status-no_history {
+  background: var(--color-surface-card);
+  color: var(--color-muted);
+  border-color: var(--color-hairline);
+}
+
+.last-done {
+  color: var(--color-muted);
+}
+
+.last-done.is-empty {
+  font-style: italic;
+}
+
+.overdue-view,
+.quick-view {
+  display: grid;
+  gap: var(--spacing-md);
+}
+
+.overdue-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.overdue-empty,
+.quick-empty {
+  align-content: start;
+  text-align: left;
+}

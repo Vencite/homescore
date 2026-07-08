@@ -37,6 +37,8 @@ import { CategoriesManager } from './views/CategoriesManager'
 import { TodayView } from './views/TodayView'
 import { HistoryView } from './views/HistoryView'
 import { WeekView } from './views/WeekView'
+import { OverdueView } from './views/OverdueView'
+import { QuickPointsView } from './views/QuickPointsView'
 
 type AppRoute = {
   path: string
@@ -65,8 +67,8 @@ const routes: AppRoute[] = [
     label: 'Zaległe',
     title: 'Zaległe',
     eyebrow: 'Priorytet',
-    summary: 'Lista rzeczy, które dawno nie były zrobione.',
-    emptyState: 'Statusy zaległości zadań powstaną w etapie 8.',
+    summary: 'Zadania wymagające uwagi: bez historii, zaległe i mocno zaległe.',
+    emptyState: 'Brak zaległych zadań. Na ten moment wszystko wygląda dobrze.',
     accent: 'pink',
     icon: Clock3,
   },
@@ -75,8 +77,8 @@ const routes: AppRoute[] = [
     label: 'Szybkie',
     title: 'Szybkie punkty',
     eyebrow: 'Krótki czas',
-    summary: 'Widok na małe zadania dobre do szybkiego odhaczenia.',
-    emptyState: 'Szybkie zadania i rekomendacje powstaną w etapach 9 i 10.',
+    summary: 'Szybkie zadania z bieżącym statusem do odhaczenia.',
+    emptyState: 'Brak szybkich zadań. Dodaj zadania typu Szybkie w katalogu.',
     accent: 'ochre',
     icon: Zap,
   },
@@ -87,7 +89,7 @@ const routes: AppRoute[] = [
     eyebrow: 'Obszary',
     summary: 'Przegląd stanu pomieszczeń w domu.',
     emptyState:
-      'Pełny widok pomieszczeń powstanie w etapie 10. Zarządzanie słownikiem pomieszczeń jest już dostępne w Ustawienia → Pomieszczenia.',
+      'Pełny widok pomieszczeń powstanie w etapie 10. Statusy zadań są już dostępne w Dzisiaj, Zaległe i katalogu zadań. Zarządzanie słownikiem pomieszczeń jest w Ustawienia → Pomieszczenia.',
     accent: 'peach',
     icon: MapPinned,
   },
@@ -221,6 +223,24 @@ function App() {
           householdId={session.household.id}
           userId={session.user.id}
           isDesktop={isDesktop}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path === '/zalegle') {
+      return (
+        <OverdueView
+          householdId={session.household.id}
+          userId={session.user.id}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path === '/szybkie-punkty') {
+      return (
+        <QuickPointsView
+          householdId={session.household.id}
+          userId={session.user.id}
           onNavigate={navigate}
         />
       )

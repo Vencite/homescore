@@ -4,6 +4,8 @@ import { pb } from './pocketbase'
 
 export type TaskType = 'quick' | 'normal' | 'big' | 'seasonal'
 
+export type CadenceType = 'interval' | 'on_demand'
+
 export type Room = RecordModel & {
   household: string
   name: string
@@ -28,6 +30,7 @@ export type Task = RecordModel & {
   description?: string
   points: number
   task_type: TaskType
+  cadence_type: CadenceType
   interval_days: number
   counts_toward_weekly_goal: boolean
   priority?: number
@@ -48,7 +51,8 @@ export type TaskInput = {
   description?: string
   points: number
   task_type: TaskType
-  interval_days: number
+  cadence_type?: CadenceType
+  interval_days?: number | null
   counts_toward_weekly_goal: boolean
   priority?: number
   is_active: boolean
@@ -74,6 +78,25 @@ export const taskTypeLabels: Record<TaskType, string> = {
   normal: 'Normalne',
   big: 'Duże',
   seasonal: 'Sezonowe',
+}
+
+export const cadenceLabels: Record<CadenceType, string> = {
+  interval: 'Zadanie cykliczne',
+  on_demand: 'Na żądanie',
+}
+
+export const cadenceShortLabels: Record<CadenceType, string> = {
+  interval: 'cykliczne',
+  on_demand: 'na żądanie',
+}
+
+export function describeCadence(task: {
+  cadence_type?: CadenceType | null
+  interval_days?: number | null
+}): string {
+  if (task.cadence_type === 'on_demand') return 'na żądanie'
+  if (!task.interval_days || task.interval_days < 1) return 'brak interwału'
+  return describeInterval(task.interval_days)
 }
 
 export const categoryKindLabels: Record<TaskCategory['kind'], string> = {
@@ -123,11 +146,15 @@ export async function listTasks(householdId: string, includeArchived = false): P
   const filter = includeArchived
     ? pb.filter('household = {:householdId}', { householdId })
     : pb.filter('household = {:householdId} && is_active = true', { householdId })
-  return pb.collection('tasks').getFullList<Task>({
+  const records = await pb.collection('tasks').getFullList<Task>({
     filter,
     expand: 'room,category',
     sort: '-is_active,name',
   })
+  // Defensive: old rows without cadence_type default to 'interval'.
+  return records.map((r) =>
+    r.cadence_type ? r : { ...r, cadence_type: 'interval' as CadenceType },
+  )
 }
 
 export async function createTask(input: TaskInput): Promise<Task> {

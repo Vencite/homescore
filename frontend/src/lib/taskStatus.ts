@@ -36,7 +36,8 @@ export type TaskStatus =
   | "soon"
   | "should_do"
   | "overdue"
-  | "very_overdue";
+  | "very_overdue"
+  | "on_demand";
 
 export interface TaskStatusInfo {
   status: TaskStatus;
@@ -54,6 +55,7 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   should_do: "warto zrobić",
   overdue: "zaległe",
   very_overdue: "mocno zaległe",
+  on_demand: "na żądanie",
 };
 
 // Waga dla sortowania pilnosci (im wyzej, tym wazniejsze).
@@ -65,6 +67,7 @@ export const TASK_STATUS_SORT_WEIGHT: Record<TaskStatus, number> = {
   no_history: 300,
   soon: 200,
   ok: 100,
+  on_demand: 50,
 };
 
 const TASK_TYPE_BOOST: Record<TaskType, number> = {
@@ -190,13 +193,32 @@ export function computeUrgencyScore(
 }
 
 // Indeksuje statusy dla listy zadan + logow gospodarstwa.
+// Zadania on_demand (cadence_type='on_demand') dostaja neutralny status
+// 'on_demand' bez matematyki dat — nigdy nie sa zalegle.
 export function buildTaskStatusMap(
-  tasks: Pick<Task, "id" | "interval_days" | "task_type" | "priority">[],
+  tasks: Pick<Task, "id" | "interval_days" | "task_type" | "priority" | "cadence_type">[],
   logs: TaskLog[],
   now: Date = new Date()
 ): Map<string, TaskStatusInfo> {
   const map = new Map<string, TaskStatusInfo>();
   for (const task of tasks) {
+    if (task.cadence_type === "on_demand") {
+      const priority = task.priority ?? 0;
+      map.set(task.id, {
+        status: "on_demand",
+        label: TASK_STATUS_LABELS.on_demand,
+        lastCompletedAt: getTaskLastCompletion(task.id, logs),
+        daysSinceLastDone: null,
+        intervalDays: NaN,
+        urgencyScore: computeUrgencyScore(
+          "on_demand",
+          priority,
+          0,
+          task.task_type
+        ),
+      });
+      continue;
+    }
     const last = getTaskLastCompletion(task.id, logs);
     map.set(task.id, getTaskStatus(task, last, now));
   }

@@ -1,7 +1,7 @@
 ---
 plan name: HomeScore-UX
 plan description: Dashboard data polish rollout
-plan status: active
+plan status: done
 ---
 
 ## Idea

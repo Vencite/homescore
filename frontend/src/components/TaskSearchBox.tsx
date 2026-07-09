@@ -34,7 +34,7 @@ export function TaskSearchBox({
 
   const popular = useMemo(() => {
     if (active) return []
-    // ponytail: cheap "popular" = quick active tasks by urgency, max 5. No extra query.
+    // ponytail: cheap "popular" = quick active tasks, max 5. No extra query.
     return tasks
       .filter((t) => t.is_active !== false && !t.archived_at && t.task_type === 'quick')
       .slice(0, 5)

@@ -93,7 +93,6 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
     () => getRecommendedTasks(tasks, statusMap, logs, recContext, 'fifteen_minutes' as RecommendationMode, 50),
     [tasks, statusMap, logs, recContext],
   )
-  const topRecs = recommendations.slice(0, 3)
   const overdueCount = useMemo(
     () =>
       tasks.filter((t) => {
@@ -141,21 +140,21 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
 
       <DashboardGrid>
         <RecommendationsWidget
-          recommendations={topRecs}
-          isPending={complete.isPending}
+          recommendations={recommendations}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/dzisiaj')}
         />
         <QuickPointsWidget
           tasks={tasks}
-          isPending={complete.isPending}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/szybkie-punkty')}
         />
         <OverdueWidget
           overdueCount={overdueCount}
           overdueRecommendations={recommendations}
-          isPending={complete.isPending}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/zalegle')}
         />

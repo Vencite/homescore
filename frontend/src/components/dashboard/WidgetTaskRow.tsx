@@ -7,7 +7,7 @@ interface WidgetTaskRowProps {
   roomName?: string | null
   reason?: string | null
   points?: number
-  isPending?: boolean
+  pendingId?: string | null
   onComplete: (task: Task) => void
 }
 
@@ -16,7 +16,7 @@ export function WidgetTaskRow({
   roomName,
   reason,
   points,
-  isPending,
+  pendingId,
   onComplete,
 }: WidgetTaskRowProps) {
   const p = points ?? task.points
@@ -36,7 +36,7 @@ export function WidgetTaskRow({
         type="button"
         className="primary-button today-done widget-done"
         onClick={() => onComplete(task)}
-        disabled={isPending}
+        disabled={pendingId === task.id}
         aria-label={`Zrobione: ${task.name}`}
       >
         <Check size={16} />

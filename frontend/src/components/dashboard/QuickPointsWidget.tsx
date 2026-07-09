@@ -4,12 +4,12 @@ import { WidgetTaskRow } from './WidgetTaskRow'
 
 interface Props {
   tasks: Task[]
-  isPending: boolean
+  pendingId: string | null
   onComplete: (task: Task) => void
   onMore: () => void
 }
 
-export function QuickPointsWidget({ tasks, isPending, onComplete, onMore }: Props) {
+export function QuickPointsWidget({ tasks, pendingId, onComplete, onMore }: Props) {
   const quick = tasks.filter((t) => t.task_type === 'quick').slice(0, 3)
   return (
     <section className="dashboard-widget">
@@ -28,7 +28,7 @@ export function QuickPointsWidget({ tasks, isPending, onComplete, onMore }: Prop
               roomName={t.expand?.room?.name}
               reason="szybkie"
               onComplete={onComplete}
-              isPending={isPending}
+              pendingId={pendingId}
             />
           ))}
         </ul>

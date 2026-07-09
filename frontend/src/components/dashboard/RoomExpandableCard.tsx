@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { ChevronDown, Check } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { formatPoints } from '../../lib/weekScore'
+import { getTodayLogId } from '../../lib/taskStatus'
 import { ROOM_STATUS_LABELS, describeRoomActivity, type RoomStatusInfo } from '../../lib/roomStatus'
 import type { Recommendation } from '../../lib/recommendations'
 import type { Task } from '../../lib/tasks'
+import type { TaskLog } from '../../lib/taskLogs'
+import { CompleteButton } from '../CompleteButton'
 
 interface RoomExpandableCardProps {
   statusInfo: RoomStatusInfo
@@ -12,7 +15,10 @@ interface RoomExpandableCardProps {
   quick: Task[]
   overdue: Recommendation[]
   pendingId: string | null
+  undoPendingId: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
   onOpenRoom: (roomId: string) => void
 }
 
@@ -23,7 +29,10 @@ export function RoomExpandableCard({
   quick,
   overdue,
   pendingId,
+  undoPendingId,
+  logs,
   onComplete,
+  onUndo,
   onOpenRoom,
 }: RoomExpandableCardProps) {
   const [open, setOpen] = useState(false)
@@ -78,13 +87,19 @@ export function RoomExpandableCard({
               meta: r.reasons[0] ?? null,
             }))}
             pendingId={pendingId}
+            undoPendingId={undoPendingId}
+            logs={logs}
             onComplete={onComplete}
+            onUndo={onUndo}
           />
           <RoomSlice
             title="Szybkie"
             items={quick.slice(0, 3).map((t) => ({ id: t.id, task: t, meta: 'szybkie' }))}
             pendingId={pendingId}
+            undoPendingId={undoPendingId}
+            logs={logs}
             onComplete={onComplete}
+            onUndo={onUndo}
           />
           <RoomSlice
             title="Zaległe"
@@ -94,7 +109,10 @@ export function RoomExpandableCard({
               meta: r.reasons[0] ?? 'zaległe',
             }))}
             pendingId={pendingId}
+            undoPendingId={undoPendingId}
+            logs={logs}
             onComplete={onComplete}
+            onUndo={onUndo}
           />
           <button
             type="button"
@@ -118,39 +136,48 @@ function RoomSlice({
   title,
   items,
   pendingId,
+  undoPendingId,
+  logs,
   onComplete,
+  onUndo,
 }: {
   title: string
   items: RoomSliceItem[]
   pendingId: string | null
+  undoPendingId: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
 }) {
   if (items.length === 0) return null
   return (
     <div className="room-slice">
       <p className="room-slice-title">{title}</p>
       <ul className="widget-list">
-        {items.map((it) => (
-          <li key={it.id} className="widget-task-row">
-            <div className="widget-task-main">
-              <span className="widget-task-name">{it.task.name}</span>
-              <ul className="task-meta">
-                {it.meta ? <li>{it.meta}</li> : null}
-                <li aria-hidden="true">·</li>
-                <li>{formatPoints(it.task.points)} pkt</li>
-              </ul>
-            </div>
-            <button
-              type="button"
-              className="primary-button today-done widget-done"
-              onClick={() => onComplete(it.task)}
-              disabled={pendingId === it.task.id}
-              aria-label={`Zrobione: ${it.task.name}`}
-            >
-              <Check size={16} />
-            </button>
-          </li>
-        ))}
+        {items.map((it) => {
+          const todayLogId = getTodayLogId(it.task.id, logs)
+          return (
+            <li key={it.id} className="widget-task-row">
+              <div className="widget-task-main">
+                <span className="widget-task-name">{it.task.name}</span>
+                <ul className="task-meta">
+                  {it.meta ? <li>{it.meta}</li> : null}
+                  <li aria-hidden="true">·</li>
+                  <li>{formatPoints(it.task.points)} pkt</li>
+                </ul>
+              </div>
+              <CompleteButton
+                task={it.task}
+                variant="icon"
+                done={Boolean(todayLogId)}
+                pending={pendingId === it.task.id}
+                undoPending={undoPendingId === todayLogId}
+                onDone={onComplete}
+                onUndo={onUndo}
+              />
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

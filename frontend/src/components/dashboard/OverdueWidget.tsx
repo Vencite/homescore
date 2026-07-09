@@ -1,13 +1,17 @@
 import { Clock3 } from 'lucide-react'
 import type { Recommendation } from '../../lib/recommendations'
 import type { Task } from '../../lib/tasks'
+import type { TaskLog } from '../../lib/taskLogs'
 import { WidgetTaskRow } from './WidgetTaskRow'
 
 interface Props {
   overdueCount: number
   overdueRecommendations: Recommendation[]
   pendingId: string | null
+  undoPendingId: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
   onMore: () => void
 }
 
@@ -15,7 +19,10 @@ export function OverdueWidget({
   overdueCount,
   overdueRecommendations,
   pendingId,
+  undoPendingId,
+  logs,
   onComplete,
+  onUndo,
   onMore,
 }: Props) {
   const top = overdueRecommendations
@@ -39,7 +46,10 @@ export function OverdueWidget({
               roomName={rec.room?.name}
               reason={rec.reasons[0] ?? 'zaległe'}
               onComplete={onComplete}
+              onUndo={onUndo}
               pendingId={pendingId}
+              undoPendingId={undoPendingId}
+              logs={logs}
             />
           ))}
         </ul>

@@ -5,7 +5,7 @@ import type { Room } from '../lib/tasks'
 import { useTaskLogs } from '../lib/taskLogs'
 import { useWeeklyGoal } from '../lib/weeklyGoals'
 import { useCompleteTask } from '../lib/useCompleteTask'
-import { buildTaskStatusMap } from '../lib/taskStatus'
+import { buildTaskStatusMap, getTodayLogId } from '../lib/taskStatus'
 import {
   getRecommendedTasks,
   buildRoomBacklog,
@@ -105,6 +105,11 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
   const isLoading = tasksQuery.isLoading || logsQuery.isLoading
   const isError = tasksQuery.isError || logsQuery.isError
 
+  const handleUndo = (task: { id: string; name: string }) => {
+    const logId = getTodayLogId(task.id, logs)
+    if (logId) void complete.undo(logId, task.name)
+  }
+
   if (isLoading) return <div className="catalog-status">Wczytywanie…</div>
   if (isError) return <div className="catalog-status">Nie udało się wczytać danych.</div>
 
@@ -134,7 +139,9 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
           )}
         logs={logs}
         pendingId={complete.pendingId}
+        undoPendingId={complete.undoPendingId}
         onComplete={complete.complete}
+        onUndo={handleUndo}
         onNavigate={onNavigate}
       />
 
@@ -142,20 +149,29 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
         <RecommendationsWidget
           recommendations={recommendations}
           pendingId={complete.pendingId}
+          undoPendingId={complete.undoPendingId}
+          logs={logs}
           onComplete={complete.complete}
+          onUndo={handleUndo}
           onMore={() => onNavigate('/dzisiaj')}
         />
         <QuickPointsWidget
           tasks={tasks}
           pendingId={complete.pendingId}
+          undoPendingId={complete.undoPendingId}
+          logs={logs}
           onComplete={complete.complete}
+          onUndo={handleUndo}
           onMore={() => onNavigate('/szybkie-punkty')}
         />
         <OverdueWidget
           overdueCount={overdueCount}
           overdueRecommendations={recommendations}
           pendingId={complete.pendingId}
+          undoPendingId={complete.undoPendingId}
+          logs={logs}
           onComplete={complete.complete}
+          onUndo={handleUndo}
           onMore={() => onNavigate('/zalegle')}
         />
         <WeeklyGoalWidget
@@ -198,7 +214,10 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
                     )
                     .slice(0, 3)}
                   pendingId={complete.pendingId}
+                  undoPendingId={complete.undoPendingId}
+                  logs={logs}
                   onComplete={complete.complete}
+                  onUndo={handleUndo}
                   onOpenRoom={(id) => onNavigate(`/pomieszczenia/${id}`)}
                 />
               )

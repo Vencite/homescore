@@ -1,6 +1,8 @@
-import { Check } from 'lucide-react'
 import { formatPoints } from '../../lib/weekScore'
+import { getTodayLogId } from '../../lib/taskStatus'
 import type { Task } from '../../lib/tasks'
+import type { TaskLog } from '../../lib/taskLogs'
+import { CompleteButton } from '../CompleteButton'
 
 interface WidgetTaskRowProps {
   task: Task
@@ -8,7 +10,10 @@ interface WidgetTaskRowProps {
   reason?: string | null
   points?: number
   pendingId?: string | null
+  undoPendingId?: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
 }
 
 export function WidgetTaskRow({
@@ -17,9 +22,13 @@ export function WidgetTaskRow({
   reason,
   points,
   pendingId,
+  undoPendingId,
+  logs,
   onComplete,
+  onUndo,
 }: WidgetTaskRowProps) {
   const p = points ?? task.points
+  const todayLogId = getTodayLogId(task.id, logs)
   return (
     <li className="widget-task-row">
       <div className="widget-task-main">
@@ -32,15 +41,15 @@ export function WidgetTaskRow({
           <li>{formatPoints(p)} pkt</li>
         </ul>
       </div>
-      <button
-        type="button"
-        className="primary-button today-done widget-done"
-        onClick={() => onComplete(task)}
-        disabled={pendingId === task.id}
-        aria-label={`Zrobione: ${task.name}`}
-      >
-        <Check size={16} />
-      </button>
+      <CompleteButton
+        task={task}
+        variant="icon"
+        done={Boolean(todayLogId)}
+        pending={pendingId === task.id}
+        undoPending={undoPendingId === todayLogId}
+        onDone={onComplete}
+        onUndo={onUndo}
+      />
     </li>
   )
 }

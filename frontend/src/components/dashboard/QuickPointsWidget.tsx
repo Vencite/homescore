@@ -1,15 +1,27 @@
 import { Zap } from 'lucide-react'
 import type { Task } from '../../lib/tasks'
+import type { TaskLog } from '../../lib/taskLogs'
 import { WidgetTaskRow } from './WidgetTaskRow'
 
 interface Props {
   tasks: Task[]
   pendingId: string | null
+  undoPendingId: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
   onMore: () => void
 }
 
-export function QuickPointsWidget({ tasks, pendingId, onComplete, onMore }: Props) {
+export function QuickPointsWidget({
+  tasks,
+  pendingId,
+  undoPendingId,
+  logs,
+  onComplete,
+  onUndo,
+  onMore,
+}: Props) {
   const quick = tasks.filter((t) => t.task_type === 'quick').slice(0, 3)
   return (
     <section className="dashboard-widget">
@@ -28,7 +40,10 @@ export function QuickPointsWidget({ tasks, pendingId, onComplete, onMore }: Prop
               roomName={t.expand?.room?.name}
               reason="szybkie"
               onComplete={onComplete}
+              onUndo={onUndo}
               pendingId={pendingId}
+              undoPendingId={undoPendingId}
+              logs={logs}
             />
           ))}
         </ul>

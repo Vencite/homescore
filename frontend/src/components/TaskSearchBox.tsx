@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Search, Check, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import type { Task, Room, TaskCategory, TaskType } from '../lib/tasks'
 import { taskTypeLabels } from '../lib/tasks'
 import { filterTasks, isSearchActive, EMPTY_SEARCH_FILTERS, type TaskSearchFilters } from '../lib/taskSearch'
-import { buildTaskStatusMap, describeLastDone, TASK_STATUS_LABELS } from '../lib/taskStatus'
+import { buildTaskStatusMap, describeLastDone, getTodayLogId, TASK_STATUS_LABELS } from '../lib/taskStatus'
 import type { TaskLog } from '../lib/taskLogs'
 import { formatPoints } from '../lib/weekScore'
+import { CompleteButton } from './CompleteButton'
 
 interface TaskSearchBoxProps {
   householdId: string
@@ -15,7 +16,9 @@ interface TaskSearchBoxProps {
   categories: TaskCategory[]
   logs: TaskLog[]
   pendingId: string | null
+  undoPendingId: string | null
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
   onNavigate: (path: string) => void
 }
 
@@ -25,7 +28,9 @@ export function TaskSearchBox({
   categories,
   logs,
   pendingId,
+  undoPendingId,
   onComplete,
+  onUndo,
 }: TaskSearchBoxProps) {
   const [filters, setFilters] = useState<TaskSearchFilters>(EMPTY_SEARCH_FILTERS)
   const active = isSearchActive(filters)
@@ -109,6 +114,7 @@ export function TaskSearchBox({
         <ul className="task-list task-search-results" aria-label="Wyniki wyszukiwania">
           {shown.map((task) => {
             const info = statusMap.get(task.id)
+            const todayLogId = getTodayLogId(task.id, logs)
             return (
               <li key={task.id} className="task-item today-item">
                 <div className="task-main">
@@ -129,16 +135,14 @@ export function TaskSearchBox({
                   </ul>
                 </div>
                 <div className="task-actions">
-                  <button
-                    type="button"
-                    className="primary-button today-done"
-                    onClick={() => onComplete(task)}
-                    disabled={pendingId === task.id}
-                    aria-label={`Zrobione: ${task.name}`}
-                  >
-                    <Check aria-hidden="true" />
-                    <span>Zrobione</span>
-                  </button>
+                  <CompleteButton
+                    task={task}
+                    done={Boolean(todayLogId)}
+                    pending={pendingId === task.id}
+                    undoPending={undoPendingId === todayLogId}
+                    onDone={onComplete}
+                    onUndo={onUndo}
+                  />
                 </div>
               </li>
             )

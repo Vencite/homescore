@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, BadgeCheck } from 'lucide-react'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { Task } from '../lib/tasks'
 
@@ -34,7 +34,7 @@ export function CompleteButton({
           onClick={() => setConfirmOpen(true)}
           aria-label={`Cofnij wykonanie: ${task.name}`}
         >
-          <Check aria-hidden="true" size={iconSize} />
+          <BadgeCheck aria-hidden="true" size={iconSize} />
           {variant === 'full' ? <span>Gotowe</span> : null}
         </button>
         {confirmOpen ? (

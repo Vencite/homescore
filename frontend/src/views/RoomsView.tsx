@@ -3,7 +3,7 @@ import { DoorOpen } from 'lucide-react'
 import { useTasks, type Room } from '../lib/tasks'
 import { useTaskLogs } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
-import { buildTaskStatusMap } from '../lib/taskStatus'
+import { buildTaskStatusMap, getTodayLogId } from '../lib/taskStatus'
 import {
   getRecommendedTasks,
   buildRoomBacklog,
@@ -78,6 +78,11 @@ export function RoomsView({ householdId, userId, onNavigate }: RoomsViewProps) {
     return <p className="form-error">Nie udało się pobrać danych.</p>
   }
 
+  const handleUndo = (task: { id: string; name: string }) => {
+    const logId = getTodayLogId(task.id, logs)
+    if (logId) void complete.undo(logId, task.name)
+  }
+
   return (
     <div className="rooms-view">
       {complete.successMsg ? <div className="success-toast" role="status">{complete.successMsg}</div> : null}
@@ -95,7 +100,9 @@ export function RoomsView({ householdId, userId, onNavigate }: RoomsViewProps) {
             Boolean(c) && arr.findIndex((x) => x?.id === c!.id) === i,
           )}
         pendingId={complete.pendingId}
+        undoPendingId={complete.undoPendingId}
         onComplete={complete.complete}
+        onUndo={handleUndo}
         onNavigate={onNavigate}
       />
 

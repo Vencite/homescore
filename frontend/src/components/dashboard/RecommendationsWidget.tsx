@@ -1,16 +1,28 @@
 import { Sparkles } from 'lucide-react'
 import type { Recommendation } from '../../lib/recommendations'
 import type { Task } from '../../lib/tasks'
+import type { TaskLog } from '../../lib/taskLogs'
 import { WidgetTaskRow } from './WidgetTaskRow'
 
 interface Props {
   recommendations: Recommendation[]
   pendingId: string | null
+  undoPendingId: string | null
+  logs: TaskLog[]
   onComplete: (task: Task) => void
+  onUndo: (task: Task) => void
   onMore: () => void
 }
 
-export function RecommendationsWidget({ recommendations, pendingId, onComplete, onMore }: Props) {
+export function RecommendationsWidget({
+  recommendations,
+  pendingId,
+  undoPendingId,
+  logs,
+  onComplete,
+  onUndo,
+  onMore,
+}: Props) {
   const top = recommendations.slice(0, 3)
   return (
     <section className="dashboard-widget">
@@ -29,7 +41,10 @@ export function RecommendationsWidget({ recommendations, pendingId, onComplete, 
               roomName={rec.room?.name}
               reason={rec.reasons[0] ?? null}
               onComplete={onComplete}
+              onUndo={onUndo}
               pendingId={pendingId}
+              undoPendingId={undoPendingId}
+              logs={logs}
             />
           ))}
         </ul>

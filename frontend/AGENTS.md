@@ -21,6 +21,8 @@ React/Vite frontend for the HomeScore web app.
 * `useCompleteTask` hook is the single completion path for all `Zrobione` buttons.
 * Room status logic lives in `frontend/src/lib/roomStatus.ts` (deterministic, outside JSX).
 * `/pomieszczenia` = list view; `/pomieszczenia/:id` = detail. Sidebar label is `Pomieszczenia`.
+* Statistics live in `frontend/src/lib/statistics.ts` (pure). Charts use `recharts` (already a dependency) under `frontend/src/components/charts/`.
+* PWA and mobile polish remain Etap 12 (not implemented). Do not wire service workers or manifests yet.
 
 ## Work Guidance
 

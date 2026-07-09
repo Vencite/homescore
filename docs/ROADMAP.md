@@ -117,7 +117,7 @@ Przykład dla interwału 7 dni:
 * Odhaczanie z dashboardu, pomieszczeń i wyników wyszukiwania bez ręcznego odświeżania.
 * Deterministyczne statusy pomieszczeń (`OK`, `Do ogarnięcia`, `Zaniedbane`), logika poza JSX.
 
-## Etap 11 - Statystyki i wykresy
+## Etap 11 - Statystyki i wykresy - zrobione
 
 * Recharts.
 * Punkty w tygodniu dzień po dniu (poniedziałek–niedziela).

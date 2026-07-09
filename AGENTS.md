@@ -298,7 +298,7 @@ Current durable preferences:
 * Do not spend agent usage on visual/manual browser checks that the user can easily perform as a non-technical reviewer. Provide a short manual checklist instead, unless automated visual verification is explicitly requested or the issue cannot be checked reliably by the user.
 * `./dev.sh` should own the local dev lifecycle: restart PocketBase cleanly on launch and stop it again when the script exits.
 * After each completed repo change, create a git commit unless the user explicitly asks not to.
-* Release automation should be GitHub Actions-owned: agents only commit and push, edge pre-releases come from CI-successful pushes to `main`, and stable semver releases are created manually by workflow rather than by agent-run tags or `gh release` commands.
+* GitHub Actions workflows for CI and releases are currently disabled for this repo; do not rely on them for routine work unless the user explicitly asks to re-enable them.
 
 ## Project Learnings
 

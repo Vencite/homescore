@@ -120,12 +120,6 @@ dev.sh         główny skrypt dev
 - [Logika rekomendacji](./docs/RECOMMENDATION_LOGIC.md)
 - [Deployment i dev](./docs/DEPLOYMENT.md)
 
-## Releases
-
-- Push do `main` po zielonym CI tworzy automatyczny edge pre-release o nazwie `edge-YYYY-MM-DD-<shortsha>`.
-- Stable release jest tworzony ręcznie z GitHub Actions jako semver `vMAJOR.MINOR.PATCH`.
-- Agenci i skrypty repo nie powinny tworzyć ręcznie tagów ani wywoływać `gh release create`; kontrakt release jest workflow-owned.
-
 ## Roadmap
 
 Aktualny stan:

@@ -11,16 +11,14 @@ GitHub automation for CI and release workflows.
 
 ## Local Contracts
 
-* `ci.yml` is the single shared verification gate for GitHub automation.
-* Pushes to `main` may create automated edge pre-releases, but only after CI succeeds.
-* Stable releases are manual and semver-only: `vMAJOR.MINOR.PATCH`.
-* Agents must not create releases or tags manually; they only commit and push.
-* Release workflows must avoid duplicate releases for the same tag.
+* GitHub Actions workflows in this repo are currently disabled.
+* Keep workflow files understandable and ready to re-enable later, but do not assume they are active.
+* Agents must not create releases or tags manually; they only commit and push unless the user explicitly changes that workflow.
 
 ## Work Guidance
 
-* Prefer the smallest built-in GitHub Actions primitives over third-party release tooling.
-* Keep permissions minimal; grant `contents: write` only to workflows that create or update releases/tags.
+* Prefer the smallest built-in GitHub Actions primitives over third-party release tooling when automation is re-enabled.
+* Keep permissions minimal in workflow files even when workflows are disabled.
 * Reuse the same verification commands the repo already uses locally.
 
 ## Verification

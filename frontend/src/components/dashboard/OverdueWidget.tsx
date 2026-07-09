@@ -6,7 +6,7 @@ import { WidgetTaskRow } from './WidgetTaskRow'
 interface Props {
   overdueCount: number
   overdueRecommendations: Recommendation[]
-  isPending: boolean
+  pendingId: string | null
   onComplete: (task: Task) => void
   onMore: () => void
 }
@@ -14,7 +14,7 @@ interface Props {
 export function OverdueWidget({
   overdueCount,
   overdueRecommendations,
-  isPending,
+  pendingId,
   onComplete,
   onMore,
 }: Props) {
@@ -39,7 +39,7 @@ export function OverdueWidget({
               roomName={rec.room?.name}
               reason={rec.reasons[0] ?? 'zaległe'}
               onComplete={onComplete}
-              isPending={isPending}
+              pendingId={pendingId}
             />
           ))}
         </ul>

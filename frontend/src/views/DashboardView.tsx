@@ -142,20 +142,20 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
       <DashboardGrid>
         <RecommendationsWidget
           recommendations={topRecs}
-          isPending={complete.isPending}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/dzisiaj')}
         />
         <QuickPointsWidget
           tasks={tasks}
-          isPending={complete.isPending}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/szybkie-punkty')}
         />
         <OverdueWidget
           overdueCount={overdueCount}
           overdueRecommendations={recommendations}
-          isPending={complete.isPending}
+          pendingId={complete.pendingId}
           onComplete={complete.complete}
           onMore={() => onNavigate('/zalegle')}
         />

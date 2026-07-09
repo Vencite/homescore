@@ -5,12 +5,12 @@ import { WidgetTaskRow } from './WidgetTaskRow'
 
 interface Props {
   recommendations: Recommendation[]
-  isPending: boolean
+  pendingId: string | null
   onComplete: (task: Task) => void
   onMore: () => void
 }
 
-export function RecommendationsWidget({ recommendations, isPending, onComplete, onMore }: Props) {
+export function RecommendationsWidget({ recommendations, pendingId, onComplete, onMore }: Props) {
   const top = recommendations.slice(0, 3)
   return (
     <section className="dashboard-widget">
@@ -29,7 +29,7 @@ export function RecommendationsWidget({ recommendations, isPending, onComplete, 
               roomName={rec.room?.name}
               reason={rec.reasons[0] ?? null}
               onComplete={onComplete}
-              isPending={isPending}
+              pendingId={pendingId}
             />
           ))}
         </ul>

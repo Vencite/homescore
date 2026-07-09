@@ -40,6 +40,8 @@ import { HistoryView } from './views/HistoryView'
 import { WeekView } from './views/WeekView'
 import { OverdueView } from './views/OverdueView'
 import { QuickPointsView } from './views/QuickPointsView'
+import { RoomsView } from './views/RoomsView'
+import { RoomDetailView } from './views/RoomDetailView'
 
 type AppRoute = {
   path: string
@@ -95,12 +97,11 @@ const routes: AppRoute[] = [
   },
   {
     path: '/pomieszczenia',
-    label: 'Pokoje',
+    label: 'Pomieszczenia',
     title: 'Pomieszczenia',
     eyebrow: 'Obszary',
     summary: 'Przegląd stanu pomieszczeń w domu.',
-    emptyState:
-      'Pełny widok pomieszczeń powstanie w etapie 10. Statusy zadań są już dostępne w Dzisiaj, Zaległe i katalogu zadań. Zarządzanie słownikiem pomieszczeń jest w Ustawienia → Pomieszczenia.',
+    emptyState: 'Brak pomieszczeń. Dodaj je w Ustawienia → Pomieszczenia.',
     accent: 'peach',
     icon: MapPinned,
   },
@@ -292,6 +293,28 @@ function App() {
     if (path === '/ustawienia') {
       return <SettingsTiles onNavigate={navigate} householdName={session.household.name} />
     }
+    if (path === '/pomieszczenia') {
+      return (
+        <RoomsView
+          householdId={session.household.id}
+          userId={session.user.id}
+          isDesktop={isDesktop}
+          onNavigate={navigate}
+        />
+      )
+    }
+    if (path.startsWith('/pomieszczenia/')) {
+      const roomId = path.slice('/pomieszczenia/'.length)
+      return (
+        <RoomDetailView
+          householdId={session.household.id}
+          userId={session.user.id}
+          roomId={roomId}
+          isDesktop={isDesktop}
+          onNavigate={navigate}
+        />
+      )
+    }
     return null
   }
 
@@ -373,15 +396,6 @@ function App() {
                     onClick={() => navigate('/ustawienia/zadania')}
                   >
                     Otwórz katalog zadań →
-                  </button>
-                ) : null}
-                {path === '/pomieszczenia' ? (
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() => navigate('/ustawienia/pomieszczenia')}
-                  >
-                    Zarządzaj pomieszczeniami →
                   </button>
                 ) : null}
               </article>

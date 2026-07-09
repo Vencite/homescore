@@ -1,8 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { format, parse } from 'date-fns'
 import { CalendarDays, ListTodo, Target, TrendingUp, Users, X } from 'lucide-react'
-import { categoryKindLabels } from '../lib/tasks'
+import { categoryKindLabels, useTasks, type Room } from '../lib/tasks'
 import { useHouseholdMembers, useTaskLogs, type TaskLog } from '../lib/taskLogs'
+import { buildTaskStatusMap } from '../lib/taskStatus'
+import {
+  getWeekDailyPoints,
+  getMonthSummary,
+  getTopTasks,
+  getNeglectedRooms,
+} from '../lib/statistics'
+import { WeekPointsChart } from '../components/charts/WeekPointsChart'
+import { CategoryChart } from '../components/charts/CategoryChart'
+import { MonthPointsChart } from '../components/charts/MonthPointsChart'
+import { ROOM_STATUS_LABELS } from '../lib/roomStatus'
 import {
   filterLogsThisWeek,
   formatPoints,
@@ -55,6 +66,27 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
   const progress = useMemo(
     () => goalProgress(totalPoints, goalQuery.data?.target_points ?? 0),
     [totalPoints, goalQuery.data?.target_points],
+  )
+
+  const tasksQuery = useTasks(householdId)
+  const tasks = tasksQuery.data ?? []
+  const logsAll = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
+  const statusMap = useMemo(() => buildTaskStatusMap(tasks, logsAll), [tasks, logsAll])
+  const rooms = useMemo(() => {
+    const seen = new Map<string, Room>()
+    for (const t of tasks) {
+      const r = t.expand?.room
+      if (r && !seen.has(r.id)) seen.set(r.id, r)
+    }
+    return Array.from(seen.values())
+  }, [tasks])
+
+  const weekDaily = useMemo(() => getWeekDailyPoints(weekLogs), [weekLogs])
+  const monthSummary = useMemo(() => getMonthSummary(logsAll), [logsAll])
+  const topTasks = useMemo(() => getTopTasks(weekLogs), [weekLogs])
+  const neglectedRooms = useMemo(
+    () => getNeglectedRooms(rooms, tasks, statusMap, logsAll),
+    [rooms, tasks, statusMap, logsAll],
   )
 
   const isLoading = logsQuery.isLoading || membersQuery.isLoading
@@ -164,6 +196,91 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="week-section" aria-label="Punkty dzień po dniu">
+        <header className="week-section-head">
+          <TrendingUp aria-hidden="true" />
+          <h2>Punkty w tygodniu</h2>
+        </header>
+        <WeekPointsChart data={weekDaily} />
+      </section>
+
+      <section className="week-section" aria-label="Wykres kategorii">
+        <header className="week-section-head">
+          <TrendingUp aria-hidden="true" />
+          <h2>Wykres kategorii</h2>
+        </header>
+        <CategoryChart data={categoryScores} />
+      </section>
+
+      <section className="week-section" aria-label="Najczęściej wykonywane zadania">
+        <header className="week-section-head">
+          <ListTodo aria-hidden="true" />
+          <h2>Najczęściej wykonywane zadania</h2>
+        </header>
+        {topTasks.length === 0 ? (
+          <p className="catalog-status">Brak wykonań w tym tygodniu.</p>
+        ) : (
+          <ul className="user-score-list">
+            {topTasks.map((t) => (
+              <li key={t.taskId} className="user-score-entry">
+                <span className="user-score-name">{t.name}</span>
+                <span className="user-score-meta">
+                  {t.count} wykonań · {formatPoints(t.points)} pkt
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="week-section" aria-label="Najbardziej zaniedbane pomieszczenia">
+        <header className="week-section-head">
+          <Target aria-hidden="true" />
+          <h2>Najbardziej zaniedbane pomieszczenia</h2>
+        </header>
+        {neglectedRooms.length === 0 ? (
+          <p className="catalog-status">Brak zaniedbanych pomieszczeń.</p>
+        ) : (
+          <ul className="user-score-list">
+            {neglectedRooms.map((r) => {
+              const name = rooms.find((x) => x.id === r.roomId)?.name ?? '—'
+              return (
+                <li key={r.roomId} className="user-score-entry">
+                  <span className="user-score-name">{name}</span>
+                  <span className="user-score-meta">
+                    {ROOM_STATUS_LABELS[r.status]} · {r.overdue + r.veryOverdue} zaległych
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="week-section" aria-label="Historia miesiąca">
+        <header className="week-section-head">
+          <CalendarDays aria-hidden="true" />
+          <h2>Historia miesiąca — {monthSummary.monthLabel}</h2>
+        </header>
+        <ul className="week-summary" aria-label="Podsumowanie miesiąca">
+          <li className="summary-tile">
+            <p className="summary-value">{formatPoints(monthSummary.totalPoints)} pkt</p>
+            <p className="summary-label">Suma w miesiącu</p>
+          </li>
+          <li className="summary-tile is-muted">
+            <p className="summary-value">{monthSummary.tasksCount}</p>
+            <p className="summary-label">Wykonane zadania</p>
+          </li>
+          <li className="summary-tile is-muted">
+            <p className="summary-value">
+              {monthSummary.bestDay ? formatPoints(monthSummary.bestDay.points) : '—'}
+            </p>
+            <p className="summary-label">Najlepszy dzień (pkt)</p>
+          </li>
+        </ul>
+        <MonthPointsChart data={monthSummary.daily} monthLabel={monthSummary.monthLabel} />
       </section>
     </div>
   )

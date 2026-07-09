@@ -1966,3 +1966,4 @@ h3 {
 .room-detail-head { display: flex; align-items: center; gap: var(--space-sm, 12px); margin-top: var(--space-xs, 8px); }
 .room-detail-head h1 { margin: 0; }
 .room-detail-group { margin-top: var(--space-lg, 24px); }
+.chart-box { width: 100%; background: var(--color-canvas, #fffaf0); border: 1px solid var(--color-hairline, #e5e5e5); border-radius: var(--radius-lg, 16px); padding: var(--space-sm, 12px); }

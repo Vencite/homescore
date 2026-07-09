@@ -98,7 +98,7 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
     () =>
       tasks.filter((t) => {
         const s = statusMap.get(t.id)?.status
-        return s === 'overdue' || s === 'very_overdue' || s === 'no_history'
+        return s === 'overdue' || s === 'very_overdue'
       }).length,
     [tasks, statusMap],
   )

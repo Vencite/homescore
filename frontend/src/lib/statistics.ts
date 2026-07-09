@@ -1,4 +1,5 @@
 import { addDays, format, startOfWeek, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns'
+import { pl } from 'date-fns/locale'
 import type { TaskLog } from './taskLogs'
 import type { Task, Room } from './tasks'
 import type { TaskStatusInfo } from './taskStatus'
@@ -84,7 +85,7 @@ export function getMonthSummary(logs: TaskLog[], now: Date = new Date()): MonthS
     cursor.setDate(cursor.getDate() + 1)
   }
 
-  return { monthLabel: format(now, 'LLLL yyyy'), totalPoints, tasksCount, bestDay, daily }
+  return { monthLabel: format(now, 'LLLL yyyy', { locale: pl }), totalPoints, tasksCount, bestDay, daily }
 }
 
 export interface TopTask {

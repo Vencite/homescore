@@ -1325,6 +1325,12 @@ h3 {
   flex: 0 0 auto;
 }
 
+.history-entry-with-avatar {
+  display: flex;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
 .confirm-dialog {
   width: min(100%, 420px);
   max-height: 88vh;
@@ -1500,7 +1506,7 @@ h3 {
 .user-score-entry {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
@@ -1525,6 +1531,14 @@ h3 {
   color: var(--color-body);
   font-size: 13px;
   font-weight: 500;
+}
+
+.user-score-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .category-breakdown {

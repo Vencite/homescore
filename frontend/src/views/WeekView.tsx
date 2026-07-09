@@ -3,6 +3,9 @@ import { format, parse } from 'date-fns'
 import { CalendarDays, ListTodo, Target, TrendingUp, Users, X } from 'lucide-react'
 import { categoryKindLabels, useTasks, type Room } from '../lib/tasks'
 import { useHouseholdMembers, useTaskLogs, type TaskLog } from '../lib/taskLogs'
+import type { AuthUser } from '../lib/homescore'
+import { UserAvatar } from '../components/UserAvatar'
+import { getUserDisplayName } from '../lib/userDisplay'
 import { buildTaskStatusMap } from '../lib/taskStatus'
 import {
   getWeekDailyPoints,
@@ -62,6 +65,13 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
     () => scorePerUser(weekLogs, membersQuery.data ?? []),
     [weekLogs, membersQuery.data],
   )
+  const memberUserById = useMemo(() => {
+    const m = new Map<string, AuthUser>()
+    for (const member of membersQuery.data ?? []) {
+      if (member.expand?.user) m.set(member.user, member.expand.user)
+    }
+    return m
+  }, [membersQuery.data])
   const categoryScores = useMemo(() => scorePerCategory(weekLogs), [weekLogs])
   const progress = useMemo(
     () => goalProgress(totalPoints, goalQuery.data?.target_points ?? 0),
@@ -149,7 +159,13 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
           <ul className="user-score-list" aria-label="Wyniki członków">
             {userScores.map((score) => (
               <li key={score.userId} className="user-score-entry">
-                <span className="user-score-name">{score.userName}</span>
+                <span className="user-score-person">
+                  <UserAvatar
+                    user={memberUserById.get(score.userId)}
+                    fallbackLabel={score.userName}
+                  />
+                  <span className="user-score-name">{score.userName}</span>
+                </span>
                 <span className="user-score-meta">
                   {formatPoints(score.points)} pkt · {score.tasksCount} zadań
                 </span>
@@ -287,7 +303,7 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
 }
 
 function WeekHistoryEntry({ log }: { log: TaskLog }) {
-  const executorLabel = log.expand?.user?.name || log.expand?.user?.email || log.user
+  const executorLabel = getUserDisplayName(log.expand?.user, 'Domownik')
   const roomName = log.expand?.task?.expand?.room?.name ?? null
   const categoryName = log.expand?.task?.expand?.category?.name ?? null
   const kind = log.expand?.task?.expand?.category?.kind as TaskCategoryKind | undefined
@@ -295,29 +311,32 @@ function WeekHistoryEntry({ log }: { log: TaskLog }) {
 
   return (
     <li className="history-entry">
-      <div className="history-entry-main">
-        <div className="history-entry-headline">
-          <h3>{log.task_name_snapshot}</h3>
-          <span className="points-pill">{formatPoints(log.points_snapshot)} pkt</span>
+      <div className="history-entry-with-avatar">
+        <UserAvatar user={log.expand?.user} fallbackLabel={executorLabel} />
+        <div className="history-entry-main">
+          <div className="history-entry-headline">
+            <h3>{log.task_name_snapshot}</h3>
+            <span className="points-pill">{formatPoints(log.points_snapshot)} pkt</span>
+          </div>
+          <ul className="task-meta">
+            <li>{executorLabel}</li>
+            <li aria-hidden="true">·</li>
+            <li>{formatCompletedAt(log.completed_at)}</li>
+            {roomName ? (
+              <>
+                <li aria-hidden="true">·</li>
+                <li>{roomName}</li>
+              </>
+            ) : null}
+            {categoryName ? (
+              <>
+                <li aria-hidden="true">·</li>
+                <li>{kindLabel ?? categoryName}</li>
+              </>
+            ) : null}
+          </ul>
+          {log.note ? <p className="history-note">{log.note}</p> : null}
         </div>
-        <ul className="task-meta">
-          <li>{executorLabel}</li>
-          <li aria-hidden="true">·</li>
-          <li>{formatCompletedAt(log.completed_at)}</li>
-          {roomName ? (
-            <>
-              <li aria-hidden="true">·</li>
-              <li>{roomName}</li>
-            </>
-          ) : null}
-          {categoryName ? (
-            <>
-              <li aria-hidden="true">·</li>
-              <li>{kindLabel ?? categoryName}</li>
-            </>
-          ) : null}
-        </ul>
-        {log.note ? <p className="history-note">{log.note}</p> : null}
       </div>
     </li>
   )

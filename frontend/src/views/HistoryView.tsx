@@ -8,6 +8,8 @@ import {
   useTaskLogs,
   type TaskLog,
 } from '../lib/taskLogs'
+import { UserAvatar } from '../components/UserAvatar'
+import { getUserDisplayName } from '../lib/userDisplay'
 
 type HistoryViewProps = {
   householdId: string
@@ -88,7 +90,7 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
           >
             <option value="">Wszyscy</option>
             {members.map((member) => {
-              const label = member.expand?.user?.name || member.expand?.user?.email || member.user
+              const label = getUserDisplayName(member.expand?.user, 'Domownik')
               return (
                 <option key={member.id} value={member.user}>
                   {label}
@@ -177,19 +179,20 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
       ) : (
         <ul className="history-list" aria-label="Historia wykonań">
           {logs.map((log) => {
-            const executorLabel =
-              log.expand?.user?.name || log.expand?.user?.email || log.user
+            const executorLabel = getUserDisplayName(log.expand?.user, 'Domownik')
             const roomName = log.expand?.task?.expand?.room?.name ?? null
             const categoryName = log.expand?.task?.expand?.category?.name ?? null
             const isOwn = log.user === userId
 
             return (
               <li key={log.id} className="history-entry">
-                <div className="history-entry-main">
-                  <div className="history-entry-headline">
-                    <h3>{log.task_name_snapshot}</h3>
-                    <span className="points-pill">{log.points_snapshot} pkt</span>
-                  </div>
+                <div className="history-entry-with-avatar">
+                  <UserAvatar user={log.expand?.user} fallbackLabel={executorLabel} />
+                  <div className="history-entry-main">
+                    <div className="history-entry-headline">
+                      <h3>{log.task_name_snapshot}</h3>
+                      <span className="points-pill">{log.points_snapshot} pkt</span>
+                    </div>
                   <ul className="task-meta">
                     <li>{executorLabel}</li>
                     <li aria-hidden="true">·</li>
@@ -208,6 +211,7 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
                     ) : null}
                   </ul>
                   {log.note ? <p className="history-note">{log.note}</p> : null}
+                  </div>
                 </div>
                 {isOwn ? (
                   <div className="history-entry-actions">

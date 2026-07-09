@@ -6,7 +6,7 @@ import {
   useTasks,
   type Task,
 } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
+import { useTaskLogs, type TaskLog } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
@@ -14,7 +14,9 @@ import {
   getTodayLogId,
   sortTasksByUrgency,
 } from '../lib/taskStatus'
-import { CompleteButton } from '../components/CompleteButton'
+import { groupTasksByRoom, type GroupedTask } from '../lib/taskGrouping'
+import { TaskListRow } from '../components/TaskListRow'
+import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type QuickPointsViewProps = {
   householdId: string
@@ -22,13 +24,16 @@ type QuickPointsViewProps = {
   onNavigate: (path: string) => void
 }
 
+const EMPTY_TASKS: Task[] = []
+const EMPTY_LOGS: TaskLog[] = []
+
 export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
   const tasksQuery = useTasks(householdId, false)
   const logsQuery = useTaskLogs(householdId, {})
   const complete = useCompleteTask(householdId, userId)
 
-  const allTasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
+  const allTasks = tasksQuery.data ?? EMPTY_TASKS
+  const logs = logsQuery.data ?? EMPTY_LOGS
   const quickTasks = useMemo(
     () => allTasks.filter((t) => t.task_type === 'quick'),
     [allTasks]
@@ -40,6 +45,10 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
   const sortedTasks = useMemo(
     () => sortTasksByUrgency(quickTasks, statusMap),
     [quickTasks, statusMap]
+  )
+  const groupedTasks = useMemo(
+    () => groupTasksByRoom(sortedTasks, logs),
+    [sortedTasks, logs],
   )
 
   const handleUndo = (task: Task) => {
@@ -56,7 +65,7 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
     )
   }
 
-  if (sortedTasks.length === 0) {
+  if (groupedTasks.length === 0) {
     return (
       <article className="info-card quick-empty">
         <Zap aria-hidden="true" />
@@ -78,59 +87,55 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
           {complete.errorMsg}
         </p>
       ) : null}
-      <ul className="task-list" aria-label="Szybkie zadania">
-        {sortedTasks.map((task) => {
-          const roomName = task.expand?.room?.name ?? '—'
-          const categoryName = task.expand?.category?.name ?? '—'
-          const categoryKind = task.expand?.category
-            ? categoryKindLabels[task.expand.category.kind]
-            : null
-          const interval = describeInterval(task.interval_days)
-          const statusInfo = statusMap.get(task.id)
-          const todayLogId = getTodayLogId(task.id, logs)
+      <div className="task-list" aria-label="Szybkie zadania">
+        {groupedTasks.map((group) => (
+          <TaskRoomGroup
+            key={group.roomId}
+            group={group}
+            renderTask={(task: GroupedTask) => {
+              const categoryName = task.expand?.category?.name ?? '—'
+              const categoryKind = task.expand?.category
+                ? categoryKindLabels[task.expand.category.kind]
+                : null
+              const statusInfo = statusMap.get(task.id)
 
-          return (
-            <li key={task.id} className="task-item today-item">
-              <div className="task-main">
-                <div className="task-headline">
-                  <h3>{task.name}</h3>
-                  <span className="points-pill">{task.points} pkt</span>
-                  {statusInfo ? (
-                    <span
-                      className={`status-pill status-${statusInfo.status}`}
-                      aria-label={`Status: ${statusInfo.label}`}
-                    >
-                      {statusInfo.label}
-                    </span>
-                  ) : null}
-                </div>
-                <ul className="task-meta">
-                  <li>{roomName}</li>
-                  <li aria-hidden="true">·</li>
-                  <li>
-                    {categoryName}
-                    {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
-                  </li>
-                  <li aria-hidden="true">·</li>
-                  <li>{interval}</li>
-                  <li aria-hidden="true">·</li>
-                  <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
-                </ul>
-              </div>
-              <div className="task-actions">
-                <CompleteButton
+              return (
+                <TaskListRow
+                  key={task.id}
                   task={task}
-                  done={Boolean(todayLogId)}
+                  done={Boolean(task.todayLogId)}
                   pending={complete.pendingId === task.id}
-                  undoPending={complete.undoPendingId === todayLogId}
+                  undoPending={complete.undoPendingId === task.todayLogId}
                   onDone={complete.complete}
                   onUndo={handleUndo}
+                  meta={
+                    <>
+                      {statusInfo ? (
+                        <span
+                          className={`status-pill status-${statusInfo.status}`}
+                          aria-label={`Status: ${statusInfo.label}`}
+                        >
+                          {statusInfo.label}
+                        </span>
+                      ) : null}
+                      <ul className="task-meta">
+                        <li>
+                          {categoryName}
+                          {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
+                        </li>
+                        <li aria-hidden="true">·</li>
+                        <li>{describeInterval(task.interval_days)}</li>
+                        <li aria-hidden="true">·</li>
+                        <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
+                      </ul>
+                    </>
+                  }
                 />
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+              )
+            }}
+          />
+        ))}
+      </div>
     </div>
   )
 }

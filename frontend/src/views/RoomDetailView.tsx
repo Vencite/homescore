@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTasks, taskTypeLabels } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
+import { useTaskLogs, type TaskLog } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
@@ -11,8 +11,9 @@ import {
 } from '../lib/taskStatus'
 import { getRoomStatus, ROOM_STATUS_LABELS, describeRoomActivity } from '../lib/roomStatus'
 import { formatPoints } from '../lib/weekScore'
+import { groupTasksByRoom } from '../lib/taskGrouping'
 import type { Task } from '../lib/tasks'
-import { CompleteButton } from '../components/CompleteButton'
+import { TaskListRow } from '../components/TaskListRow'
 
 interface RoomDetailViewProps {
   householdId: string
@@ -21,6 +22,9 @@ interface RoomDetailViewProps {
   isDesktop: boolean
   onNavigate: (path: string) => void
 }
+
+const EMPTY_TASKS: Task[] = []
+const EMPTY_LOGS: TaskLog[] = []
 
 export function RoomDetailView({
   householdId,
@@ -32,8 +36,8 @@ export function RoomDetailView({
   const logsQuery = useTaskLogs(householdId, {})
   const complete = useCompleteTask(householdId, userId)
 
-  const tasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
+  const tasks = tasksQuery.data ?? EMPTY_TASKS
+  const logs = logsQuery.data ?? EMPTY_LOGS
   const statusMap = useMemo(() => buildTaskStatusMap(tasks, logs), [tasks, logs])
   const status = useMemo(
     () => getRoomStatus(roomId, tasks, statusMap, logs),
@@ -47,6 +51,10 @@ export function RoomDetailView({
   const roomLogs = useMemo(
     () => logs.filter((l) => l.expand?.task?.room === roomId).slice(0, 10),
     [logs, roomId],
+  )
+  const roomGroup = useMemo(
+    () => groupTasksByRoom(roomTasks, logs).find((group) => group.roomId === roomId) ?? null,
+    [roomTasks, logs, roomId],
   )
 
   const handleUndo = (task: Task) => {
@@ -65,16 +73,6 @@ export function RoomDetailView({
       </article>
     )
   }
-
-  const groups: Array<{ title: string; items: Task[] }> = [
-    { title: 'Szybkie', items: roomTasks.filter((t) => t.task_type === 'quick') },
-    { title: 'Zaległe', items: roomTasks.filter((t) => {
-        const s = statusMap.get(t.id)?.status
-        return s === 'overdue' || s === 'very_overdue'
-      }) },
-    { title: 'Większe zadania', items: roomTasks.filter((t) => t.task_type === 'big') },
-    { title: 'Wszystkie aktywne', items: roomTasks },
-  ]
 
   return (
     <div className="room-detail-view">
@@ -103,49 +101,85 @@ export function RoomDetailView({
         <li>{describeRoomActivity(status.daysSinceActivity)}</li>
       </ul>
 
-      {groups.map((g) =>
-        g.items.length === 0 ? null : (
-          <section key={g.title} className="room-detail-group" aria-label={g.title}>
-            <h2 className="section-label">{g.title}</h2>
+      <section className="room-detail-group" aria-label="Zadania w pomieszczeniu">
+        <div className="task-subgroup">
+          <h3 className="section-label">Do zrobienia</h3>
+          {roomGroup?.todo.length ? (
             <ul className="task-list">
-              {g.items.map((task) => {
+              {roomGroup.todo.map((task) => {
                 const info = statusMap.get(task.id)
-                const todayLogId = getTodayLogId(task.id, logs)
+
                 return (
-                  <li key={task.id} className="task-item today-item">
-                    <div className="task-main">
-                      <div className="task-headline">
-                        <h3>{task.name}</h3>
-                        <span className="points-pill">{formatPoints(task.points)} pkt</span>
+                  <TaskListRow
+                    key={task.id}
+                    task={task}
+                    done={false}
+                    pending={complete.pendingId === task.id}
+                    undoPending={false}
+                    onDone={complete.complete}
+                    onUndo={handleUndo}
+                    meta={
+                      <>
                         {info ? (
                           <span className={`status-pill status-${info.status}`}>
                             {TASK_STATUS_LABELS[info.status]}
                           </span>
                         ) : null}
-                      </div>
-                      <ul className="task-meta">
-                        <li>{taskTypeLabels[task.task_type]}</li>
-                        {info ? <li aria-hidden="true">·</li> : null}
-                        {info ? <li>{describeLastDone(info)}</li> : null}
-                      </ul>
-                    </div>
-                    <div className="task-actions">
-                      <CompleteButton
-                        task={task}
-                        done={Boolean(todayLogId)}
-                        pending={complete.pendingId === task.id}
-                        undoPending={complete.undoPendingId === todayLogId}
-                        onDone={complete.complete}
-                        onUndo={handleUndo}
-                      />
-                    </div>
-                  </li>
+                        <ul className="task-meta">
+                          <li>{taskTypeLabels[task.task_type]}</li>
+                          {info ? <li aria-hidden="true">·</li> : null}
+                          {info ? <li>{describeLastDone(info)}</li> : null}
+                        </ul>
+                      </>
+                    }
+                  />
                 )
               })}
             </ul>
-          </section>
-        ),
-      )}
+          ) : (
+            <p className="catalog-status">Nic do zrobienia.</p>
+          )}
+        </div>
+
+        <div className="task-subgroup">
+          <h3 className="section-label">Zrobione</h3>
+          {roomGroup?.done.length ? (
+            <ul className="task-list">
+              {roomGroup.done.map((task) => {
+                const info = statusMap.get(task.id)
+
+                return (
+                  <TaskListRow
+                    key={task.id}
+                    task={task}
+                    done
+                    pending={false}
+                    undoPending={complete.undoPendingId === task.todayLogId}
+                    onDone={complete.complete}
+                    onUndo={handleUndo}
+                    meta={
+                      <>
+                        {info ? (
+                          <span className={`status-pill status-${info.status}`}>
+                            {TASK_STATUS_LABELS[info.status]}
+                          </span>
+                        ) : null}
+                        <ul className="task-meta">
+                          <li>{taskTypeLabels[task.task_type]}</li>
+                          {info ? <li aria-hidden="true">·</li> : null}
+                          {info ? <li>{describeLastDone(info)}</li> : null}
+                        </ul>
+                      </>
+                    }
+                  />
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="catalog-status">Jeszcze nic dziś nie odznaczono.</p>
+          )}
+        </div>
+      </section>
 
       <section className="room-detail-group" aria-label="Ostatnie wykonania">
         <h2 className="section-label">Ostatnie wykonania</h2>

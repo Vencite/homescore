@@ -5,8 +5,7 @@ import { taskTypeLabels } from '../lib/tasks'
 import { filterTasks, isSearchActive, EMPTY_SEARCH_FILTERS, type TaskSearchFilters } from '../lib/taskSearch'
 import { buildTaskStatusMap, describeLastDone, getTodayLogId, TASK_STATUS_LABELS } from '../lib/taskStatus'
 import type { TaskLog } from '../lib/taskLogs'
-import { formatPoints } from '../lib/weekScore'
-import { CompleteButton } from './CompleteButton'
+import { TaskListRow } from './TaskListRow'
 
 interface TaskSearchBoxProps {
   householdId: string
@@ -115,36 +114,33 @@ export function TaskSearchBox({
           {shown.map((task) => {
             const info = statusMap.get(task.id)
             const todayLogId = getTodayLogId(task.id, logs)
+
             return (
-              <li key={task.id} className="task-item today-item">
-                <div className="task-main">
-                  <div className="task-headline">
-                    <h3>{task.name}</h3>
-                    <span className="points-pill">{formatPoints(task.points)} pkt</span>
+              <TaskListRow
+                key={task.id}
+                task={task}
+                done={Boolean(todayLogId)}
+                pending={pendingId === task.id}
+                undoPending={undoPendingId === todayLogId}
+                onDone={onComplete}
+                onUndo={onUndo}
+                meta={
+                  <>
                     {info ? (
                       <span className={`status-pill status-${info.status}`}>
                         {TASK_STATUS_LABELS[info.status]}
                       </span>
                     ) : null}
-                  </div>
-                  <ul className="task-meta">
-                    {task.expand?.room ? <li>{task.expand.room.name}</li> : null}
-                    {task.expand?.category ? <li>{task.expand.category.name}</li> : null}
-                    <li>{taskTypeLabels[task.task_type]}</li>
-                    {info ? <li>· {describeLastDone(info)}</li> : null}
-                  </ul>
-                </div>
-                <div className="task-actions">
-                  <CompleteButton
-                    task={task}
-                    done={Boolean(todayLogId)}
-                    pending={pendingId === task.id}
-                    undoPending={undoPendingId === todayLogId}
-                    onDone={onComplete}
-                    onUndo={onUndo}
-                  />
-                </div>
-              </li>
+                    <ul className="task-meta">
+                      {task.expand?.category ? <li>{task.expand.category.name}</li> : null}
+                      {task.expand?.category ? <li aria-hidden="true">·</li> : null}
+                      <li>{taskTypeLabels[task.task_type]}</li>
+                      {info ? <li aria-hidden="true">·</li> : null}
+                      {info ? <li>{describeLastDone(info)}</li> : null}
+                    </ul>
+                  </>
+                }
+              />
             )
           })}
         </ul>

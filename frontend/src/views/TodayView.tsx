@@ -7,7 +7,7 @@ import {
   useTasks,
   type Task,
 } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
+import { useTaskLogs, type TaskLog } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
@@ -15,7 +15,9 @@ import {
   getTodayLogId,
   sortTasksByUrgency,
 } from '../lib/taskStatus'
-import { CompleteButton } from '../components/CompleteButton'
+import { groupTasksByRoom, type GroupedTask } from '../lib/taskGrouping'
+import { TaskListRow } from '../components/TaskListRow'
+import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type TodayViewProps = {
   householdId: string
@@ -23,14 +25,17 @@ type TodayViewProps = {
   onNavigate: (path: string) => void
 }
 
+const EMPTY_TASKS: Task[] = []
+const EMPTY_LOGS: TaskLog[] = []
+
 export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
   const tasksQuery = useTasks(householdId, false)
   // Etap 8: pelna historia gospodarstwa (bez filtru tygodnia) - statusy z najnowszego completed_at.
   const logsQuery = useTaskLogs(householdId, {})
   const complete = useCompleteTask(householdId, userId)
 
-  const tasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
+  const tasks = tasksQuery.data ?? EMPTY_TASKS
+  const logs = logsQuery.data ?? EMPTY_LOGS
   const statusMap = useMemo(
     () => buildTaskStatusMap(tasks, logs),
     [tasks, logs]
@@ -39,6 +44,10 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
   const sortedTasks = useMemo(() => {
     return sortTasksByUrgency(tasks, statusMap)
   }, [tasks, statusMap])
+  const groupedTasks = useMemo(
+    () => groupTasksByRoom(sortedTasks, logs),
+    [sortedTasks, logs],
+  )
 
   const handleUndo = (task: Task) => {
     const logId = getTodayLogId(task.id, logs)
@@ -62,7 +71,7 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
         <p className="catalog-status">Ładowanie zadań…</p>
       ) : tasksQuery.isError ? (
         <p className="form-error">Nie udało się pobrać zadań.</p>
-      ) : sortedTasks.length === 0 ? (
+      ) : groupedTasks.length === 0 ? (
         <article className="info-card today-empty">
           <ListChecks aria-hidden="true" />
           <h3>Nie masz jeszcze aktywnych zadań</h3>
@@ -76,61 +85,59 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
           </button>
         </article>
       ) : (
-        <ul className="task-list" aria-label="Aktywne zadania">
-          {sortedTasks.map((task) => {
-            const typeName = taskTypeLabels[task.task_type]
-            const roomName = task.expand?.room?.name ?? '—'
-            const categoryName = task.expand?.category?.name ?? '—'
-            const categoryKind = task.expand?.category
-              ? categoryKindLabels[task.expand.category.kind]
-              : null
-            const interval = describeInterval(task.interval_days)
-            const statusInfo = statusMap.get(task.id)
+        <div className="task-list" aria-label="Aktywne zadania">
+          {groupedTasks.map((group) => (
+            <TaskRoomGroup
+              key={group.roomId}
+              group={group}
+              renderTask={(task: GroupedTask) => {
+                const typeName = taskTypeLabels[task.task_type]
+                const categoryName = task.expand?.category?.name ?? '—'
+                const categoryKind = task.expand?.category
+                  ? categoryKindLabels[task.expand.category.kind]
+                  : null
+                const interval = describeInterval(task.interval_days)
+                const statusInfo = statusMap.get(task.id)
 
-            return (
-              <li key={task.id} className="task-item today-item">
-                <div className="task-main">
-                  <div className="task-headline">
-                    <h3>{task.name}</h3>
-                    <span className="points-pill">{task.points} pkt</span>
-                    {statusInfo ? (
-                      <span
-                        className={`status-pill status-${statusInfo.status}`}
-                        aria-label={`Status: ${statusInfo.label}`}
-                      >
-                        {statusInfo.label}
-                      </span>
-                    ) : null}
-                  </div>
-                  <ul className="task-meta">
-                    <li>{roomName}</li>
-                    <li aria-hidden="true">·</li>
-                    <li>
-                      {categoryName}
-                      {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
-                    </li>
-                    <li aria-hidden="true">·</li>
-                    <li>{typeName}</li>
-                    <li aria-hidden="true">·</li>
-                    <li>{interval}</li>
-                    <li aria-hidden="true">·</li>
-                    <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
-                  </ul>
-                </div>
-                <div className="task-actions">
-                  <CompleteButton
+                return (
+                  <TaskListRow
+                    key={task.id}
                     task={task}
-                    done={Boolean(getTodayLogId(task.id, logs))}
+                    done={Boolean(task.todayLogId)}
                     pending={complete.pendingId === task.id}
-                    undoPending={complete.undoPendingId === getTodayLogId(task.id, logs)}
+                    undoPending={complete.undoPendingId === task.todayLogId}
                     onDone={complete.complete}
                     onUndo={handleUndo}
+                    meta={
+                      <>
+                        {statusInfo ? (
+                          <span
+                            className={`status-pill status-${statusInfo.status}`}
+                            aria-label={`Status: ${statusInfo.label}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        ) : null}
+                        <ul className="task-meta">
+                          <li>
+                            {categoryName}
+                            {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
+                          </li>
+                          <li aria-hidden="true">·</li>
+                          <li>{typeName}</li>
+                          <li aria-hidden="true">·</li>
+                          <li>{interval}</li>
+                          <li aria-hidden="true">·</li>
+                          <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
+                        </ul>
+                      </>
+                    }
                   />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+                )
+              }}
+            />
+          ))}
+        </div>
       )}
     </div>
   )

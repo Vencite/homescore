@@ -748,6 +748,10 @@ h3 {
   background: var(--color-canvas);
 }
 
+.task-item-with-icon {
+  align-items: flex-start;
+}
+
 .task-item.is-archived {
   opacity: 0.6;
 }
@@ -832,6 +836,38 @@ h3 {
   background: var(--color-surface-card);
   font-size: 18px;
   line-height: 1;
+}
+
+.task-room-group {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.task-room-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.task-room-head h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.task-subgroup {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.task-subgroup > h3 {
+  margin: 0;
+  color: var(--color-body-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .sheet-overlay {

@@ -7,7 +7,7 @@ import {
   useTasks,
   type Task,
 } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
+import { useTaskLogs, type TaskLog } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
@@ -16,7 +16,9 @@ import {
   sortTasksByUrgency,
   type TaskStatus,
 } from '../lib/taskStatus'
-import { CompleteButton } from '../components/CompleteButton'
+import { groupTasksByRoom, type GroupedTask } from '../lib/taskGrouping'
+import { TaskListRow } from '../components/TaskListRow'
+import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type OverdueViewProps = {
   householdId: string
@@ -32,6 +34,8 @@ const OVERDUE_STATUSES: TaskStatus[] = [
 ]
 const SOON_STATUSES: TaskStatus[] = ['soon']
 const OK_STATUSES: TaskStatus[] = ['ok']
+const EMPTY_TASKS: Task[] = []
+const EMPTY_LOGS: TaskLog[] = []
 
 export function OverdueView({ householdId, userId }: OverdueViewProps) {
   const tasksQuery = useTasks(householdId, false)
@@ -39,10 +43,10 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
   const complete = useCompleteTask(householdId, userId)
   const [showAll, setShowAll] = useState(false)
 
-  const tasks = (tasksQuery.data ?? []).filter(
+  const tasks = (tasksQuery.data ?? EMPTY_TASKS).filter(
     (t) => t.cadence_type !== 'on_demand'
   )
-  const logs = logsQuery.data ?? []
+  const logs = logsQuery.data ?? EMPTY_LOGS
   const statusMap = useMemo(
     () => buildTaskStatusMap(tasks, logs),
     [tasks, logs]
@@ -63,6 +67,9 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
       ok: pickBy(OK_STATUSES),
     }
   }, [tasks, statusMap])
+  const groupedOverdue = useMemo(() => groupTasksByRoom(overdue, logs), [overdue, logs])
+  const groupedSoon = useMemo(() => groupTasksByRoom(soon, logs), [soon, logs])
+  const groupedOk = useMemo(() => groupTasksByRoom(ok, logs), [ok, logs])
 
   const handleUndo = (task: Task) => {
     const logId = getTodayLogId(task.id, logs)
@@ -81,27 +88,30 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
   const isEmpty =
     overdue.length === 0 && soon.length === 0 && (!showAll || ok.length === 0)
 
-  const renderTask = (task: Task) => {
+  const renderTask = (task: GroupedTask) => {
     const typeName = taskTypeLabels[task.task_type]
-    const roomName = task.expand?.room?.name ?? '—'
     const categoryName = task.expand?.category?.name ?? '—'
     const categoryKind = task.expand?.category
       ? categoryKindLabels[task.expand.category.kind]
       : null
     const interval = describeInterval(task.interval_days)
     const statusInfo = statusMap.get(task.id)
-    const todayLogId = getTodayLogId(task.id, logs)
     const daysLabel =
       statusInfo?.daysSinceLastDone === null
         ? 'brak'
         : `${statusInfo?.daysSinceLastDone ?? 0} dni`
 
     return (
-      <li key={task.id} className="task-item overdue-item">
-        <div className="task-main">
-          <div className="task-headline">
-            <h3>{task.name}</h3>
-            <span className="points-pill">{task.points} pkt</span>
+      <TaskListRow
+        key={task.id}
+        task={task}
+        done={Boolean(task.todayLogId)}
+        pending={complete.pendingId === task.id}
+        undoPending={complete.undoPendingId === task.todayLogId}
+        onDone={complete.complete}
+        onUndo={handleUndo}
+        meta={
+          <>
             {statusInfo ? (
               <span
                 className={`status-pill status-${statusInfo.status}`}
@@ -110,35 +120,23 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
                 {statusInfo.label}
               </span>
             ) : null}
-          </div>
-          <ul className="task-meta">
-            <li>{roomName}</li>
-            <li aria-hidden="true">·</li>
-            <li>
-              {categoryName}
-              {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
-            </li>
-            <li aria-hidden="true">·</li>
-            <li>{typeName}</li>
-            <li aria-hidden="true">·</li>
-            <li>{interval}</li>
-            <li aria-hidden="true">·</li>
-            <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
-            <li aria-hidden="true">·</li>
-            <li>minęło: {daysLabel}</li>
-          </ul>
-        </div>
-        <div className="task-actions">
-          <CompleteButton
-            task={task}
-            done={Boolean(todayLogId)}
-            pending={complete.pendingId === task.id}
-            undoPending={complete.undoPendingId === todayLogId}
-            onDone={complete.complete}
-            onUndo={handleUndo}
-          />
-        </div>
-      </li>
+            <ul className="task-meta">
+              <li>
+                {categoryName}
+                {categoryKind ? <span className="task-kind"> · {categoryKind}</span> : null}
+              </li>
+              <li aria-hidden="true">·</li>
+              <li>{typeName}</li>
+              <li aria-hidden="true">·</li>
+              <li>{interval}</li>
+              <li aria-hidden="true">·</li>
+              <li>{statusInfo ? describeLastDone(statusInfo) : 'brak historii'}</li>
+              <li aria-hidden="true">·</li>
+              <li>minęło: {daysLabel}</li>
+            </ul>
+          </>
+        }
+      />
     )
   }
 
@@ -177,33 +175,39 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
               <header className="week-section-head">
                 <h2>Zaległe i wymagające uwagi</h2>
               </header>
-              <ul className="task-list" aria-label="Zadania zaległe">
-                {overdue.map(renderTask)}
-              </ul>
-            </section>
-          ) : null}
+               <div className="task-list" aria-label="Zadania zaległe">
+                 {groupedOverdue.map((group) => (
+                   <TaskRoomGroup key={group.roomId} group={group} renderTask={renderTask} />
+                 ))}
+               </div>
+             </section>
+           ) : null}
 
           {soon.length > 0 ? (
             <section className="overdue-section">
               <header className="week-section-head">
                 <h2>Zbliżające się</h2>
               </header>
-              <ul className="task-list" aria-label="Zadania zbliżające się">
-                {soon.map(renderTask)}
-              </ul>
-            </section>
-          ) : null}
+               <div className="task-list" aria-label="Zadania zbliżające się">
+                 {groupedSoon.map((group) => (
+                   <TaskRoomGroup key={group.roomId} group={group} renderTask={renderTask} />
+                 ))}
+               </div>
+             </section>
+           ) : null}
 
           {showAll && ok.length > 0 ? (
             <section className="overdue-section">
               <header className="week-section-head">
                 <h2>Na bieżąco</h2>
               </header>
-              <ul className="task-list" aria-label="Zadania na bieżąco">
-                {ok.map(renderTask)}
-              </ul>
-            </section>
-          ) : null}
+               <div className="task-list" aria-label="Zadania na bieżąco">
+                 {groupedOk.map((group) => (
+                   <TaskRoomGroup key={group.roomId} group={group} renderTask={renderTask} />
+                 ))}
+               </div>
+             </section>
+           ) : null}
         </>
       )}
     </div>

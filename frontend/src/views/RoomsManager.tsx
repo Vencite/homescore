@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DoorOpen, ListChecks, Pencil, Plus, Power } from 'lucide-react'
+import { RoomIcon } from '../components/RoomIcon'
 import { useRoomsAll, useUpdateRoom, type Room } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
 
@@ -67,14 +68,17 @@ export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
               key={room.id}
               className={room.is_active ? 'task-item' : 'task-item is-archived'}
             >
-              <div className="task-main">
-                <div className="task-headline">
-                  <h3>{room.name}</h3>
-                  <span className="points-pill">{room.is_active ? 'Aktywne' : 'Wyłączone'}</span>
+              <div className="task-main task-main-with-icon">
+                <RoomIcon icon={room.icon} label={room.name} />
+                <div className="task-main-copy">
+                  <div className="task-headline">
+                    <h3>{room.name}</h3>
+                    <span className="points-pill">{room.is_active ? 'Aktywne' : 'Wyłączone'}</span>
+                  </div>
+                  <ul className="task-meta">
+                    <li>{room.icon ? 'Wybrana ikona pomieszczenia' : 'Ikona domyślna'}</li>
+                  </ul>
                 </div>
-                <ul className="task-meta">
-                  <li>{room.icon ? room.icon : 'Pomieszczenie'}</li>
-                </ul>
               </div>
               <div className="task-actions">
                 <button

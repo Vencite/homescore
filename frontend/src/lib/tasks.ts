@@ -61,6 +61,7 @@ export type TaskInput = {
 export type RoomInput = {
   household: string
   name: string
+  icon?: string
   sort_order: number
   is_active: boolean
 }
@@ -284,6 +285,7 @@ export function useCreateRoom(householdId: string) {
     mutationFn: (input: RoomInput) => createRoom(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: tasksKeys.rooms(householdId) })
+      void queryClient.invalidateQueries({ queryKey: ['tasks', 'rooms-all', householdId] })
     },
   })
 }

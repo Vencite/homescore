@@ -758,6 +758,18 @@ h3 {
   gap: 6px;
 }
 
+.task-main-with-icon {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-sm);
+}
+
+.task-main-copy {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
 .task-headline {
   display: flex;
   align-items: baseline;
@@ -806,6 +818,20 @@ h3 {
   display: flex;
   flex: 0 0 auto;
   gap: 6px;
+}
+
+.room-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+  font-size: 18px;
+  line-height: 1;
 }
 
 .sheet-overlay {
@@ -905,6 +931,53 @@ h3 {
   color: var(--color-error);
   font-size: 12px;
   font-weight: 500;
+}
+
+.icon-picker {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.icon-picker legend {
+  color: var(--color-body-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.icon-picker-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.icon-picker-option {
+  position: relative;
+}
+
+.icon-picker-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.icon-picker-option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  cursor: pointer;
+}
+
+.icon-picker-option input:checked + span {
+  border-color: var(--color-ink);
+  background: var(--color-surface-card);
 }
 
 .field-presets {

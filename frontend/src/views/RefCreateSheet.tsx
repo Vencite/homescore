@@ -13,9 +13,12 @@ import {
   type TaskCategory,
 } from '../lib/tasks'
 
+const ROOM_ICON_OPTIONS = ['🧺', '🛁', '🍳', '🛋️', '🛏️', '🚪', '🧹', '🌿', '🐾', '📦']
+
 const refSchema = z.object({
-  name: z.string().min(1, 'Podaj nazwę').max(120, 'Maksymalnie 120 znaków'),
-  kind: z.enum(['cleaning', 'cooking', 'pets', 'other']),
+  name: z.string().trim().min(2, 'Nazwa musi mieć co najmniej 2 znaki.'),
+  kind: z.enum(['cleaning', 'cooking', 'pets', 'other']).optional(),
+  icon: z.string().trim().max(8).optional(),
 })
 
 type RefFormValues = z.infer<typeof refSchema>
@@ -56,7 +59,7 @@ export function RefCreateSheet({
     formState: { errors, isSubmitting },
   } = useForm<RefFormValues>({
     resolver: standardSchemaResolver(refSchema),
-    defaultValues: { name: '', kind: 'cleaning' },
+    defaultValues: { name: '', kind: 'cleaning', icon: '' },
   })
 
   useEffect(() => {
@@ -65,9 +68,10 @@ export function RefCreateSheet({
       reset({
         name: editing.record.name,
         kind: editing.type === 'category' ? editing.record.kind : 'cleaning',
+        icon: editing.type === 'room' ? editing.record.icon ?? '' : '',
       })
     } else {
-      reset({ name: '', kind: 'cleaning' })
+      reset({ name: '', kind: 'cleaning', icon: '' })
     }
   }, [open, editing, reset])
 
@@ -85,14 +89,17 @@ export function RefCreateSheet({
   const isEditing = Boolean(editing)
 
   const onSubmit = async (values: RefFormValues) => {
-    const name = values.name.trim()
     if (isRoom) {
       if (editing?.type === 'room') {
-        await updateRoomMutation.mutateAsync({ roomId: editing.record.id, patch: { name } })
+        await updateRoomMutation.mutateAsync({
+          roomId: editing.record.id,
+          patch: { name: values.name.trim(), icon: values.icon || '' },
+        })
       } else {
         const room = await createRoomMutation.mutateAsync({
           household: householdId,
-          name,
+          name: values.name.trim(),
+          icon: values.icon || '',
           sort_order: 0,
           is_active: true,
         })
@@ -102,13 +109,13 @@ export function RefCreateSheet({
       if (editing?.type === 'category') {
         await updateCategoryMutation.mutateAsync({
           categoryId: editing.record.id,
-          patch: { name, kind: values.kind },
+          patch: { name: values.name.trim(), kind: values.kind },
         })
       } else {
         const category = await createCategoryMutation.mutateAsync({
           household: householdId,
-          name,
-          kind: values.kind,
+          name: values.name.trim(),
+          kind: values.kind ?? 'cleaning',
           sort_order: 0,
           is_active: true,
         })
@@ -174,6 +181,20 @@ export function RefCreateSheet({
               </select>
             </label>
           )}
+
+          {isRoom ? (
+            <fieldset className="icon-picker">
+              <legend>Ikona pomieszczenia</legend>
+              <div className="icon-picker-grid">
+                {ROOM_ICON_OPTIONS.map((icon) => (
+                  <label key={icon} className="icon-picker-option">
+                    <input type="radio" value={icon} {...register('icon')} />
+                    <span>{icon}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
 
           <p className="sheet-hint">
             {isRoom

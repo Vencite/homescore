@@ -349,7 +349,6 @@ function App() {
         <header className="top-bar">
           <div>
             <p className="eyebrow">{session.household.name}</p>
-            <h1>{activeRoute.title}</h1>
           </div>
           <div className="top-actions">
             <div className="pb-pill" title={pocketBaseUrl}>

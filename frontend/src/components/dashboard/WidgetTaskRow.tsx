@@ -3,6 +3,7 @@ import { getTodayLogId } from '../../lib/taskStatus'
 import type { Task } from '../../lib/tasks'
 import type { TaskLog } from '../../lib/taskLogs'
 import { CompleteButton } from '../CompleteButton'
+import { RoomIcon } from '../RoomIcon'
 
 interface WidgetTaskRowProps {
   task: Task
@@ -29,8 +30,10 @@ export function WidgetTaskRow({
 }: WidgetTaskRowProps) {
   const p = points ?? task.points
   const todayLogId = getTodayLogId(task.id, logs)
+  const room = task.expand?.room
   return (
     <li className="widget-task-row">
+      <RoomIcon icon={room?.icon} label={roomName ?? room?.name} />
       <div className="widget-task-main">
         <p className="widget-task-name">{task.name}</p>
         <ul className="task-meta">

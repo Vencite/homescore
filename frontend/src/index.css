@@ -178,6 +178,37 @@ h3 {
   font-weight: 600;
 }
 
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-card);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.user-avatar-sm {
+  width: 28px;
+  height: 28px;
+}
+
+.user-avatar-md {
+  width: 40px;
+  height: 40px;
+}
+
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .view-panel {
   display: grid;
   width: min(100%, 1120px);

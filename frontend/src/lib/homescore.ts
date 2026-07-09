@@ -7,6 +7,7 @@ const temporaryLoginKey = 'homescore_temporary_login'
 export type AuthUser = RecordModel & {
   email: string
   name?: string
+  avatar?: string
 }
 
 export type Household = RecordModel & {
@@ -32,6 +33,11 @@ export type SessionState = {
 
 export function getAuthUser(): AuthUser | null {
   return pb.authStore.record as AuthUser | null
+}
+
+export function getUserAvatarUrl(user?: AuthUser | null): string | null {
+  if (!user?.avatar) return null
+  return pb.files.getURL(user, user.avatar, { thumb: '80x80f' })
 }
 
 export function shouldKeepStoredAuth() {
@@ -72,6 +78,16 @@ export async function refreshAuth() {
     pb.authStore.clear()
     return null
   }
+}
+
+export async function updateUserProfile(
+  userId: string,
+  input: { name?: string; avatar?: File | null },
+): Promise<AuthUser> {
+  const data = new FormData()
+  if (input.name !== undefined) data.set('name', input.name)
+  if (input.avatar) data.set('avatar', input.avatar)
+  return pb.collection('users').update<AuthUser>(userId, data)
 }
 
 export async function loadSession() {

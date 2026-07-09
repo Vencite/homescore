@@ -10,9 +10,15 @@ Najważniejsze pola:
 
 * `email`
 * `name`
+* `avatar` (pojedynczy plik JPG/PNG/WebP, max 5 MB; thumby `80x80f` i `160x160f`)
 * pola auth zarządzane przez PocketBase
 
 Konta użytkowników są nadal tworzone ręcznie w panelu PocketBase przez superusera. Publiczna rejestracja nie jest włączona.
+
+Decyzja etapu 11 / HomeScore-UX task 2:
+
+* `users.listRule` i `users.viewRule` dopuszczają odczyt własnego rekordu oraz aktywnych członków tego samego gospodarstwa, żeby `expand=user` w historii i statystykach zwracał czytelne `name`/`avatar` zamiast surowego id.
+* `users.updateRule` pozostaje samoobsługowe (`id = @request.auth.id`).
 
 ## households
 
@@ -186,6 +192,7 @@ Decyzja etapu 7:
 ## Zasady widoczności danych
 
 * Użytkownik widzi tylko dane gospodarstw, których jest aktywnym członkiem.
+* W kolekcji `users` użytkownik widzi siebie oraz aktywnych członków własnego gospodarstwa; nie widzi użytkowników obcych gospodarstw.
 * `rooms`, `tasks`, `task_logs` i `weekly_goals` są widoczne tylko w obrębie własnych gospodarstw.
 * `task_categories` są widoczne z własnych gospodarstw oraz jako globalne seedy z pustym `household`.
 * Zadania są wspólne dla gospodarstwa.
@@ -233,6 +240,7 @@ Migracje źródłowe:
 * `pocketbase/pb_migrations/1783604402_stage5c_sort_order_optional.js`
 * `pocketbase/pb_migrations/1783690800_stage6_task_logs_rules.js`
 * `pocketbase/pb_migrations/1783800000_stage7_weekly_goals_rules.js`
+* `pocketbase/pb_migrations/1783886400_users_avatar_household_visibility.js`
 * `pocketbase/pb_migrations/1783900100_stage9_task_cadence_type.js`
 
 ## Jak zweryfikować reguły dostępu

@@ -69,7 +69,7 @@ Applied fix:
 
 ## Commit hash
 
-`TBD`
+`0402974e64858bea97e682a936c4465787153ed8` (`fix: normalize weekly goal dates`)
 
 ## Concerns
 

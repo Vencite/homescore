@@ -77,10 +77,10 @@ export function getRoomStatus(
     const s = info.status;
     if (s === "very_overdue") {
       veryOverdue++;
-      overduePoints += t.points;
+      overduePoints += Number.isFinite(t.points) ? t.points : 0;
     } else if (s === "overdue") {
       overdue++;
-      overduePoints += t.points;
+      overduePoints += Number.isFinite(t.points) ? t.points : 0;
     } else if (s === "no_history") {
       noHistory++;
     } else if (s === "should_do") {
@@ -140,13 +140,14 @@ export function getRoomStatusSummary(
     needs_attention: 2,
     ok: 1,
   };
+  const roomNameById = new Map(rooms.map((r) => [r.id, r.name] as const));
   out.sort((a, b) => {
     if (weight[b.status] !== weight[a.status])
       return weight[b.status] - weight[a.status];
     if (b.overduePoints !== a.overduePoints)
       return b.overduePoints - a.overduePoints;
-    const an = rooms.find((r) => r.id === a.roomId)?.name ?? "";
-    const bn = rooms.find((r) => r.id === b.roomId)?.name ?? "";
+    const an = roomNameById.get(a.roomId) ?? "";
+    const bn = roomNameById.get(b.roomId) ?? "";
     return an.localeCompare(bn, "pl");
   });
   return out;

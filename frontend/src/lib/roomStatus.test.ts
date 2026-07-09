@@ -69,6 +69,15 @@ test("overduePoints >= 20 -> neglected even if no very_overdue", () => {
   assert.equal(r.status, "neglected");
 });
 
+test("NaN points are guarded on overduePoints", () => {
+  const tasks = [mkTask("t1", "r1", "normal", Number.NaN)];
+  const sm = new Map([["t1", info("very_overdue")]]);
+  const r = getRoomStatus("r1", tasks, sm, [], NOW);
+  assert.equal(r.veryOverdue, 1);
+  assert.equal(r.overduePoints, 0);
+  assert.equal(r.activePoints, 0);
+});
+
 test("one no_history -> needs_attention", () => {
   const tasks = [mkTask("t1", "r1", "normal")];
   const sm = new Map([["t1", info("no_history")]]);

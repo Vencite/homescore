@@ -638,6 +638,16 @@ function ProfileTile({
       setError('Podaj imię.')
       return
     }
+    if (avatarFile) {
+      if (avatarFile.size > 5 * 1024 * 1024) {
+        setError('Plik jest za duży. Maksymalny rozmiar to 5 MB.')
+        return
+      }
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(avatarFile.type)) {
+        setError('Nieobsługiwany typ pliku. Dozwolone: PNG, JPEG, WebP.')
+        return
+      }
+    }
     setIsSubmitting(true)
 
     try {
@@ -646,8 +656,9 @@ function ProfileTile({
       await onProfileSaved()
       setAvatarFile(null)
       setFileInputKey((key) => key + 1)
-    } catch {
-      setError('Nie udało się zapisać profilu.')
+    } catch (err) {
+      const data = (err as { response?: { data?: Record<string, { message?: string }> } | null })?.response?.data
+      setError(data?.avatar?.message || data?.name?.message || 'Nie udało się zapisać profilu.')
     } finally {
       setIsSubmitting(false)
     }

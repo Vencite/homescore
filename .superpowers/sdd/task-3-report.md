@@ -76,3 +76,8 @@ Required frontend verification:
 ## Concerns
 
 * None in code path verified here. Remaining lint warnings and Vite chunk-size warning are pre-existing and unrelated to this task.
+
+## Task 3 follow-up - clear icon option
+
+1. `cd frontend && npm run typecheck`
+   Result: PASS after adding explicit `Brak` radio option for empty room icon value and updating room edit button aria-label copy.

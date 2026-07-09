@@ -84,7 +84,7 @@ export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label="Edytuj nazwę pomieszczenia"
+                  aria-label="Edytuj nazwę i ikonę pomieszczenia"
                   title="Edytuj"
                   onClick={() => openEdit(room)}
                 >

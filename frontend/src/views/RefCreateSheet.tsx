@@ -13,7 +13,19 @@ import {
   type TaskCategory,
 } from '../lib/tasks'
 
-const ROOM_ICON_OPTIONS = ['🧺', '🛁', '🍳', '🛋️', '🛏️', '🚪', '🧹', '🌿', '🐾', '📦']
+const ROOM_ICON_OPTIONS = [
+  { value: '', label: 'Brak' },
+  { value: '🧺', label: '🧺' },
+  { value: '🛁', label: '🛁' },
+  { value: '🍳', label: '🍳' },
+  { value: '🛋️', label: '🛋️' },
+  { value: '🛏️', label: '🛏️' },
+  { value: '🚪', label: '🚪' },
+  { value: '🧹', label: '🧹' },
+  { value: '🌿', label: '🌿' },
+  { value: '🐾', label: '🐾' },
+  { value: '📦', label: '📦' },
+]
 
 const refSchema = z.object({
   name: z.string().trim().min(2, 'Nazwa musi mieć co najmniej 2 znaki.'),
@@ -186,10 +198,10 @@ export function RefCreateSheet({
             <fieldset className="icon-picker">
               <legend>Ikona pomieszczenia</legend>
               <div className="icon-picker-grid">
-                {ROOM_ICON_OPTIONS.map((icon) => (
-                  <label key={icon} className="icon-picker-option">
-                    <input type="radio" value={icon} {...register('icon')} />
-                    <span>{icon}</span>
+                {ROOM_ICON_OPTIONS.map((option) => (
+                  <label key={option.label} className="icon-picker-option">
+                    <input type="radio" value={option.value} {...register('icon')} />
+                    <span>{option.label}</span>
                   </label>
                 ))}
               </div>

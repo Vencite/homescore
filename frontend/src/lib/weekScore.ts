@@ -1,6 +1,7 @@
 import { addDays, format, startOfWeek } from 'date-fns'
 import type { TaskLog } from './taskLogs'
 import type { TaskCategory } from './tasks'
+import { getMemberColor } from './userDisplay'
 
 export type TaskCategoryKind = TaskCategory['kind']
 
@@ -65,6 +66,7 @@ export interface UserScore {
   userName: string
   points: number
   tasksCount: number
+  color: string
 }
 
 export function scorePerUser(
@@ -77,11 +79,11 @@ export function scorePerUser(
 ): UserScore[] {
   const byUser = new Map<string, UserScore>()
 
-  for (const member of members) {
+  for (const [index, member] of members.entries()) {
     const userId = member.expand?.user?.id ?? member.user
     if (!userId) continue
     const userName = member.expand?.user?.name?.trim() || member.expand?.user?.email || '—'
-    byUser.set(userId, { userId, userName, points: 0, tasksCount: 0 })
+    byUser.set(userId, { userId, userName, points: 0, tasksCount: 0, color: getMemberColor(index) })
   }
 
   for (const log of logs) {
@@ -95,7 +97,13 @@ export function scorePerUser(
       existing.points += safePoints
       existing.tasksCount += 1
     } else {
-      byUser.set(userId, { userId, userName, points: safePoints, tasksCount: 1 })
+      byUser.set(userId, {
+        userId,
+        userName,
+        points: safePoints,
+        tasksCount: 1,
+        color: getMemberColor(byUser.size),
+      })
     }
   }
 

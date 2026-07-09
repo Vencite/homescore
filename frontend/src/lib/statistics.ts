@@ -4,6 +4,7 @@ import type { TaskLog } from './taskLogs'
 import type { Task, Room } from './tasks'
 import type { TaskStatusInfo } from './taskStatus'
 import { getRoomStatusSummary, type RoomStatusInfo } from './roomStatus'
+import { getWeekDateRange, type UserScore } from './weekScore'
 
 export interface DayPoint {
   date: string // yyyy-MM-dd
@@ -124,4 +125,28 @@ export function getNeglectedRooms(
   return summaries
     .filter((s) => s.status !== 'ok')
     .slice(0, limit)
+}
+
+export interface WeekMemberDayPoint {
+  date: string
+  label: string
+  [userId: string]: string | number
+}
+
+// Punkty dzień po dniu w bieżącym tygodniu, rozbite per domownik.
+export function getWeekMemberDailyPoints(logs: TaskLog[], members: UserScore[]): WeekMemberDayPoint[] {
+  const { dateFrom } = getWeekDateRange()
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(new Date(`${dateFrom}T00:00:00`), index)
+    return { date: format(date, 'yyyy-MM-dd'), label: format(date, 'EEE', { locale: pl }) }
+  })
+  return days.map((day) => {
+    const row: WeekMemberDayPoint = { date: day.date, label: day.label }
+    for (const member of members) row[member.userId] = 0
+    for (const log of logs) {
+      if (log.completed_at.slice(0, 10) !== day.date) continue
+      row[log.user] = Number(row[log.user] ?? 0) + Number(log.points_snapshot || 0)
+    }
+    return row
+  })
 }

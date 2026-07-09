@@ -2258,3 +2258,6 @@ h3 {
 .room-detail-head h1 { margin: 0; }
 .room-detail-group { margin-top: var(--space-lg, 24px); }
 .chart-box { width: 100%; background: var(--color-canvas, #fffaf0); border: 1px solid var(--color-hairline, #e5e5e5); border-radius: var(--radius-lg, 16px); padding: var(--space-sm, 12px); }
+.member-chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-xs, 8px); margin: 0 0 var(--space-xs, 8px); padding: 0; list-style: none; }
+.member-chart-legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--color-body, #3a3a3a); font-size: 13px; }
+.member-color-dot { width: 10px; height: 10px; border-radius: var(--radius-pill, 9999px); }

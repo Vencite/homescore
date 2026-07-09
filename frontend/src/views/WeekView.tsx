@@ -8,7 +8,7 @@ import { UserAvatar } from '../components/UserAvatar'
 import { getUserDisplayName } from '../lib/userDisplay'
 import { buildTaskStatusMap } from '../lib/taskStatus'
 import {
-  getWeekDailyPoints,
+  getWeekMemberDailyPoints,
   getMonthSummary,
   getTopTasks,
   getNeglectedRooms,
@@ -91,7 +91,7 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
     return Array.from(seen.values())
   }, [tasks])
 
-  const weekDaily = useMemo(() => getWeekDailyPoints(weekLogs), [weekLogs])
+  const weekMemberDaily = useMemo(() => getWeekMemberDailyPoints(weekLogs, userScores), [weekLogs, userScores])
   const monthSummary = useMemo(() => getMonthSummary(logsAll), [logsAll])
   const topTasks = useMemo(() => getTopTasks(weekLogs), [weekLogs])
   const neglectedRooms = useMemo(
@@ -136,15 +136,17 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
         </article>
       </section>
 
-      <WeeklyGoalSection
-        householdId={householdId}
-        weekStart={weekRange.dateFrom}
-        goal={goalQuery.data ?? null}
-        isLoading={goalQuery.isLoading}
-        isError={goalQuery.isError}
-        progress={progress}
-        isDesktop={isDesktop}
-      />
+      <section className="week-section" aria-label="Punkty domowników dzień po dniu">
+        <header className="week-section-head">
+          <TrendingUp aria-hidden="true" />
+          <h2>Punkty domowników</h2>
+        </header>
+        {userScores.length === 0 ? (
+          <p className="catalog-status">Brak członków gospodarstwa.</p>
+        ) : (
+          <WeekPointsChart data={weekMemberDaily} members={userScores} />
+        )}
+      </section>
 
       <section className="week-section" aria-label="Punkty per użytkownik">
         <header className="week-section-head">
@@ -174,6 +176,16 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
           </ul>
         )}
       </section>
+
+      <WeeklyGoalSection
+        householdId={householdId}
+        weekStart={weekRange.dateFrom}
+        goal={goalQuery.data ?? null}
+        isLoading={goalQuery.isLoading}
+        isError={goalQuery.isError}
+        progress={progress}
+        isDesktop={isDesktop}
+      />
 
       <section className="week-section" aria-label="Podział według kategorii">
         <header className="week-section-head">
@@ -212,14 +224,6 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="week-section" aria-label="Punkty dzień po dniu">
-        <header className="week-section-head">
-          <TrendingUp aria-hidden="true" />
-          <h2>Punkty w tygodniu</h2>
-        </header>
-        <WeekPointsChart data={weekDaily} />
       </section>
 
       <section className="week-section" aria-label="Wykres kategorii">

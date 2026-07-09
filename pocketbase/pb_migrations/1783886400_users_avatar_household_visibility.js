@@ -1,10 +1,13 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+const avatarFieldId = 'useravatarfld01'
+
 migrate((app) => {
   const users = app.findCollectionByNameOrId('users')
 
   if (!users.fields.find((field) => field.name === 'avatar')) {
     users.fields.add(new FileField({
+      id: avatarFieldId,
       name: 'avatar',
       maxSelect: 1,
       maxSize: 5 * 1024 * 1024,
@@ -30,7 +33,12 @@ migrate((app) => {
   app.save(users)
 }, (app) => {
   const users = app.findCollectionByNameOrId('users')
-  users.fields.removeByName('avatar')
+  const avatarField = users.fields.getByName('avatar')
+
+  if (avatarField && avatarField.getId() === avatarFieldId) {
+    users.fields.remove(avatarField)
+  }
+
   users.listRule = 'id = @request.auth.id'
   users.viewRule = 'id = @request.auth.id'
   users.updateRule = 'id = @request.auth.id'

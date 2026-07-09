@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import type { RecordModel } from 'pocketbase'
 import { pb } from './pocketbase'
-import { getWeekDateRange } from './weekScore'
 
 export type WeeklyGoal = RecordModel & {
   household: string
@@ -17,14 +16,23 @@ export type WeeklyGoalInput = {
   target_points: number
 }
 
+export function toPocketBaseWeekStart(weekStart: string): string {
+  return weekStart.includes(' ') ? weekStart : `${weekStart} 00:00:00.000Z`
+}
+
+export function toWeekStartKey(value: string): string {
+  return value.slice(0, 10)
+}
+
 export async function getWeeklyGoal(
   householdId: string,
   weekStart: string,
 ): Promise<WeeklyGoal | null> {
+  const pbWeekStart = toPocketBaseWeekStart(weekStart)
   const list = await pb.collection('weekly_goals').getFullList<WeeklyGoal>({
     filter: pb.filter('household = {:householdId} && week_start = {:weekStart}', {
       householdId,
-      weekStart,
+      weekStart: pbWeekStart,
     }),
     limit: 1,
   })
@@ -32,14 +40,19 @@ export async function getWeeklyGoal(
 }
 
 export async function upsertWeeklyGoal(input: WeeklyGoalInput): Promise<WeeklyGoal> {
-  const existing = await getWeeklyGoal(input.household, input.week_start)
+  const weekStart = toPocketBaseWeekStart(input.week_start)
+  const existing = await getWeeklyGoal(input.household, weekStart)
   if (existing) {
     return pb.collection('weekly_goals').update<WeeklyGoal>(existing.id, {
       household: input.household,
+      week_start: weekStart,
       target_points: input.target_points,
     })
   }
-  return pb.collection('weekly_goals').create<WeeklyGoal>(input)
+  return pb.collection('weekly_goals').create<WeeklyGoal>({
+    ...input,
+    week_start: weekStart,
+  })
 }
 
 export const weeklyGoalsKeys = {
@@ -63,13 +76,12 @@ export function useWeeklyGoal(
 
 export function useUpsertWeeklyGoal(householdId: string) {
   const queryClient = useQueryClient()
-  const { dateFrom } = getWeekDateRange()
   return useMutation({
     mutationFn: (input: Omit<WeeklyGoalInput, 'household'>) =>
       upsertWeeklyGoal({ ...input, household: householdId }),
-    onSuccess: () => {
+    onSuccess: (_saved, input) => {
       void queryClient.invalidateQueries({
-        queryKey: weeklyGoalsKeys.detail(householdId, dateFrom),
+        queryKey: weeklyGoalsKeys.detail(householdId, toWeekStartKey(input.week_start)),
       })
     },
   })

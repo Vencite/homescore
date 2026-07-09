@@ -629,10 +629,15 @@ function ProfileTile({
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [fileInputKey, setFileInputKey] = useState(0)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
+    if (!name.trim()) {
+      setError('Podaj imię.')
+      return
+    }
     setIsSubmitting(true)
 
     try {
@@ -640,6 +645,7 @@ function ProfileTile({
       await refreshAuth()
       await onProfileSaved()
       setAvatarFile(null)
+      setFileInputKey((key) => key + 1)
     } catch {
       setError('Nie udało się zapisać profilu.')
     } finally {
@@ -672,6 +678,7 @@ function ProfileTile({
           <span>Awatar</span>
           <input
             accept="image/png,image/jpeg,image/webp"
+            key={fileInputKey}
             type="file"
             onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
           />

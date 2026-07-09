@@ -377,6 +377,8 @@ h3 {
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    opacity 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
 .primary-button {
@@ -408,6 +410,28 @@ h3 {
 .icon-button svg {
   width: 20px;
   height: 20px;
+}
+
+.primary-button:not(:disabled):hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.18);
+}
+
+.primary-button:not(:disabled):active {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(10, 10, 10, 0.14);
+}
+
+.text-button:hover {
+  background: var(--color-surface-card);
+  transform: translateY(-1px);
+}
+
+.icon-button:hover {
+  border-color: var(--color-ink);
+  background: var(--color-surface-card);
+  transform: translateY(-1px);
 }
 
 .mobile-nav {
@@ -443,6 +467,7 @@ h3 {
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
 .nav-link svg {
@@ -475,6 +500,11 @@ h3 {
 }
 
 .nav-link.active {
+  background: var(--color-surface-card);
+  color: var(--color-ink);
+}
+
+.nav-link:not(.active):hover {
   background: var(--color-surface-card);
   color: var(--color-ink);
 }
@@ -518,6 +548,10 @@ h3 {
     min-height: 44px;
     padding: var(--space-sm);
     font-size: 14px;
+  }
+
+  .desktop-nav .nav-link:not(.active):hover {
+    transform: translateX(2px);
   }
 
   .hero-card {
@@ -944,10 +978,13 @@ h3 {
   text-align: left;
   cursor: pointer;
   font: inherit;
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
 .settings-tile:hover {
   border-color: var(--color-ink);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(10, 10, 10, 0.1);
 }
 
 .settings-tile svg {
@@ -973,6 +1010,8 @@ h3 {
 
 .settings-tile.is-info:hover {
   border-color: var(--color-hairline);
+  transform: none;
+  box-shadow: none;
 }
 
 .ref-global {
@@ -1901,6 +1940,10 @@ h3 {
   flex-direction: column;
   gap: var(--space-xxs, 4px);
   cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.room-card-head:hover {
+  background: var(--color-surface-card, #f5f0e0);
 }
 .room-card-title {
   display: flex;

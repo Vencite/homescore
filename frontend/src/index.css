@@ -1157,6 +1157,22 @@ h3 {
   box-shadow: none;
 }
 
+.profile-form {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.profile-form-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.profile-form .primary-button {
+  justify-self: start;
+}
+
 .ref-global {
   color: var(--color-brand-lavender);
   font-weight: 600;

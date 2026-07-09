@@ -18,6 +18,7 @@ import {
   MapPinned,
   Settings,
   Tag,
+  UserCircle2,
   Zap,
   type LucideProps,
 } from 'lucide-react'
@@ -29,6 +30,8 @@ import {
   logout,
   refreshAuth,
   shouldKeepStoredAuth,
+  updateUserProfile,
+  type AuthUser,
   type SessionState,
 } from './lib/homescore'
 import { TaskCatalog } from './views/TaskCatalog'
@@ -42,6 +45,7 @@ import { OverdueView } from './views/OverdueView'
 import { QuickPointsView } from './views/QuickPointsView'
 import { RoomsView } from './views/RoomsView'
 import { RoomDetailView } from './views/RoomDetailView'
+import { UserAvatar } from './components/UserAvatar'
 
 type AppRoute = {
   path: string
@@ -291,7 +295,14 @@ function App() {
       return <CategoriesManager householdId={session.household.id} isDesktop={isDesktop} />
     }
     if (path === '/ustawienia') {
-      return <SettingsTiles onNavigate={navigate} householdName={session.household.name} />
+      return (
+        <SettingsTiles
+          onNavigate={navigate}
+          householdName={session.household.name}
+          user={session.user}
+          onProfileSaved={reloadSession}
+        />
+      )
     }
     if (path === '/pomieszczenia') {
       return (
@@ -540,9 +551,13 @@ function HouseholdSetup({
 function SettingsTiles({
   onNavigate,
   householdName,
+  user,
+  onProfileSaved,
 }: {
   onNavigate: (path: string) => void
   householdName: string
+  user: AuthUser
+  onProfileSaved: () => Promise<void>
 }) {
   const tiles: Array<{
     key: string
@@ -591,6 +606,7 @@ function SettingsTiles({
           </button>
         )
       })}
+      <ProfileTile user={user} onProfileSaved={onProfileSaved} />
       <article className="settings-tile is-info">
         <Home aria-hidden="true" />
         <span className="settings-tile-name">Gospodarstwo</span>
@@ -599,6 +615,76 @@ function SettingsTiles({
         </span>
       </article>
     </div>
+  )
+}
+
+function ProfileTile({
+  user,
+  onProfileSaved,
+}: {
+  user: AuthUser
+  onProfileSaved: () => Promise<void>
+}) {
+  const [name, setName] = useState(user.name ?? '')
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      await updateUserProfile(user.id, { name: name.trim(), avatar: avatarFile })
+      await refreshAuth()
+      await onProfileSaved()
+      setAvatarFile(null)
+    } catch {
+      setError('Nie udało się zapisać profilu.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <article className="settings-tile is-info">
+      <UserCircle2 aria-hidden="true" />
+      <span className="settings-tile-name">Profil</span>
+      <span className="settings-tile-hint">
+        Zaktualizuj imię i awatar widoczne w całym gospodarstwie.
+      </span>
+      <form className="profile-form" onSubmit={handleSubmit}>
+        <div className="profile-form-head">
+          <UserAvatar user={user} size="md" />
+        </div>
+        <label className="field">
+          <span>Imię</span>
+          <input
+            autoComplete="name"
+            name="name"
+            type="text"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Awatar</span>
+          <input
+            accept="image/png,image/jpeg,image/webp"
+            type="file"
+            onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+          />
+        </label>
+        {avatarFile ? (
+          <span className="field-hint">Wybrano: {avatarFile.name}</span>
+        ) : null}
+        {error ? <p className="form-error">{error}</p> : null}
+        <button className="primary-button" disabled={isSubmitting} type="submit">
+          {isSubmitting ? 'Zapisywanie...' : 'Zapisz profil'}
+        </button>
+      </form>
+    </article>
   )
 }
 

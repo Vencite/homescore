@@ -45,9 +45,13 @@ Sekcje:
 
 Rekomendacje są deterministyczne, regułowe i liczone na żywo — patrz `RECOMMENDATION_LOGIC.md`. Nie korzystają z LLM ani z losowości i nie są nigdzie zapisywane.
 
+HomeScore-UX task 5: kafelki pulpitu mają silniejszą hierarchię nagłówków (tytuł sekcji 18px/600, eyebrow jako `section-label`, oddzielenie cienką linią `--color-hairline-soft`). Wiersze zadań pokazują ikonę pomieszczenia (`RoomIcon`), a przycisk `Zrobione` ma stałą szerokość — 118px w wariancie pełnym (`.today-done`) i 44px w wariancie ikony (`.today-done.widget-done`) — żeby nie resizował się przy zmianie etykiety (`Zrobione`/`Zapisywanie…`) ani przy wariantach ikonowych.
+
 ## Dzisiaj (`/dzisiaj`)
 
 Dawna lista aktywnych zadań gospodarstwa (`is_active = true`, niezarchiwizowane), przeniesiona z `/` w etapie 9. Każda pozycja pokazuje nazwę, pomieszczenie, kategorię, typ, punkty, kadencję i interwał oraz przycisk `Zrobione`. Klik `Zrobione` zapisuje wykonanie natychmiast (data = dzisiaj, brak modala, brak notatki). Status zadania i tekst ostatniego wykonania pojawiają się jak w widoku Zaległe. Brak aktywnych zadań pokazuje stan pusty z linkiem do `/ustawienia/zadania`.
+
+HomeScore-UX task 4: zadania na listach `/dzisiaj`, `/zalegle`, `/szybkie-punkty` oraz w detalu pomieszczenia (`/pomieszczenia/:id`) są grupowane po pomieszczeniu (nagłówek z ikoną i nazwą pokoju), a wewnątrz grupy podzielone na podgrupy `Do zrobienia` i `Zrobione` (na podstawie wykonania dzisiaj). Wspólne pomocniki: `lib/taskGrouping.ts` (`groupTasksByRoom`) i komponent `TaskRoomGroup`.
 
 ## Zaległe
 
@@ -88,7 +92,8 @@ Sekcje:
 * Podsumowanie gospodarstwa: wynik ogólny (suma `points_snapshot` z `task_logs` obecnego tygodnia) i liczba wykonanych zadań.
 * Wynik ogólny i wynik porządkowy (suma punktów tylko z kategorii rodzaju `cleaning`).
 * Cel tygodniowy z paskiem postępu: procent realizacji, brakujące punkty lub nadwyżkę. Cel ustawia i zmienia dowolny członek gospodarstwa przez modal (`Ustaw cel` / `Zmień cel`). Rekord `weekly_goals` jest unikalny dla `(household, week_start)`, więc zapis to upsert. Brak celu pokazuje stan pusty z akcją `Ustaw cel`.
-* Punkty per użytkownik: każdy członek gospodarstwa widoczny jest z sumą punktów i liczbą zadań, również przy 0 punktach. Sortowanie malejąco po punktach, potem stabilnie po nazwie.
+* HomeScore-UX task 7: Tydzień jest przede wszystkim porównaniem członków gospodarstwa. Sekcja `Punkty domowników` pokazuje wykres słupkowy `WeekPointsChart` z jednym słupkiem per domownik w dedykowanym kolorze (dzień po dniu, pon–nd) oraz legendę z kolorowymi kropkami i nazwami.
+* Punkty per użytkownik: każdy członek gospodarstwa widoczny jest z `UserAvatar`, czytelną nazwą, sumą punktów i liczbą zadań, również przy 0 punktach. Sortowanie malejąco po punktach, potem stabilnie po nazwie.
 * Podział według kategorii: cztery kafelki — `Sprzątanie`, `Gotowanie`, `Zwierzęta`, `Inne` — każdy z sumą punktów i liczbą zadań. Bez wykresów (etap 12).
 * Historia tygodnia: lista wpisów `task_logs` obecnego tygodnia od najnowszych, w układzie z `/historia`. Brak wpisów pokazuje stan pusty z linkiem do `/`.
 
@@ -100,11 +105,15 @@ Lista wykonanych zadań.
 
 Etap 6: lista wpisów `task_logs` bieżącego gospodarstwa, od najnowszych. Każdy wpis pokazuje nazwę (snapshot), wykonawcę, datę wykonania, punkty (snapshot), pomieszczenie i kategorię (z relacji `task`) oraz opcjonalną notatkę. Filtry: osoba (członkowie gospodarstwa), zadanie, pomieszczenie i zakres dat (`Od`/`Do` na `completed_at`), plus presety `Ostatnie 7 dni` i `Ostatnie 30 dni` oraz `Wyczyść filtry`. Brak sumowania punktów — to etap 7. Własny błędny wpis można usunąć przyciskiem kosza z potwierdzeniem; wpisów innych osób usuwać nie można.
 
+HomeScore-UX task 6: wykonawca renderowany jest przez `UserAvatar` z czytelną nazwą (`getUserDisplayName` — preferuje `name`, potem e-mail, z fallbackiem `Domownik`), a nie surowy id. To samo dotyczy list członków i wyników w Tygodniu. Działa to dzięki rozluźnionym regułom `users` (aktywni członkowie tego samego gospodarstwa widzą swoje rekordy) i `expand=user` w zapytaniach.
+
 Docelowo wspiera też filtrowanie po pomieszczeniu i dacie (zrealizowane w etapie 6) oraz podsumowania tygodniowe (etap 7).
 
 ## Ustawienia
 
 Centrum konfiguracji gospodarstwa. Etap 5 zamknął tę stronę jako realny katalog: zamiast placeholdera pokazuje kafelki prowadzące do sekcji `Katalog zadań`, `Pomieszczenia`, `Kategorie` oraz informacyjny kafel `Gospodarstwo` (zarządzanie członkami czeka na późniejszy etap).
+
+HomeScore-UX task 8: na górze Ustawień jest kafelek `Profil` (`ProfileTile`) z awatarem zalogowanego użytkownika i jego imieniem. Edycja pozwala zmienić imię oraz wgrać/usunąć awatar (plik JPG/PNG/WebP, max 5 MB) przez `updateUserProfile`; po zapisie sesja odświeża się, żeby nawigacja i historie pokazywały nowy awatar/nazwę.
 
 ## Pomieszczenia (`/ustawienia/pomieszczenia`)
 
@@ -113,6 +122,7 @@ Słownik pomieszczeń gospodarstwa, dostępnny z Ustawień.
 * Lista wszystkich pomieszczeń (aktywnych i wyłączonych), posortowana: najpierw aktywne.
 * Każdy członek gospodarstwa może dodać pomieszczenie i edytować jego nazwę.
 * Można włączać i wyłączać pomieszczenie (`is_active`). Wyłączone nie pojawia się w formularzu ani w filtrach katalogu zadań.
+* HomeScore-UX task 3: formularz tworzenia/edycji pomieszczenia ma wybór ikony (stały zestaw emoji + opcja `Brak` czyszcząca `rooms.icon`). Ikona pojawia się w wierszach zadań, grupach zadań i kafelkach pulpitu; brak ikony daje domyślne `⌂`.
 * Pełny widok pomieszczeń z podsumowaniem stanu powstanie w etapie 10 — obecny widok to tylko zarządzanie słownikiem.
 
 ## Kategorie (`/ustawienia/kategorie`)

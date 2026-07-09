@@ -71,6 +71,10 @@ Relacje:
 
 * każde pomieszczenie należy do jednego `household`
 
+Decyzja HomeScore-UX task 3:
+
+* `icon` jest edytowalny w UI przy tworzeniu i edycji pomieszczenia (`/ustawienia/pomieszczenia`). Formularz oferuje stały zestaw emoji oraz opcję `Brak` (czyszczenie do pustego ciągu). Wartość jest opcjonalna — bez ikony wiersze używają domyślnego `⌂`.
+
 ## task_categories
 
 Kategorie zadań.
@@ -180,6 +184,10 @@ Najważniejsze pola:
 * `include_categories`
 
 Tydzień biznesowo zaczyna się w poniedziałek i kończy w niedzielę. `week_start` przechowuje datę poniedziałku danego tygodnia. Etap 7 normalizuje `week_start` do poniedziałku (`date-fns startOfWeek(weekStartsOn: 1)`) przy pobieraniu i zapisie celu.
+
+Decyzja HomeScore-UX task 1:
+
+* `week_start` zapisywany jest jako data PocketBase w postaci `YYYY-MM-DD 00:00:00.000Z` (frontend dokłada sufiks czasu przed wysłaniem i filtruje po kluczu `yyyy-MM-dd`). Bez tego sufiksu PocketBase odrzuca zapis polem typu `date` błędem 400, mimo że UI nadal operuje na samej dacie.
 
 Decyzja etapu 7:
 

@@ -27,3 +27,12 @@ test('RoomIcon falls back to default icon without label', () => {
   assert.equal(element.props.title, undefined)
   assert.equal(element.props.children, '⌂')
 })
+
+test('RoomIcon renders lucide component for registered icon name', () => {
+  const element = RoomIcon({ icon: 'sofa', label: 'Salon' }) as unknown as {
+    props: { className: string; children: { type: { displayName: string } } }
+  }
+
+  assert.equal(element.props.className, 'room-icon')
+  assert.equal(element.props.children.type.displayName, 'Sofa')
+})

@@ -3,6 +3,7 @@ import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
 import { z } from 'zod'
+import { ROOM_ICONS } from '../components/RoomIcon'
 import {
   categoryKindLabels,
   useCreateCategory,
@@ -13,24 +14,10 @@ import {
   type TaskCategory,
 } from '../lib/tasks'
 
-const ROOM_ICON_OPTIONS = [
-  { value: '', label: 'Brak' },
-  { value: '🧺', label: '🧺' },
-  { value: '🛁', label: '🛁' },
-  { value: '🍳', label: '🍳' },
-  { value: '🛋️', label: '🛋️' },
-  { value: '🛏️', label: '🛏️' },
-  { value: '🚪', label: '🚪' },
-  { value: '🧹', label: '🧹' },
-  { value: '🌿', label: '🌿' },
-  { value: '🐾', label: '🐾' },
-  { value: '📦', label: '📦' },
-]
-
 const refSchema = z.object({
   name: z.string().trim().min(2, 'Nazwa musi mieć co najmniej 2 znaki.'),
   kind: z.enum(['cleaning', 'cooking', 'pets', 'other']).optional(),
-  icon: z.string().trim().max(8).optional(),
+  icon: z.string().trim().max(64).optional(),
 })
 
 type RefFormValues = z.infer<typeof refSchema>
@@ -198,8 +185,8 @@ export function RefCreateSheet({
             <fieldset className="icon-picker">
               <legend>Ikona pomieszczenia</legend>
               <div className="icon-picker-grid">
-                {ROOM_ICON_OPTIONS.map((option) => (
-                  <label key={option.label} className="icon-picker-option">
+                {ROOM_ICONS.map((option) => (
+                  <label key={option.value || 'none'} className="icon-picker-option">
                     <input type="radio" value={option.value} {...register('icon')} />
                     <span>{option.label}</span>
                   </label>

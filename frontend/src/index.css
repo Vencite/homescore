@@ -40,6 +40,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   width: 100%;
   min-width: 320px;
@@ -203,6 +207,7 @@ h3 {
   place-items: center;
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 .hero-icon svg {

@@ -102,6 +102,23 @@ export function getTaskLastCompletion(
   return null;
 }
 
+// Najnowszy log wykonania z dzisiejszego dnia (kalendarzowo) dla zadania.
+// logs sa posortowane -completed_at,-created, wiec pierwszy match wygrywa.
+// null gdy brak dziennego logu. Uzywane do stanu "gotowe dzis" + cofniecia.
+export function getTodayLogId(
+  taskId: string,
+  logs: TaskLog[],
+  now: Date = new Date()
+): string | null {
+  for (const log of logs) {
+    if (log.task !== taskId) continue
+    const d = new Date(log.completed_at)
+    if (Number.isNaN(d.getTime())) continue
+    if (differenceInCalendarDays(now, d) === 0) return log.id
+  }
+  return null
+}
+
 // Licz dni kalendarzowo od ostatniego wykonania.
 // null gdy brak daty. Ujemne (przyszla data) -> 0.
 export function getDaysSinceLastCompletion(

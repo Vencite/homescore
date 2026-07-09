@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { format } from 'date-fns'
-import { useCreateTaskLog } from './taskLogs'
+import { useCreateTaskLog, useDeleteTaskLog } from './taskLogs'
 import type { Task } from './tasks'
 
 export interface UseCompleteTaskResult {
   complete: (task: Task) => Promise<boolean>
+  undo: (logId: string, taskName: string) => Promise<boolean>
   isPending: boolean
   pendingId: string | null
+  undoPendingId: string | null
   successMsg: string
   errorMsg: string
   clear: () => void
@@ -14,7 +16,9 @@ export interface UseCompleteTaskResult {
 
 export function useCompleteTask(householdId: string, userId: string): UseCompleteTaskResult {
   const createLog = useCreateTaskLog()
+  const deleteLog = useDeleteTaskLog()
   const [pendingId, setPendingId] = useState<string | null>(null)
+  const [undoPendingId, setUndoPendingId] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -43,7 +47,7 @@ export function useCompleteTask(householdId: string, userId: string): UseComplet
           points_snapshot: task.points,
           task_name_snapshot: task.name,
         })
-        setSuccessMsg(`Zapisano: ${task.name}`)
+        setSuccessMsg(`Odznaczono: ${task.name}`)
         return true
       } catch {
         setErrorMsg('Nie udało się zapisać wykonania. Spróbuj ponownie.')
@@ -55,6 +59,24 @@ export function useCompleteTask(householdId: string, userId: string): UseComplet
     [createLog, householdId, userId],
   )
 
+  const undo = useCallback(
+    async (logId: string, taskName: string): Promise<boolean> => {
+      setUndoPendingId(logId)
+      setErrorMsg('')
+      try {
+        await deleteLog.mutateAsync(logId)
+        setSuccessMsg(`Cofnięto: ${taskName}`)
+        return true
+      } catch {
+        setErrorMsg('Nie udało się cofnąć wykonania. Spróbuj ponownie.')
+        return false
+      } finally {
+        setUndoPendingId(null)
+      }
+    },
+    [deleteLog],
+  )
+
   const clear = useCallback(() => {
     setSuccessMsg('')
     setErrorMsg('')
@@ -62,8 +84,10 @@ export function useCompleteTask(householdId: string, userId: string): UseComplet
 
   return {
     complete,
-    isPending: createLog.isPending,
+    undo,
+    isPending: createLog.isPending || deleteLog.isPending,
     pendingId,
+    undoPendingId,
     successMsg,
     errorMsg,
     clear,

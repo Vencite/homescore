@@ -783,7 +783,7 @@ h3 {
   z-index: 50;
   display: grid;
   align-items: end;
-  justify-items: stretch;
+  justify-items: center;
   padding: 0;
   background: rgba(10, 10, 10, 0.45);
 }
@@ -1049,14 +1049,43 @@ h3 {
 }
 
 .success-toast {
+  position: fixed;
+  top: var(--space-lg);
+  right: var(--space-lg);
+  bottom: auto;
+  z-index: 60;
+  max-width: min(92vw, 360px);
   margin: 0;
-  padding: 10px var(--space-md);
+  padding: 12px var(--space-md);
   border: 1px solid var(--color-brand-teal, var(--color-ink));
   border-radius: var(--radius-md);
   background: var(--color-surface-card);
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 500;
+  box-shadow: 0 8px 24px rgba(10, 10, 10, 0.18);
+  animation: toast-in 200ms ease;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.primary-button.complete-done {
+  background: var(--color-surface-soft);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+}
+
+.primary-button.complete-done:hover {
+  background: var(--color-surface-card);
 }
 
 .history-filters {
@@ -1147,6 +1176,11 @@ h3 {
   .sheet-overlay {
     align-items: center;
     padding: var(--space-lg);
+  }
+
+  .success-toast {
+    top: auto;
+    bottom: var(--space-lg);
   }
 
   .sheet-panel.is-desktop {

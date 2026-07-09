@@ -1,16 +1,18 @@
 import { useMemo } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useTasks, taskTypeLabels } from '../lib/tasks'
 import { useTaskLogs } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
   describeLastDone,
+  getTodayLogId,
   TASK_STATUS_LABELS,
 } from '../lib/taskStatus'
 import { getRoomStatus, ROOM_STATUS_LABELS, describeRoomActivity } from '../lib/roomStatus'
 import { formatPoints } from '../lib/weekScore'
 import type { Task } from '../lib/tasks'
+import { CompleteButton } from '../components/CompleteButton'
 
 interface RoomDetailViewProps {
   householdId: string
@@ -46,6 +48,11 @@ export function RoomDetailView({
     () => logs.filter((l) => l.expand?.task?.room === roomId).slice(0, 10),
     [logs, roomId],
   )
+
+  const handleUndo = (task: Task) => {
+    const logId = getTodayLogId(task.id, logs)
+    if (logId) void complete.undo(logId, task.name)
+  }
 
   if (tasksQuery.isLoading || logsQuery.isLoading) return <p className="catalog-status">Ładowanie…</p>
   if (!room) {
@@ -103,6 +110,7 @@ export function RoomDetailView({
             <ul className="task-list">
               {g.items.map((task) => {
                 const info = statusMap.get(task.id)
+                const todayLogId = getTodayLogId(task.id, logs)
                 return (
                   <li key={task.id} className="task-item today-item">
                     <div className="task-main">
@@ -122,16 +130,14 @@ export function RoomDetailView({
                       </ul>
                     </div>
                     <div className="task-actions">
-                      <button
-                        type="button"
-                        className="primary-button today-done"
-                        onClick={() => complete.complete(task)}
-                        disabled={complete.pendingId === task.id}
-                        aria-label={`Zrobione: ${task.name}`}
-                      >
-                        <Check aria-hidden="true" />
-                        <span>{complete.pendingId === task.id ? 'Zapisywanie…' : 'Zrobione'}</span>
-                      </button>
+                      <CompleteButton
+                        task={task}
+                        done={Boolean(todayLogId)}
+                        pending={complete.pendingId === task.id}
+                        undoPending={complete.undoPendingId === todayLogId}
+                        onDone={complete.complete}
+                        onUndo={handleUndo}
+                      />
                     </div>
                   </li>
                 )

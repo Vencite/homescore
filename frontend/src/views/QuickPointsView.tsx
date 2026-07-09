@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, Zap } from 'lucide-react'
-import { format } from 'date-fns'
+import { useMemo } from 'react'
+import { Zap } from 'lucide-react'
 import {
   categoryKindLabels,
   describeInterval,
   useTasks,
   type Task,
 } from '../lib/tasks'
-import { useCreateTaskLog, useTaskLogs } from '../lib/taskLogs'
+import { useTaskLogs } from '../lib/taskLogs'
+import { useCompleteTask } from '../lib/useCompleteTask'
 import {
   buildTaskStatusMap,
   describeLastDone,
+  getTodayLogId,
   sortTasksByUrgency,
 } from '../lib/taskStatus'
+import { CompleteButton } from '../components/CompleteButton'
 
 type QuickPointsViewProps = {
   householdId: string
@@ -23,22 +25,7 @@ type QuickPointsViewProps = {
 export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
   const tasksQuery = useTasks(householdId, false)
   const logsQuery = useTaskLogs(householdId, {})
-  const createLogMutation = useCreateTaskLog()
-  const [successMsg, setSuccessMsg] = useState('')
-  const [errorMsg, setErrorMsg] = useState('')
-  const [pendingId, setPendingId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!successMsg) return
-    const timer = window.setTimeout(() => setSuccessMsg(''), 3500)
-    return () => window.clearTimeout(timer)
-  }, [successMsg])
-
-  useEffect(() => {
-    if (!errorMsg) return
-    const timer = window.setTimeout(() => setErrorMsg(''), 3500)
-    return () => window.clearTimeout(timer)
-  }, [errorMsg])
+  const complete = useCompleteTask(householdId, userId)
 
   const allTasks = tasksQuery.data ?? []
   const logs = logsQuery.data ?? []
@@ -55,24 +42,9 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
     [quickTasks, statusMap]
   )
 
-  const handleComplete = async (task: Task) => {
-    setPendingId(task.id)
-    setErrorMsg('')
-    try {
-      await createLogMutation.mutateAsync({
-        household: householdId,
-        task: task.id,
-        user: userId,
-        completed_at: `${format(new Date(), 'yyyy-MM-dd')}T00:00:00.000Z`,
-        points_snapshot: task.points,
-        task_name_snapshot: task.name,
-      })
-      setSuccessMsg(`Odznaczono: ${task.name}`)
-    } catch {
-      setErrorMsg('Nie udało się zapisać wykonania. Spróbuj ponownie.')
-    } finally {
-      setPendingId(null)
-    }
+  const handleUndo = (task: Task) => {
+    const logId = getTodayLogId(task.id, logs)
+    if (logId) void complete.undo(logId, task.name)
   }
 
   if (tasksQuery.isLoading || logsQuery.isLoading) {
@@ -96,14 +68,14 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
 
   return (
     <div className="quick-view">
-      {successMsg ? (
+      {complete.successMsg ? (
         <p className="success-toast" role="status">
-          {successMsg}
+          {complete.successMsg}
         </p>
       ) : null}
-      {errorMsg ? (
+      {complete.errorMsg ? (
         <p className="form-error" role="alert">
-          {errorMsg}
+          {complete.errorMsg}
         </p>
       ) : null}
       <ul className="task-list" aria-label="Szybkie zadania">
@@ -114,8 +86,8 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
             ? categoryKindLabels[task.expand.category.kind]
             : null
           const interval = describeInterval(task.interval_days)
-          const isPending = pendingId === task.id
           const statusInfo = statusMap.get(task.id)
+          const todayLogId = getTodayLogId(task.id, logs)
 
           return (
             <li key={task.id} className="task-item today-item">
@@ -146,16 +118,14 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
                 </ul>
               </div>
               <div className="task-actions">
-                <button
-                  className="primary-button today-done"
-                  type="button"
-                  onClick={() => handleComplete(task)}
-                  disabled={isPending}
-                  aria-label={`Odznacz: ${task.name}`}
-                >
-                  <Check aria-hidden="true" />
-                  <span>{isPending ? 'Zapisywanie…' : 'Zrobione'}</span>
-                </button>
+                <CompleteButton
+                  task={task}
+                  done={Boolean(todayLogId)}
+                  pending={complete.pendingId === task.id}
+                  undoPending={complete.undoPendingId === todayLogId}
+                  onDone={complete.complete}
+                  onUndo={handleUndo}
+                />
               </div>
             </li>
           )

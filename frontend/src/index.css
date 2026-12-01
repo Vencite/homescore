@@ -35,11 +35,6 @@ a { color: inherit; text-decoration: none }
 .icon-button,.link { border-color: transparent; background: transparent }
 .add-icon { background: var(--selected); border-color: transparent }
 .link { padding-inline: 0; font-size: .9rem }
-@media(hover:hover) {
-  button:not(:disabled):hover,summary:hover,.nav-link:hover { background: #f4f0fa }
-  .primary-button:not(:disabled):hover { background: var(--hover) }
-  .danger:not(:disabled):hover { background: #752c39 }
-}
 label,.field,.auth-form label { display: grid; gap: 5px; font-size: .92rem; font-weight: 620 }
 label:has(> input[type=checkbox]),.auth-form .checkbox-field { display: flex; align-items: center; gap: 10px; min-height: 44px }
 input:not([type=checkbox]):not([type=radio]),select,textarea,.search-launch { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid #cfc8d8; border-radius: 9px; color: #262333; background: white; font-size: 1rem; font-weight: 400 }
@@ -173,3 +168,16 @@ button.settings-tile svg:last-child { margin-left: auto }
 }
 [aria-invalid=true] { border-color: #983348 !important }
 .field-error { font-size: .83rem; font-weight: 500 }
+
+@media(hover:hover) {
+  button:enabled:hover,summary:hover,.nav-link:hover { background-color: #f0ecf7 }
+  .primary-button:enabled:hover { background-color: var(--hover) }
+  .danger:enabled:hover { background-color: #752c39 }
+  .toast button:enabled:hover { background-color: #50465e }
+  .segments button[aria-pressed=true]:hover,.nav-link.active:hover { background-color: #e4dcf5 }
+}
+.segments { align-items: stretch }
+.segments button { flex: 1 1 auto }
+@media(max-width:767px) {
+  .sheet-actions:has(button[value=continue]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+}

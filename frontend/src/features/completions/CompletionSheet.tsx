@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
 import { monday, range } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
@@ -15,6 +15,7 @@ import { useRecommendations } from '../../lib/recommendations'
 export function CompletionSheet({ householdId, entry, onClose }: {
   householdId: string; entry?: TaskLog; onClose: () => void
 }) {
+  const nameInput = useRef<HTMLInputElement>(null)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
   const [week, setWeek] = useState(entry && entry.week_start !== monday(entry.completed_at) ? entry.week_start : '')
@@ -54,7 +55,20 @@ export function CompletionSheet({ householdId, entry, onClose }: {
     }
     if (oneOff) Object.assign(input, { name: name.trim(), points: Number(points.replace(',', '.')), category, room })
     setError('')
-    if (!entry) { if (await save(input)) onClose(); return }
+    if (!entry) {
+      const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+      const keepOpen = submitter?.value === 'continue'
+      if (await save(input)) {
+        if (!keepOpen) onClose()
+        else {
+          setName('')
+          setPoints('')
+          setNote('')
+          nameInput.current?.focus()
+        }
+      }
+      return
+    }
     try { await correct.mutateAsync({ id: entry.id, input }); onClose() }
     catch (failure) { setError(errorMessage(failure, 'Nie udało się poprawić wykonania.')) }
   }
@@ -63,7 +77,7 @@ export function CompletionSheet({ householdId, entry, onClose }: {
       {!entry && <div className="segments">{['Z katalogu', 'Jednorazowe'].map((label, index) =>
         <button type="button" key={label} aria-pressed={oneOff === Boolean(index)} onClick={() => setOneOff(Boolean(index))}>{label}</button>)}</div>}
       {entry?.task && <strong>{entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} pkt</strong>}
-      {oneOff ? <><label>Nazwa<input name="name" aria-invalid={fieldError === 'name'} aria-describedby={fieldError === 'name' ? 'missing-name' : undefined} required maxLength={160} value={name} onChange={e => setName(e.target.value)}/></label>
+      {oneOff ? <><label>Nazwa<input ref={nameInput} name="name" aria-invalid={fieldError === 'name'} aria-describedby={fieldError === 'name' ? 'missing-name' : undefined} required maxLength={160} value={name} onChange={e => setName(e.target.value)}/></label>
         {fieldError === 'name' && <p id="missing-name" className="field-error">Podaj nazwę.</p>}
         <label>Punkty<input name="points" aria-invalid={fieldError === 'points'} aria-describedby={fieldError === 'points' ? 'invalid-points' : undefined} required inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" value={points} onChange={e => setPoints(e.target.value)}/></label>{fieldError === 'points' && <p id="invalid-points" className="field-error">Podaj dodatnią liczbę punktów.</p>}</> :
         !entry && <label>Szukaj zadania<input data-initial-focus="true" type="search" value={search} onChange={e => setSearch(e.target.value)}/></label>}
@@ -91,6 +105,7 @@ export function CompletionSheet({ householdId, entry, onClose }: {
         <button type="button" className="link" onClick={() => { if (!name) setName(search); setOneOff(true) }}>Dodaj jednorazowe</button></>}
       {error && <p role="alert" className="form-error">{error}</p>}
       {(oneOff || entry) && <div className="sheet-actions"><button className="primary-button" disabled={busy || correct.isPending}>
-        {busy || correct.isPending ? 'Zapisywanie…' : entry ? 'Zapisz zmiany' : 'Zapisz wykonanie'}</button></div>}
+        {busy || correct.isPending ? 'Zapisywanie…' : entry ? 'Zapisz zmiany' : 'Zapisz wykonanie'}</button>
+        {oneOff && !entry && <button type="submit" value="continue" disabled={busy}>Zapisz i dodaj kolejne</button>}</div>}
     </form><Feedback/></Dialog>
 }

@@ -26,6 +26,7 @@ export type Task = {
   room: string
   category: string
   name: string
+  priority?: number
   description?: string
   points: number
   aliases?: string
@@ -49,6 +50,7 @@ export type TaskInput = {
   room: string
   category: string
   name: string
+  priority?: number
   description?: string
   points: number
   aliases?: string

@@ -52,6 +52,7 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
       estimated_minutes: Number(value('minutes')),
       aliases: value('aliases').trim(),
       description: value('description').trim(),
+      priority: Number(value('priority')),
       counts_toward_weekly_goal: form.has('counts'),
       is_active: task?.is_active ?? true,
     }
@@ -95,6 +96,7 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
           <summary>Dodatkowe ustawienia</summary>
           <div className="completion-details">
             <Field label="Minimalny odstęp (dni)"><input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} /></Field>
+            <Field label="Priorytet"><input name="priority" type="number" min="0" max="1000000" defaultValue={task?.priority ?? 0}/></Field>
             <Field label="Inne nazwy"><input name="aliases" maxLength={300} defaultValue={task?.aliases} /></Field>
             <Field label="Notatka zadania"><textarea name="description" maxLength={2000} defaultValue={task?.description} /></Field>
             <label><input name="counts" type="checkbox" defaultChecked={task?.counts_toward_weekly_goal ?? true} /> Wliczaj do celu tygodniowego</label>

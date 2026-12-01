@@ -50,14 +50,21 @@ type Task struct {
 	ArchivedAt        string  `json:"archived_at"`
 	CreatedBy         string  `json:"created_by"`
 	Expand            struct {
-		Room     Room     `json:"room"`
+		Room     *Room    `json:"room"`
 		Category Category `json:"category"`
 	} `json:"expand"`
-	Status    Status `json:"statusInfo"`
-	DoneToday bool   `json:"-"`
+	Status           Status `json:"statusInfo"`
+	Aliases          string `json:"aliases"`
+	MinGapDays       int    `json:"min_gap_days"`
+	EstimatedMinutes int    `json:"estimated_minutes"`
+	NeedsDone        bool   `json:"needs_done"`
 }
 
 type taskInput struct {
+	Aliases     *string  `json:"aliases"`
+	MinGap      *int     `json:"min_gap_days"`
+	Minutes     *int     `json:"estimated_minutes"`
+	Need        *bool    `json:"needs_done"`
 	Room        *string  `json:"room"`
 	Category    *string  `json:"category"`
 	Name        *string  `json:"name"`
@@ -79,23 +86,42 @@ func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Han
 }
 
 const selectTask = `
-	SELECT t.id,t.room,t.category,t.name,t.description,t.points,t.task_type,t.cadence_type,t.interval_days,
-		t.counts_toward_weekly_goal,t.priority,t.is_active,t.archived_at,t.created_by,
-		r.name,r.icon,r.sort_order,r.is_active,c.name,c.kind,c.sort_order,c.is_active,c.builtin,
-		(SELECT max(completed_at) FROM completions WHERE task=t.id AND completed_at<=?),
-		EXISTS(SELECT 1 FROM completions WHERE task=t.id AND completed_at=?)
-	FROM tasks t JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category`
+ SELECT t.id,COALESCE(t.room,''),t.category,t.name,t.description,t.points,t.task_type,t.cadence_type,t.interval_days,
+ t.counts_toward_weekly_goal,t.priority,t.is_active,t.archived_at,t.created_by,t.min_gap_days,t.estimated_minutes,t.need_since,t.aliases,
+ COALESCE(r.name,''),COALESCE(r.icon,''),COALESCE(r.sort_order,0),COALESCE(r.is_active,0),
+ c.name,c.kind,c.sort_order,c.is_active,c.builtin,l.completed_at,l.created,COALESCE(NULLIF(u.name,''),u.email)
+ FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category
+ LEFT JOIN completions l ON l.rowid=(SELECT rowid FROM completions WHERE task=t.id AND completed_at<=?
+  ORDER BY completed_at DESC,created DESC,rowid DESC LIMIT 1)
+ LEFT JOIN users u ON u.id=l.user_id`
 
 func scanTask(row interface{ Scan(...any) error }, today time.Time) (Task, error) {
 	var t Task
-	var last *string
-	r, c := &t.Expand.Room, &t.Expand.Category
+	var room Room
+	var last, person, mark, created *string
+	c := &t.Expand.Category
 	err := row.Scan(&t.ID, &t.Room, &t.Category, &t.Name, &t.Description, &t.Points, &t.Type, &t.Cadence, &t.Interval,
-		&t.CountsTowardsGoal, &t.Priority, &t.Active, &t.ArchivedAt, &t.CreatedBy,
-		&r.Name, &r.Icon, &r.SortOrder, &r.Active, &c.Name, &c.Kind, &c.SortOrder, &c.Active, &c.Builtin, &last, &t.DoneToday)
-	r.ID, c.ID = t.Room, t.Category
-	t.Status = statusFor(t, last, today)
-	return t, err
+		&t.CountsTowardsGoal, &t.Priority, &t.Active, &t.ArchivedAt, &t.CreatedBy, &t.MinGapDays, &t.EstimatedMinutes, &mark, &t.Aliases,
+		&room.Name, &room.Icon, &room.SortOrder, &room.Active, &c.Name, &c.Kind, &c.SortOrder, &c.Active, &c.Builtin, &last, &created, &person)
+	if err != nil {
+		return t, err
+	}
+	if t.Room != "" {
+		room.ID = t.Room
+		t.Expand.Room = &room
+	}
+	c.ID = t.Category
+	if t.Cadence == "on_demand" && mark != nil {
+		marked, _ := time.Parse(time.RFC3339Nano, *mark)
+		markedDay := marked.In(today.Location()).Format(time.DateOnly)
+		t.NeedsDone = last == nil || *last < markedDay
+		if last != nil && *last == markedDay {
+			recorded, _ := time.Parse(time.RFC3339Nano, *created)
+			t.NeedsDone = recorded.Before(marked)
+		}
+	}
+	t.Status = statusFor(t, last, person, today)
+	return t, nil
 }
 
 func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -103,7 +129,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s Service) List(ctx context.Context, all bool, today time.Time) ([]Task, error) {
-	rows, err := s.DB.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), today.Format(time.DateOnly), all)
+	rows, err := s.DB.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), all)
 	if err != nil {
 		return nil, err
 	}
@@ -129,13 +155,9 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 	ctx := r.Context()
 	if id == "" {
 		id = rand.Text()
-		if input.Room == nil || input.Category == nil || input.Name == nil || input.Points == nil || input.Type == nil {
-			return nil, web.BadRequest("Uzupełnij nazwę, pomieszczenie, kategorię, typ i punkty zadania.")
+		if input.Category == nil || input.Name == nil || input.Points == nil {
+			return nil, web.BadRequest("Uzupełnij nazwę, kategorię i punkty zadania.")
 		}
-	}
-	var interval any
-	if input.Interval != nil {
-		interval = *input.Interval
 	}
 	name := input.Name
 	if name != nil {
@@ -145,29 +167,32 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 	if r.Method == http.MethodPost {
 		_, err := s.DB.ExecContext(ctx, `
 			INSERT INTO tasks (id,room,category,name,description,points,task_type,cadence_type,interval_days,
-				counts_toward_weekly_goal,priority,is_active,archived_at,created_by)
-			VALUES (?,?,?,?,COALESCE(?,''),?,?,COALESCE(?,'interval'),
-				CASE WHEN ?='on_demand' THEN 0 ELSE COALESCE(?,0) END,
-				COALESCE(?,1),COALESCE(?,0),COALESCE(?,1),CASE WHEN ?=0 THEN ? ELSE '' END,?)`,
+				counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases)
+			VALUES (?,NULLIF(?,''),?,?,COALESCE(?,''),?,COALESCE(?,'normal'),COALESCE(?,'interval'),
+				CASE WHEN ?='on_demand' THEN 0 ELSE COALESCE(?,7) END,
+				COALESCE(?,1),COALESCE(?,0),COALESCE(?,1),CASE WHEN ?=0 THEN ? ELSE '' END,?,COALESCE(?,0),COALESCE(?,0),CASE WHEN ?='on_demand' AND ? THEN ? END,COALESCE(?,''))`,
 			id, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence,
-			input.Cadence, interval, input.Counts, input.Priority, input.Active, input.Active, now.UTC().Format(time.RFC3339), auth.Current(r).ID)
+			input.Cadence, input.Interval, input.Counts, input.Priority, input.Active, input.Active, now.UTC().Format(time.RFC3339), auth.Current(r).ID, input.MinGap, input.Minutes, input.Cadence, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Aliases)
 		if err != nil {
 			return nil, err
 		}
 	} else {
 		_, err := s.DB.ExecContext(ctx, `
-			UPDATE tasks SET room=COALESCE(?,room),category=COALESCE(?,category),name=COALESCE(?,name),
+			UPDATE tasks SET room=CASE WHEN ? IS NULL THEN room ELSE NULLIF(?,'') END,category=COALESCE(?,category),name=COALESCE(?,name),
 				description=COALESCE(?,description),points=COALESCE(?,points),task_type=COALESCE(?,task_type),
 				cadence_type=COALESCE(?,cadence_type),
-				interval_days=CASE WHEN COALESCE(?,cadence_type)='on_demand' THEN 0 ELSE COALESCE(?,interval_days) END,
+				interval_days=CASE WHEN COALESCE(?,cadence_type)='on_demand' THEN 0 ELSE COALESCE(?,NULLIF(interval_days,0),7) END,
 				counts_toward_weekly_goal=COALESCE(?,counts_toward_weekly_goal),priority=COALESCE(?,priority),
-				is_active=COALESCE(?,is_active),
+				aliases=COALESCE(?,aliases),min_gap_days=COALESCE(?,min_gap_days),estimated_minutes=COALESCE(?,estimated_minutes),
+    need_since=CASE WHEN COALESCE(?,cadence_type)!='on_demand' THEN NULL
+      WHEN ? IS NULL THEN need_since WHEN ? THEN ? ELSE NULL END,
+    is_active=COALESCE(?,is_active),
 				archived_at=CASE WHEN ?=1 THEN '' WHEN ?=0 AND is_active THEN ? ELSE archived_at END
-			WHERE id=?`, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
-			interval, input.Counts, input.Priority, input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id)
+			WHERE id=?`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
+			input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Cadence, input.Need, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), now.Format(time.DateOnly), id), now)
+	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), id), now)
 }

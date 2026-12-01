@@ -48,10 +48,11 @@ func (d *details) validate(today string) error {
 func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	var input struct {
 		details
-		Key      string `json:"idempotency_key"`
-		Task     string `json:"task"`
-		Category string `json:"category"`
-		Room     string `json:"room"`
+		ConfirmEarly bool   `json:"confirm_early,omitempty"`
+		Key          string `json:"idempotency_key"`
+		Task         string `json:"task"`
+		Category     string `json:"category"`
+		Room         string `json:"room"`
 	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
@@ -59,6 +60,8 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if !web.Text(input.Key, 128) {
 		return nil, web.BadRequest("Brak identyfikatora zapisu.")
 	}
+	confirmEarly := input.ConfirmEarly
+	input.ConfirmEarly = false
 	payload, err := json.Marshal(input)
 	if err != nil {
 		return nil, err
@@ -94,8 +97,21 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		if input.Points != nil || input.Name != "" || input.Category != "" || input.Room != "" {
 			return nil, web.BadRequest("Wybierz zadanie z katalogu lub wpis jednorazowy.")
 		}
-		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,r.name,r.icon,c.id,c.name,c.kind,?
-   FROM tasks t JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
+		if !confirmEarly {
+			var tooSoon bool
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+    SELECT 1 FROM tasks t JOIN completions l ON l.task=t.id
+    WHERE t.id=? AND t.is_active AND l.completed_at<=?
+     AND ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days)`, input.Task, today, input.Date).Scan(&tooSoon)
+			if err != nil {
+				return nil, err
+			}
+			if tooSoon {
+				return nil, web.Error{Status: 422, Message: "Od poprzedniego wykonania minęło mniej dni niż zalecany minimalny odstęp. Zapisać mimo to?"}
+			}
+		}
+		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
+   FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
 	} else {
 		if input.Points == nil {
 			return nil, web.BadRequest("Podaj punkty obowiązku.")

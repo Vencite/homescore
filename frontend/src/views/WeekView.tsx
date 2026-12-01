@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react'
 import { addWeeks, format, parseISO } from 'date-fns'
-import { CalendarDays, ListTodo, Target, TrendingUp, Users } from 'lucide-react'
-import { categoryKindLabels, useTasks, type Room } from '../lib/tasks'
+import { CalendarDays, ListTodo, TrendingUp, Users } from 'lucide-react'
+import { categoryKindLabels } from '../lib/tasks'
 import { useHouseholdMembers, useTaskLogs } from '../lib/taskLogs'
 import type { AuthUser } from '../lib/homescore'
 import { UserAvatar } from '../components/UserAvatar'
 import { getMemberColor, getUserDisplayName } from '../lib/userDisplay'
-import { buildTaskStatusMap } from '../lib/taskStatus'
 import { getMonthChart } from '../lib/statistics'
 import { MonthPointsChart } from '../components/charts/MonthPointsChart'
-import { getRoomStatusSummary, ROOM_STATUS_LABELS } from '../lib/roomStatus'
 import { CATEGORY_KINDS, formatPoints, useScores } from '../lib/weekScore'
 import { WeeklyGoalSection } from '../features/weekly/WeeklyGoalSection'
 import { WeekHistoryEntry } from '../features/weekly/WeekHistoryEntry'
@@ -29,7 +27,6 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
   const logsQuery = useTaskLogs(householdId, { week_start: weekStart }, {
     enabled: Boolean(summary),
   })
-  const allLogsQuery = useTaskLogs(householdId)
   const membersQuery = useHouseholdMembers(householdId)
 
   const weekLogs = logsQuery.data ?? []
@@ -58,29 +55,10 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
   }))
 
 
-  const tasksQuery = useTasks(householdId)
-  const tasks = tasksQuery.data
-  const logsAll = allLogsQuery.data
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks ?? []), [tasks])
-  const rooms = useMemo(() => {
-    const seen = new Map<string, Room>()
-    for (const t of tasks ?? []) {
-      const r = t.expand?.room
-      if (r && !seen.has(r.id)) seen.set(r.id, r)
-    }
-    return Array.from(seen.values())
-  }, [tasks])
-
-  const neglectedRooms = useMemo(
-    () => getRoomStatusSummary(rooms, tasks ?? [], statusMap, logsAll ?? [])
-      .filter((room) => room.status !== 'ok').slice(0, 5),
-    [rooms, tasks, statusMap, logsAll],
-  )
-
-  if (scores.isError || logsQuery.isError || membersQuery.isError || tasksQuery.isError || allLogsQuery.isError) {
+  if (scores.isError || logsQuery.isError || membersQuery.isError) {
     return <p className="form-error">Nie udało się pobrać danych tygodnia.</p>
   }
-  if (!summary || logsQuery.isLoading || membersQuery.isLoading || tasksQuery.isLoading || allLogsQuery.isLoading) {
+  if (!summary || logsQuery.isLoading || membersQuery.isLoading) {
     return <p className="catalog-status">Ładowanie tygodnia…</p>
   }
 
@@ -170,7 +148,7 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
             <h3>W tym tygodniu nie ma jeszcze wykonanych zadań</h3>
             <p>Odhacz zadanie w widoku Dzisiaj, żeby pojawiło się w tygodniu.</p>
             <button className="text-button" type="button" onClick={() => onNavigate('/')}>
-              Wróć do Dzisiaj →
+              Przejdź do Startu
             </button>
           </article>
         ) : (
@@ -199,30 +177,6 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
                 </span>
               </li>
             ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="week-section" aria-label="Najbardziej zaniedbane pomieszczenia">
-        <header className="week-section-head">
-          <Target aria-hidden="true" />
-          <h2>Najbardziej zaniedbane pomieszczenia</h2>
-        </header>
-        {neglectedRooms.length === 0 ? (
-          <p className="catalog-status">Brak zaniedbanych pomieszczeń.</p>
-        ) : (
-          <ul className="user-score-list">
-            {neglectedRooms.map((r) => {
-              const name = rooms.find((x) => x.id === r.roomId)?.name ?? '—'
-              return (
-                <li key={r.roomId} className="user-score-entry">
-                  <span className="user-score-name">{name}</span>
-                  <span className="user-score-meta">
-                    {ROOM_STATUS_LABELS[r.status]} · {r.overdue + r.veryOverdue} zaległych
-                  </span>
-                </li>
-              )
-            })}
           </ul>
         )}
       </section>

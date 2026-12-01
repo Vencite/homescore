@@ -18,11 +18,17 @@ Opcjonalne ustawienia są w [.env.example](.env.example). Domyślne wartości to
 
 ## Wykonania i tygodnie
 
-„Dodaj wykonanie” zapisuje zadanie z katalogu lub jednorazowy obowiązek. Domyślna data pochodzi z zegara serwera. Tydzień rozliczeniowy domyślnie obejmuje datę wykonania i można wskazać inny poniedziałek. Wpisy z przyszłą datą są planowane i zaczynają się liczyć w dniu wykonania. Cel tygodnia wynosi domyślnie 20 pkt na osobę. Do celu wchodzą tylko kwalifikowane punkty, a wynik bez gotowania obejmuje pozostałe kategorie.
+„Dodaj wykonanie” zapisuje zadanie z katalogu lub jednorazowy obowiązek. Domyślna data pochodzi z zegara serwera. Tydzień rozliczeniowy domyślnie obejmuje datę wykonania i można wybrać inny zakres tygodnia. Wpisy z przyszłą datą są planowane i zaczynają się liczyć w dniu wykonania. Cel tygodnia wynosi domyślnie 20 pkt na osobę. Do celu wchodzą tylko kwalifikowane punkty, a wynik bez gotowania obejmuje pozostałe kategorie.
 
 `POST /api/completions` wymaga pola `idempotency_key` unikatowego dla świadomego zapisu danego użytkownika. Powtórzenie z tym samym kluczem i treścią używa istniejącego wpisu. Klucz zachowuje ważność po usunięciu wpisu. W uwierzytelnionych żądaniach zapisu nagłówek `X-HomeScore-User` musi odpowiadać identyfikatorowi otrzymanemu z `GET /api/session`.
 
 Migracja 002 zachowuje wcześniejsze punkty i kategorię. Przypisuje zapisane wykonania do tygodnia obejmującego ich datę oraz zalicza je do celu, ponieważ poprzedni model nie przechowywał historycznej flagi i zaliczał wszystkie punkty.
+
+## Katalog i sugestie
+
+Zadanie może działać cyklicznie albo według potrzeby. Pomieszczenie, szacowany czas i minimalny odstęp są opcjonalne. Minimalny odstęp wywołuje ostrzeżenie z możliwością potwierdzenia zapisu. Zadania według potrzeby można oznaczyć do wykonania na ekranie Start. Migracja 003 zachowuje dawne dane katalogu i historię. Typ i priorytet pozostają polami zgodności starszych rekordów i API.
+
+`GET /api/tasks` zwraca stan wyliczony na podstawie ostatniego rzeczywistego wykonania w gospodarstwie. `GET /api/recommendations` zwraca ten sam ranking, z którego korzysta ekran Start. Parametr `minutes` przyjmuje 5, 15 albo 30 i uwzględnia wyłącznie zadania o znanym czasie w wybranym limicie. Po zapisie ostrzeżonym przez API kodem 422 wyślij to samo żądanie z `confirm_early: true`, jeśli użytkownik potwierdził zapis.
 
 ## Kopia i odtworzenie
 

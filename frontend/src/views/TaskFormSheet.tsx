@@ -1,353 +1,107 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage } from '../lib/api'
-import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
-import { useForm } from 'react-hook-form'
-import { X } from 'lucide-react'
-import { z } from 'zod'
-import {
-  cadenceLabels,
-  categoryKindLabels,
-  intervalPresets,
-  taskTypeLabels,
-  useCategories,
-  useCreateTask,
-  useRooms,
-  useUpdateTask,
-  type Task,
-  type TaskType,
-} from '../lib/tasks'
+import { normalizeTaskName } from '../lib/taskSearch'
+import { useCreateTask, useUpdateTask, type CadenceType, type Room, type Task, type TaskCategory } from '../lib/tasks'
 
-const taskSchema = z
-  .object({
-    name: z.string().min(1, 'Podaj nazwę').max(160, 'Maksymalnie 160 znaków'),
-    description: z.string().max(2000, 'Maksymalnie 2000 znaków').optional(),
-    room: z.string().min(1, 'Wybierz pomieszczenie'),
-    category: z.string().min(1, 'Wybierz kategorię'),
-    points: z.coerce.number().positive('Punkty muszą być > 0').max(100, 'Maksymalnie 100'),
-    task_type: z.enum(['quick', 'normal', 'big', 'seasonal']),
-    cadence_type: z.enum(['interval', 'on_demand']).default('interval'),
-    interval_days: z.coerce.number().int().min(1, 'Interwał min. 1 dzień').optional(),
-    counts_toward_weekly_goal: z.boolean(),
-    priority: z.coerce.number().int().min(0).optional(),
-    is_active: z.boolean(),
-  })
-  .refine(
-    (data) =>
-      data.cadence_type === 'on_demand' ||
-      (typeof data.interval_days === 'number' && data.interval_days >= 1),
-    {
-      message: 'Podaj interwał w dniach (>= 1) dla zadania cyklicznego',
-      path: ['interval_days'],
-    },
-  )
-
-type TaskFormValues = z.infer<typeof taskSchema>
-
-type TaskFormSheetProps = {
+interface Props {
   householdId: string
-  isDesktop: boolean
-  task?: Task | null
+  task: Task | null
+  tasks: Task[]
+  rooms: Room[]
+  categories: TaskCategory[]
   onClose: () => void
-  onRequestCreateRef?: (kind: 'room' | 'category') => void
 }
 
-const defaultValues: TaskFormValues = {
-  name: '',
-  description: '',
-  room: '',
-  category: '',
-  points: 1,
-  task_type: 'normal',
-  cadence_type: 'interval',
-  interval_days: 7,
-  counts_toward_weekly_goal: true,
-  priority: 0,
-  is_active: true,
-}
+export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [cadence, setCadence] = useState<CadenceType>(task?.cadence_type ?? 'interval')
+  const [name, setName] = useState(task?.name ?? '')
+  const [error, setError] = useState('')
+  const create = useCreateTask(householdId)
+  const update = useUpdateTask(householdId)
+  const duplicate = normalizeTaskName(name) !== normalizeTaskName(task?.name ?? '') &&
+    tasks.some((other) => other.id !== task?.id && normalizeTaskName(other.name) === normalizeTaskName(name))
 
-export function TaskFormSheet({
-  householdId,
-  isDesktop,
-  task,
-  onClose,
-  onRequestCreateRef,
-}: TaskFormSheetProps) {
-  const roomsQuery = useRooms(householdId)
-  const categoriesQuery = useCategories(householdId)
-  const createMutation = useCreateTask(householdId)
-  const updateMutation = useUpdateTask(householdId)
+  useEffect(() => { dialog.current?.showModal() }, [])
 
-  const isEdit = Boolean(task)
-
-  const initialValues: TaskFormValues = task
-    ? {
-        name: task.name,
-        description: task.description ?? '',
-        room: task.room,
-        category: task.category,
-        points: task.points,
-        task_type: task.task_type,
-        cadence_type: task.cadence_type,
-        interval_days: task.interval_days || 7,
-        counts_toward_weekly_goal: task.counts_toward_weekly_goal,
-        priority: task.priority ?? 0,
-        is_active: task.is_active,
-      }
-    : defaultValues
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<TaskFormValues>({
-    resolver: standardSchemaResolver(taskSchema),
-    defaultValues: initialValues,
-  })
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim()) return setError('Podaj nazwę zadania.')
+    const form = new FormData(event.currentTarget)
+    const value = (key: string) => String(form.get(key) ?? '')
+    const points = Number(value('points'))
+    if (!Number.isFinite(points) || points <= 0) return setError('Podaj dodatnią liczbę punktów.')
+    const input = {
+      name: name.trim(),
+      category: value('category'),
+      room: value('room'),
+      points,
+      cadence_type: cadence,
+      interval_days: cadence === 'interval' ? Number(value('interval')) : 0,
+      min_gap_days: Number(value('gap')),
+      estimated_minutes: Number(value('minutes')),
+      aliases: value('aliases').trim(),
+      description: value('description').trim(),
+      counts_toward_weekly_goal: form.has('counts'),
+      is_active: task?.is_active ?? true,
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  const cadence = watch('cadence_type')
-  const intervalValue = watch('interval_days')
-
-  const onSubmit = async (values: TaskFormValues) => {
-    const payload = {
-      room: values.room,
-      category: values.category,
-      name: values.name,
-      description: values.description?.trim() ?? '',
-      points: values.points,
-      task_type: values.task_type,
-      cadence_type: values.cadence_type,
-      interval_days: values.cadence_type === 'interval' ? values.interval_days : null,
-      counts_toward_weekly_goal: values.counts_toward_weekly_goal,
-      priority: values.priority ?? 0,
-      is_active: values.is_active,
-    }
-
+    setError('')
     try {
-      if (isEdit && task) {
-        await updateMutation.mutateAsync({ taskId: task.id, patch: payload })
-      } else {
-        await createMutation.mutateAsync(payload)
-      }
-    } catch (error) {
-      setError('root.server', { message: errorMessage(error, 'Nie udało się zapisać zadania.') })
-      return
+      if (task) await update.mutateAsync({ taskId: task.id, patch: input })
+      else await create.mutateAsync(input)
+      onClose()
+    } catch (failure) {
+      setError(errorMessage(failure, 'Nie udało się zapisać zadania.'))
     }
-    onClose()
   }
 
-  const rooms = roomsQuery.data ?? []
-  const categories = categoriesQuery.data ?? []
-
   return (
-    <div className="sheet-overlay" role="dialog" aria-modal="true" onClick={onClose}>
-      <div
-        className={`sheet-panel ${isDesktop ? 'is-desktop' : ''}`}
-        role="document"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="sheet-header">
-          <div>
-            <p className="section-label">{isEdit ? 'Edycja zadania' : 'Nowe zadanie'}</p>
-            <h2>{isEdit ? task?.name : 'Dodaj zadanie'}</h2>
-          </div>
-          <button className="icon-button" type="button" aria-label="Zamknij" onClick={onClose}>
-            <X aria-hidden="true" />
-          </button>
-        </header>
-
-        <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
-          <label className="field">
-            <span>Nazwa</span>
-            <input
-              autoComplete="off"
-              placeholder="np. Umyć zlew"
-              maxLength={160}
-              {...register('name')}
-            />
-            {errors.name ? <span className="field-error">{errors.name.message}</span> : null}
-          </label>
-
-          <label className="field">
-            <span>Opis (opcjonalnie)</span>
-            <textarea
-              placeholder="Krótki opis, kroki albo uwagi"
-              maxLength={2000}
-              rows={3}
-              {...register('description')}
-            />
-            {errors.description ? (
-              <span className="field-error">{errors.description.message}</span>
-            ) : null}
-          </label>
-
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="task-room">Pomieszczenie</label>
-              <select id="task-room" {...register('room')}>
-                <option value="">Wybierz…</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.name}
-                  </option>
-                ))}
+    <dialog ref={dialog} className="sheet-panel completion-sheet" onClose={onClose} aria-labelledby="task-form-title">
+      <header className="sheet-header">
+        <h2 id="task-form-title">{task ? 'Edytuj zadanie' : 'Dodaj zadanie'}</h2>
+        <button type="button" className="text-button" onClick={onClose}>Zamknij</button>
+      </header>
+      <form className="sheet-body task-form" onSubmit={(event) => void save(event)}>
+        <label className="field">Nazwa<input required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        {duplicate && <p role="status">Zadanie o tej nazwie już istnieje.</p>}
+        <label className="field">Punkty<input name="points" required type="number" step="any" min="0" max="100" defaultValue={task?.points ?? 1} /></label>
+        <label className="field">Kategoria
+          <select name="category" required defaultValue={task?.category ?? 'other'}>
+            {task?.expand?.category && !categories.some(({ id }) => id === task.category) &&
+              <option value={task.category}>{task.expand.category.name}</option>}
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label className="field">Częstotliwość
+          <select value={cadence} onChange={(event) => setCadence(event.target.value as CadenceType)}>
+            <option value="interval">Cyklicznie</option>
+            <option value="on_demand">Według potrzeby</option>
+          </select>
+        </label>
+        {cadence === 'interval' && <label className="field">Zalecany interwał (dni)
+          <input name="interval" required type="number" min="1" max="36500" defaultValue={task?.interval_days || 7} />
+        </label>}
+        <details>
+          <summary>Dodatkowe ustawienia</summary>
+          <div className="completion-details">
+            <label className="field">Pomieszczenie
+              <select name="room" defaultValue={task?.room ?? ''}>
+                <option value="">Bez pomieszczenia</option>
+                {task?.expand?.room && !rooms.some(({ id }) => id === task.room) &&
+                  <option value={task.room}>{task.expand.room.name}</option>}
+                {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
               </select>
-              {errors.room ? <span className="field-error">{errors.room.message}</span> : null}
-              {rooms.length === 0 && onRequestCreateRef ? (
-                <button
-                  className="field-link"
-                  type="button"
-                  onClick={() => onRequestCreateRef('room')}
-                >
-                  + Dodaj pierwsze pomieszczenie
-                </button>
-              ) : null}
-            </div>
-
-            <div className="field">
-              <label htmlFor="task-category">Kategoria</label>
-              <select id="task-category" {...register('category')}>
-                <option value="">Wybierz…</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                    {!category.builtin ? '' : ` (${categoryKindLabels[category.kind]})`}
-                  </option>
-                ))}
-              </select>
-              {errors.category ? (
-                <span className="field-error">{errors.category.message}</span>
-              ) : null}
-              {categories.length === 0 && onRequestCreateRef ? (
-                <button
-                  className="field-link"
-                  type="button"
-                  onClick={() => onRequestCreateRef('category')}
-                >
-                  + Dodaj pierwszą kategorię
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-            <div className="field-row">
-              <label className="field">
-                <span>Punkty</span>
-                <input type="number" step="0.25" min="0.25" max="100" {...register('points')} />
-                {errors.points ? <span className="field-error">{errors.points.message}</span> : null}
-              </label>
-
-              <label className="field">
-                <span>Typ</span>
-                <select {...register('task_type')}>
-                  {(Object.keys(taskTypeLabels) as TaskType[]).map((value) => (
-                    <option key={value} value={value}>
-                      {taskTypeLabels[value]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="field-row">
-              <div className="field">
-                <span>Harmonogram</span>
-                <div className="cadence-toggle">
-                  {(['interval', 'on_demand'] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`cadence-chip ${cadence === value ? 'is-active' : ''}`}
-                      onClick={() => setValue('cadence_type', value, { shouldValidate: true })}
-                    >
-                      {cadenceLabels[value]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {cadence === 'on_demand' ? (
-              <p className="field-hint">
-                To zadanie nie będzie liczone jako zaległe na podstawie daty. Nadal może dawać
-                punkty po wykonaniu.
-              </p>
-            ) : (
-              <label className="field">
-                <span>Interwał (dni)</span>
-                <input
-                  type="number"
-                  step="1"
-                  min="1"
-                  placeholder="np. 7"
-                  {...register('interval_days')}
-                />
-                {errors.interval_days ? (
-                  <span className="field-error">{errors.interval_days.message}</span>
-                ) : null}
-                <span className="field-presets" aria-hidden="true">
-                  {intervalPresets.map((preset) => (
-                    <button
-                      key={preset.value}
-                      className={
-                        Number(intervalValue) === preset.value
-                          ? 'preset-chip active'
-                          : 'preset-chip'
-                      }
-                      type="button"
-                      onClick={() =>
-                        setValue('interval_days', preset.value, { shouldValidate: true })
-                      }
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </span>
-              </label>
-            )}
-
-            <label className="field">
-              <span>Priorytet (opcjonalnie, większy = ważniejsze)</span>
-              <input type="number" step="1" min="0" {...register('priority')} />
-              {errors.priority ? (
-                <span className="field-error">{errors.priority.message}</span>
-              ) : null}
             </label>
-
-            <div className="field-row">
-              <label className="checkbox-field">
-                <input type="checkbox" {...register('counts_toward_weekly_goal')} />
-                Liczy się do celu tygodniowego
-              </label>
-              <label className="checkbox-field">
-                <input type="checkbox" {...register('is_active')} />
-                Aktywne
-              </label>
-            </div>
-
-            {errors.root?.server?.message && (
-              <p className="form-error" role="alert">{errors.root.server.message}</p>
-            )}
-            <div className="sheet-actions">
-              <button className="text-button" type="button" onClick={onClose}>
-                Anuluj
-              </button>
-              <button className="primary-button" type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Zapisywanie…' : isEdit ? 'Zapisz zmiany' : 'Dodaj zadanie'}
-              </button>
-            </div>
-          </form>
-      </div>
-    </div>
+            <label className="field">Szacowany czas (min)<input name="minutes" type="number" min="1" max="1440" defaultValue={task?.estimated_minutes || ''} /></label>
+            <label className="field">Minimalny odstęp (dni)<input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} /></label>
+            <label className="field">Inne nazwy<input name="aliases" maxLength={300} defaultValue={task?.aliases} /></label>
+            <label className="field">Notatka zadania<textarea name="description" maxLength={2000} defaultValue={task?.description} /></label>
+            <label><input name="counts" type="checkbox" defaultChecked={task?.counts_toward_weekly_goal ?? true} /> Wliczaj do celu tygodniowego</label>
+          </div>
+        </details>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="primary-button" disabled={create.isPending || update.isPending}>Zapisz</button>
+      </form>
+    </dialog>
   )
 }

@@ -1,3 +1,5 @@
+import { WeekPicker } from './WeekPicker'
+import { matchesTask } from '../../lib/taskSearch'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../lib/api'
 import { useCorrectTaskLog, useCreateTaskLog, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
@@ -11,6 +13,8 @@ export function CompletionSheet({ householdId, entry, onClose }: {
   onClose: () => void
 }) {
   const [oneOff, setOneOff] = useState(!entry?.task && Boolean(entry))
+  const [date, setDate] = useState(entry?.completed_at ?? '')
+  const [week, setWeek] = useState(entry?.week_start ?? '')
   const [search, setSearch] = useState('')
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
@@ -28,7 +32,7 @@ export function CompletionSheet({ householdId, entry, onClose }: {
   const previousRoom = entry?.expand?.task?.expand?.room
   const [selectedCategory, setSelectedCategory] = useState(previousCategory?.id ?? '')
   const [selectedRoom, setSelectedRoom] = useState(previousRoom?.id ?? '')
-  const matching = (tasks.data ?? []).filter(({ name }) => name.toLocaleLowerCase('pl').includes(search.trim().toLocaleLowerCase('pl')))
+  const matching = (tasks.data ?? []).filter((task) => matchesTask(task, search))
 
   useEffect(() => { dialog.current?.showModal() }, [])
 
@@ -41,8 +45,8 @@ export function CompletionSheet({ householdId, entry, onClose }: {
     if (!entry && !oneOff && !task) return
     const value = (key: string) => String(form.get(key) ?? '')
     const input: TaskLogInput = {
-      completed_at: value('date') || today,
-      week_start: value('week') || undefined,
+      completed_at: date || undefined,
+      week_start: week || undefined,
       note: value('note'),
     }
     if (!entry && task) input.task = task
@@ -100,8 +104,8 @@ export function CompletionSheet({ householdId, entry, onClose }: {
         <details open={entry ? true : undefined}>
           <summary>Szczegóły wykonania</summary>
           <div className="completion-details">
-            <label className="field">Data wykonania<input name="date" type="date" defaultValue={entry?.completed_at ?? today} /></label>
-            <label className="field">Poniedziałek tygodnia rozliczeniowego<input name="week" type="date" defaultValue={entry?.week_start} /></label>
+            <label className="field">Data wykonania<input name="date" type="date" value={date || today || ''} onChange={(event) => setDate(event.target.value)} /></label>
+            <WeekPicker date={date || today} value={week} onChange={setWeek} />
             {oneOff && <>
               <label className="field">Kategoria<select name="category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}><option value="">Inne (domyślnie)</option>{previousCategory && !categories.data?.some(({ id }) => id === previousCategory.id) && <option value={previousCategory.id}>{previousCategory.name}</option>}{categories.data?.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
               <label className="field">Pomieszczenie<select name="room" value={selectedRoom} onChange={(event) => setSelectedRoom(event.target.value)}><option value="">Bez pomieszczenia</option>{previousRoom && !rooms.data?.some(({ id }) => id === previousRoom.id) && <option value={previousRoom.id}>{previousRoom.name}</option>}{rooms.data?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>

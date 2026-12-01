@@ -11,14 +11,10 @@ import {
 } from 'react'
 import {
   CalendarDays,
-  Clock3,
   History,
   LayoutDashboard,
-  ListChecks,
   LogOut,
-  MapPinned,
   Settings,
-  Zap,
   type LucideProps,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,106 +25,21 @@ import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
 import { DashboardView } from './views/DashboardView'
-import { TodayView } from './views/TodayView'
 import { HistoryView } from './views/HistoryView'
 import { WeekView } from './views/WeekView'
-import { OverdueView } from './views/OverdueView'
-import { QuickPointsView } from './views/QuickPointsView'
-import { RoomsView } from './views/RoomsView'
-import { RoomDetailView } from './views/RoomDetailView'
 
 type AppRoute = {
   path: string
   label: string
   title: string
-  eyebrow: string
-  summary: string
-  emptyState: string
-  accent: 'pink' | 'teal' | 'lavender' | 'peach' | 'ochre' | 'cream'
   icon: ComponentType<LucideProps>
 }
 
 const routes: AppRoute[] = [
-  {
-    path: '/',
-    label: 'Start',
-    title: 'Co zrobić teraz?',
-    eyebrow: 'Pulpit',
-    summary: 'Rekomendacje zadań na podstawie statusów, punktów i pomieszczeń.',
-    emptyState: 'Nie masz jeszcze aktywnych zadań. Dodaj je w Ustawienia → Katalog zadań.',
-    accent: 'lavender',
-    icon: LayoutDashboard,
-  },
-  {
-    path: '/dzisiaj',
-    label: 'Dzisiaj',
-    title: 'Dzisiaj',
-    eyebrow: 'Start',
-    summary: 'Aktywne zadania do odhaczenia dzisiaj.',
-    emptyState: 'Nie masz jeszcze aktywnych zadań. Dodaj je w Ustawienia → Katalog zadań.',
-    accent: 'teal',
-    icon: ListChecks,
-  },
-  {
-    path: '/zalegle',
-    label: 'Zaległe',
-    title: 'Zaległe',
-    eyebrow: 'Priorytet',
-    summary: 'Zadania wymagające uwagi: bez historii, zaległe i mocno zaległe.',
-    emptyState: 'Brak zaległych zadań. Na ten moment wszystko wygląda dobrze.',
-    accent: 'pink',
-    icon: Clock3,
-  },
-  {
-    path: '/szybkie-punkty',
-    label: 'Szybkie',
-    title: 'Szybkie punkty',
-    eyebrow: 'Krótki czas',
-    summary: 'Szybkie zadania z bieżącym statusem do odhaczenia.',
-    emptyState: 'Brak szybkich zadań. Dodaj zadania typu Szybkie w katalogu.',
-    accent: 'ochre',
-    icon: Zap,
-  },
-  {
-    path: '/pomieszczenia',
-    label: 'Pomieszczenia',
-    title: 'Pomieszczenia',
-    eyebrow: 'Obszary',
-    summary: 'Przegląd stanu pomieszczeń w domu.',
-    emptyState: 'Brak pomieszczeń. Dodaj je w Ustawienia → Pomieszczenia.',
-    accent: 'peach',
-    icon: MapPinned,
-  },
-  {
-    path: '/tydzien',
-    label: 'Tydzień',
-    title: 'Tydzień',
-    eyebrow: 'Punkty',
-    summary: 'Wynik tygodnia od poniedziałku do niedzieli, cele i punkty gospodarstwa.',
-    emptyState: 'Punktacja tygodniowa jest dostępna w widoku Tydzień.',
-    accent: 'teal',
-    icon: CalendarDays,
-  },
-  {
-    path: '/historia',
-    label: 'Historia',
-    title: 'Historia',
-    eyebrow: 'Wykonania',
-    summary: 'Lista wykonanych zadań z filtrami.',
-    emptyState: 'Nie ma jeszcze żadnych wykonanych zadań.',
-    accent: 'cream',
-    icon: History,
-  },
-  {
-    path: '/ustawienia',
-    label: 'Ustawienia',
-    title: 'Ustawienia',
-    eyebrow: 'Konfiguracja',
-    summary: 'Zarządzaj katalogiem zadań, pomieszczeniami i kategoriami gospodarstwa.',
-    emptyState: 'Wybierz jedną z sekcji poniżej, aby zacząć konfigurować gospodarstwo.',
-    accent: 'lavender',
-    icon: Settings,
-  },
+  { path: '/', label: 'Start', title: 'Start', icon: LayoutDashboard },
+  { path: '/tydzien', label: 'Tydzień', title: 'Tydzień', icon: CalendarDays },
+  { path: '/historia', label: 'Historia', title: 'Historia', icon: History },
+  { path: '/ustawienia', label: 'Ustawienia', title: 'Ustawienia', icon: Settings },
 ]
 
 function getCurrentPath() {
@@ -223,22 +134,10 @@ function App() {
 
   const renderMainView = () => {
     if (!session?.household) return null
-    if (path === '/') {
-      return (
-        <DashboardView
-          householdId={session.household.id}
-          userId={session.user.id}
-          onNavigate={navigate}
-        />
-      )
-    }
-    if (path === '/dzisiaj') {
-      return (
-        <TodayView
-          householdId={session.household.id}
-          onNavigate={navigate}
-        />
-      )
+    if (activeRoute.path === '/') {
+      return <DashboardView key={path} householdId={session.household.id}
+        initialRoom={path.startsWith('/pomieszczenia/') ? path.slice('/pomieszczenia/'.length) : ''}
+        browse={path.startsWith('/pomieszczenia')} onNavigate={navigate} />
     }
     if (path === '/historia') {
       return (
@@ -246,22 +145,6 @@ function App() {
           householdId={session.household.id}
           userId={session.user.id}
           isDesktop={isDesktop}
-          onNavigate={navigate}
-        />
-      )
-    }
-    if (path === '/zalegle') {
-      return (
-        <OverdueView
-          householdId={session.household.id}
-          onNavigate={navigate}
-        />
-      )
-    }
-    if (path === '/szybkie-punkty') {
-      return (
-        <QuickPointsView
-          householdId={session.household.id}
           onNavigate={navigate}
         />
       )
@@ -277,10 +160,7 @@ function App() {
     }
     if (path === '/ustawienia/zadania') {
       return (
-        <TaskCatalog
-          householdId={session.household.id}
-          isDesktop={isDesktop}
-        />
+        <TaskCatalog householdId={session.household.id} />
       )
     }
     if (path === '/ustawienia/pomieszczenia') {
@@ -296,27 +176,6 @@ function App() {
           householdName={session.household.name}
           user={session.user}
           onProfileSaved={reloadSession}
-        />
-      )
-    }
-    if (path === '/pomieszczenia') {
-      return (
-        <RoomsView
-          householdId={session.household.id}
-          userId={session.user.id}
-          isDesktop={isDesktop}
-          onNavigate={navigate}
-        />
-      )
-    }
-    if (path.startsWith('/pomieszczenia/')) {
-      const roomId = path.slice('/pomieszczenia/'.length)
-      return (
-        <RoomDetailView
-          householdId={session.household.id}
-          roomId={roomId}
-          isDesktop={isDesktop}
-          onNavigate={navigate}
         />
       )
     }
@@ -381,35 +240,8 @@ function App() {
         {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
         <main className="view-panel">
           {sessionError && <p className="form-error" role="alert">{sessionError}</p>}
-          <section className={`hero-card accent-${activeRoute.accent}`}>
-            <div className="hero-icon">
-              <activeRoute.icon aria-hidden="true" />
-            </div>
-            <div>
-              <p className="section-label">{activeRoute.eyebrow}</p>
-              <h2>{activeRoute.title}</h2>
-              <p>{activeRoute.summary}</p>
-            </div>
-          </section>
-
-          {subview ?? (
-            <section className="placeholder-grid" aria-label="Status widoku">
-              <article className="info-card">
-                <activeRoute.icon aria-hidden="true" />
-                <h3>{activeRoute.title}</h3>
-                <p>{activeRoute.emptyState}</p>
-                {path === '/' ? (
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() => navigate('/ustawienia/zadania')}
-                  >
-                    Otwórz katalog zadań →
-                  </button>
-                ) : null}
-              </article>
-            </section>
-          )}
+          {activeRoute.path !== '/' && <h1>{activeRoute.title}</h1>}
+          {subview}
         </main>
       </div>
 

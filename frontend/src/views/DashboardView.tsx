@@ -1,198 +1,103 @@
-import { useMemo } from 'react'
-import { goalProgress, useScores } from '../lib/weekScore'
-import { useTasks } from '../lib/tasks'
-import type { Room } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
-import { useCompleteTask } from '../lib/useCompleteTask'
-import { buildTaskStatusMap, getTodayLogId } from '../lib/taskStatus'
-import { useRecommendations } from '../lib/recommendations'
-import {
-  getRoomStatusSummary,
-  countRoomStatuses,
-} from '../lib/roomStatus'
-import { DashboardGrid } from '../components/dashboard/DashboardGrid'
-import { RecommendationsWidget } from '../components/dashboard/RecommendationsWidget'
-import { QuickPointsWidget } from '../components/dashboard/QuickPointsWidget'
-import { OverdueWidget } from '../components/dashboard/OverdueWidget'
-import { WeeklyGoalWidget } from '../components/dashboard/WeeklyGoalWidget'
-import { RoomsSummaryWidget } from '../components/dashboard/RoomsSummaryWidget'
+import { useState } from 'react'
+import { WidgetTaskRow } from '../components/dashboard/WidgetTaskRow'
 import { RecentActivityWidget } from '../components/dashboard/RecentActivityWidget'
-import { RoomExpandableCard } from '../components/dashboard/RoomExpandableCard'
-import { TaskSearchBox } from '../components/TaskSearchBox'
+import { useRecommendations, type TimeLimit } from '../lib/recommendations'
+import { getUserDisplayName } from '../lib/userDisplay'
+import { getTodayLogId } from '../lib/taskStatus'
+import { useRooms, useTasks, useUpdateTask, type Task } from '../lib/tasks'
+import { useHouseholdMembers, useTaskLogs } from '../lib/taskLogs'
+import { matchesTask } from '../lib/taskSearch'
+import { useCompleteTask } from '../lib/useCompleteTask'
+import { useScores, formatPoints } from '../lib/weekScore'
+import { errorMessage } from '../lib/api'
 
-interface DashboardViewProps {
+export function DashboardView({ householdId, initialRoom, browse, onNavigate }: {
   householdId: string
-  userId: string
+  initialRoom: string
+  browse: boolean
   onNavigate: (path: string) => void
-}
-
-export function DashboardView({ householdId, userId, onNavigate }: DashboardViewProps) {
-  const tasksQuery = useTasks(householdId)
-  const logsQuery = useTaskLogs(householdId, {})
+}) {
+  const [query, setQuery] = useState('')
+  const [room, setRoom] = useState(initialRoom)
+  const [minutes, setMinutes] = useState<TimeLimit>('')
+  const tasks = useTasks(householdId)
+  const rooms = useRooms(householdId)
+  const logs = useTaskLogs(householdId).data ?? []
+  const members = useHouseholdMembers(householdId)
   const scores = useScores()
-  const suggestions = useRecommendations()
+  const suggestions = useRecommendations(minutes)
+  const update = useUpdateTask(householdId)
   const complete = useCompleteTask()
 
-  const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
-  const logs = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
-  const progress = goalProgress(scores.data?.members[userId]?.goalPoints ?? 0, scores.data?.target ?? 0)
-
-  const rooms = useMemo(() => {
-    const seen = new Map<string, Room>()
-    for (const t of tasks) {
-      const r = t.expand?.room
-      if (r && !seen.has(r.id)) seen.set(r.id, r)
-    }
-    return Array.from(seen.values())
-  }, [tasks])
-
-  const roomStatuses = useMemo(
-    () => getRoomStatusSummary(rooms, tasks, statusMap, logs),
-    [rooms, tasks, statusMap, logs],
-  )
-  const roomCounts = useMemo(() => countRoomStatuses(roomStatuses), [roomStatuses])
-  const roomNameById = useMemo(() => {
-    const m: Record<string, string> = {}
-    for (const r of rooms) m[r.id] = r.name
-    return m
-  }, [rooms])
-
-  const recommendations = suggestions.data?.slice(0, 50) ?? []
-  const overdueCount = useMemo(
-    () =>
-      tasks.filter((t) => {
-        const s = statusMap.get(t.id)?.status
-        return s === 'overdue' || s === 'very_overdue'
-      }).length,
-    [tasks, statusMap],
-  )
-
-  const isLoading = tasksQuery.isLoading || logsQuery.isLoading || suggestions.isLoading || scores.isLoading
-  const isError = tasksQuery.isError || logsQuery.isError || suggestions.isError || scores.isError
-
-  const handleUndo = (task: { id: string; name: string }) => {
-    const logId = getTodayLogId(task.id, logs, true)
-    if (logId) void complete.undo(logId, task.name)
+  const searchActive = browse || Boolean(query.trim() || room)
+  const matches = (tasks.data ?? []).filter((task) => (!room || task.room === room) && matchesTask(task, query))
+  const rowActions = {
+    logs,
+    pendingId: complete.pendingId,
+    undoPendingId: complete.undoPendingId,
+    onComplete: (task: Task) => { void complete.complete(task) },
+    onUndo: (task: Task) => {
+      const id = getTodayLogId(task.id, logs)
+      if (id) void complete.undo(id, task.name)
+    },
+    onToggleNeed: (task: Task) => update.mutate({ taskId: task.id, patch: { needs_done: !task.needs_done } }),
+    updatingNeed: update.isPending,
   }
-
-  if (isLoading) return <div className="catalog-status">Wczytywanie…</div>
-  if (isError) return <div className="catalog-status">Nie udało się wczytać danych.</div>
 
   return (
     <div className="dashboard-view">
-      {complete.successMsg ? (
-        <div className="success-toast" role="status">{complete.successMsg}</div>
-      ) : null}
-      {complete.errorMsg ? (
-        <div className="form-error" role="alert">{complete.errorMsg}</div>
-      ) : null}
+      {complete.successMsg && <p className="success-toast" role="status">{complete.successMsg}</p>}
+      {complete.errorMsg && <p className="form-error" role="alert">{complete.errorMsg}</p>}
+      {update.isError && <p className="form-error" role="alert">{errorMessage(update.error, 'Nie udało się zmienić oznaczenia.')}</p>}
 
-      <header className="dashboard-header">
-        <h1>Start</h1>
-        <p className="dashboard-intro">Szybki przegląd domu i zadań.</p>
-      </header>
-
-      <TaskSearchBox
-        householdId={householdId}
-        userId={userId}
-        tasks={tasks}
-        rooms={rooms}
-        categories={tasks
-          .map((t) => t.expand?.category)
-          .filter((c, i, arr): c is NonNullable<typeof c> =>
-            Boolean(c) && arr.findIndex((x) => x?.id === c!.id) === i,
-          )}
-        logs={logs}
-        pendingId={complete.pendingId}
-        undoPendingId={complete.undoPendingId}
-        onComplete={complete.complete}
-        onUndo={handleUndo}
-        onNavigate={onNavigate}
-      />
-
-      <DashboardGrid>
-        <RecommendationsWidget
-          recommendations={recommendations}
-          pendingId={complete.pendingId}
-          undoPendingId={complete.undoPendingId}
-          logs={logs}
-          onComplete={complete.complete}
-          onUndo={handleUndo}
-          onMore={() => onNavigate('/dzisiaj')}
-        />
-        <QuickPointsWidget
-          tasks={tasks}
-          pendingId={complete.pendingId}
-          undoPendingId={complete.undoPendingId}
-          logs={logs}
-          onComplete={complete.complete}
-          onUndo={handleUndo}
-          onMore={() => onNavigate('/szybkie-punkty')}
-        />
-        <OverdueWidget
-          overdueCount={overdueCount}
-          overdueRecommendations={recommendations}
-          pendingId={complete.pendingId}
-          undoPendingId={complete.undoPendingId}
-          logs={logs}
-          onComplete={complete.complete}
-          onUndo={handleUndo}
-          onMore={() => onNavigate('/zalegle')}
-        />
-        <WeeklyGoalWidget
-          progress={progress}
-          hasGoal={scores.data?.target != null}
-          onSetGoal={() => onNavigate('/tydzien')}
-          onMore={() => onNavigate('/tydzien')}
-        />
-        <RoomsSummaryWidget
-          counts={roomCounts}
-          topRooms={roomStatuses}
-          roomNameById={roomNameById}
-          onMore={() => onNavigate('/pomieszczenia')}
-        />
-        <RecentActivityWidget logs={logs} onMore={() => onNavigate('/historia')} />
-      </DashboardGrid>
-
-      <section className="dashboard-rooms" aria-label="Pomieszczenia">
-        <h2 className="section-label">Pomieszczenia</h2>
-        <div className="rooms-expandable-list">
-          {roomStatuses.length === 0 ? (
-            <p className="widget-empty">Brak pomieszczeń.</p>
-          ) : (
-            roomStatuses.map((rs) => {
-              const roomTasks = tasks.filter(
-                (t) => t.is_active !== false && !t.archived_at && t.room === rs.roomId,
-              )
-              return (
-                <RoomExpandableCard
-                  key={rs.roomId}
-                  statusInfo={rs}
-                  roomName={roomNameById[rs.roomId] ?? '—'}
-                  bestNow={recommendations.filter((r) => r.room?.id === rs.roomId).slice(0, 3)}
-                  quick={roomTasks.filter((t) => t.task_type === 'quick')}
-                  overdue={recommendations
-                    .filter(
-                      (r) =>
-                        r.room?.id === rs.roomId &&
-                        (r.status === 'overdue' || r.status === 'very_overdue'),
-                    )
-                    .slice(0, 3)}
-                  pendingId={complete.pendingId}
-                  undoPendingId={complete.undoPendingId}
-                  logs={logs}
-                  onComplete={complete.complete}
-                  onUndo={handleUndo}
-                  onOpenRoom={(id) => onNavigate(`/pomieszczenia/${id}`)}
-                />
-              )
-            })
-          )}
-        </div>
+      <section className="dashboard-widget" aria-label="Wyszukiwarka obowiązków">
+        <label className="field">Szukaj zadania
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <label className="field">Pomieszczenie
+          <select value={room} onChange={(event) => setRoom(event.target.value)}>
+            <option value="">Wszystkie</option>
+            {rooms.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {tasks.isError || rooms.isError ? <p role="alert">Nie udało się pobrać katalogu.</p> : searchActive && (
+          matches.length ? <ul className="widget-list">{matches.map((task) =>
+            <WidgetTaskRow key={task.id} task={task} {...rowActions} />,
+          )}</ul> : <p>{tasks.isLoading ? 'Ładowanie…' : 'Brak pasujących zadań.'}</p>
+        )}
       </section>
 
-      <div style={{ height: 'var(--space-xxl, 48px)' }} aria-hidden="true" />
+      <section className="dashboard-widget">
+        <h2>Co zrobić teraz?</h2>
+        <label className="field">Dostępny czas
+          <select value={minutes} onChange={(event) => setMinutes(event.target.value as TimeLimit)}>
+            <option value="">Bez limitu</option>
+            <option value="5">Do 5 minut</option>
+            <option value="15">Do 15 minut</option>
+            <option value="30">Do 30 minut</option>
+          </select>
+        </label>
+        {suggestions.isError ? <p role="alert">Nie udało się pobrać sugestii.</p> : suggestions.data?.length ? (
+          <ul className="widget-list">{suggestions.data.slice(0, 5).map(({ task, reasons }) => (
+            <WidgetTaskRow key={task.id} task={task}
+              reason={reasons[0]} {...rowActions} />
+          ))}</ul>
+        ) : <p>{suggestions.isLoading ? 'Ładowanie…' : 'Brak sugestii.'}</p>}
+      </section>
+
+      <section className="dashboard-widget">
+        <h2>Bieżący tydzień</h2>
+        {scores.isError || members.isError ? <p role="alert">Nie udało się pobrać wyników.</p> : (
+          <ul className="widget-list">{members.data?.map(({ user, expand }) => {
+            const score = scores.data?.members[user]
+            return <li key={user}>{getUserDisplayName(expand?.user, 'Domownik')} · {formatPoints(score?.points ?? 0)} pkt
+              {' · '}{formatPoints(score?.goalPoints ?? 0)} / {scores.data?.target ?? 20} do celu</li>
+          })}</ul>
+        )}
+        <button type="button" className="text-button" onClick={() => onNavigate('/tydzien')}>Otwórz tydzień</button>
+      </section>
+
+      <RecentActivityWidget logs={logs} onMore={() => onNavigate('/historia')} />
     </div>
   )
 }

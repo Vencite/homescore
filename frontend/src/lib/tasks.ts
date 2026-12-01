@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@ta
 import { api } from './api'
 import type { TaskStatusInfo } from './taskStatus'
 
-export type TaskType = 'quick' | 'normal' | 'big' | 'seasonal'
-
 export type CadenceType = 'interval' | 'on_demand'
 
 export type Room = {
@@ -30,17 +28,19 @@ export type Task = {
   name: string
   description?: string
   points: number
-  task_type: TaskType
+  aliases?: string
+  min_gap_days: number
+  estimated_minutes: number
+  needs_done: boolean
   cadence_type: CadenceType
   interval_days: number
   counts_toward_weekly_goal: boolean
-  priority?: number
   is_active: boolean
   archived_at?: string
   created_by: string
   statusInfo: TaskStatusInfo
   expand?: {
-    room?: Room
+    room?: Room | null
     category?: TaskCategory
   }
 }
@@ -51,11 +51,13 @@ export type TaskInput = {
   name: string
   description?: string
   points: number
-  task_type: TaskType
+  aliases?: string
+  min_gap_days?: number
+  estimated_minutes?: number
+  needs_done?: boolean
   cadence_type?: CadenceType
   interval_days?: number | null
   counts_toward_weekly_goal: boolean
-  priority?: number
   is_active: boolean
 }
 
@@ -73,57 +75,11 @@ export type CategoryInput = {
   is_active: boolean
 }
 
-export const taskTypeLabels: Record<TaskType, string> = {
-  quick: 'Szybkie',
-  normal: 'Normalne',
-  big: 'Duże',
-  seasonal: 'Sezonowe',
-}
-
-export const cadenceLabels: Record<CadenceType, string> = {
-  interval: 'Zadanie cykliczne',
-  on_demand: 'Na żądanie',
-}
-
-export const cadenceShortLabels: Record<CadenceType, string> = {
-  interval: 'cykliczne',
-  on_demand: 'na żądanie',
-}
-
-export function describeCadence(task: {
-  cadence_type?: CadenceType | null
-  interval_days?: number | null
-}): string {
-  if (task.cadence_type === 'on_demand') return 'na żądanie'
-  if (!task.interval_days || task.interval_days < 1) return 'brak interwału'
-  return describeInterval(task.interval_days)
-}
-
 export const categoryKindLabels: Record<TaskCategory['kind'], string> = {
   cleaning: 'Sprzątanie',
   cooking: 'Gotowanie',
   pets: 'Zwierzęta',
   other: 'Inne',
-}
-
-export const intervalPresets: Array<{ label: string; value: number }> = [
-  { label: 'Codziennie', value: 1 },
-  { label: 'Co 2 dni', value: 2 },
-  { label: 'Co 3 dni', value: 3 },
-  { label: 'Co tydzień', value: 7 },
-  { label: 'Co 2 tygodnie', value: 14 },
-  { label: 'Co miesiąc', value: 30 },
-  { label: 'Co kwartał', value: 90 },
-  { label: 'Co pół roku', value: 180 },
-  { label: 'Rocznie', value: 365 },
-]
-
-export function describeInterval(days: number): string {
-  const match = intervalPresets.find((preset) => preset.value === days)
-  if (match) return match.label
-  if (days % 30 === 0) return `Co ${days / 30} mies.`
-  if (days % 7 === 0) return `Co ${days / 7} tyg.`
-  return `Co ${days} dni`
 }
 
 export function listRooms() {

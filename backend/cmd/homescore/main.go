@@ -106,7 +106,7 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string) ht
 	catalog.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
-	recommendations.Service{DB: db, Location: location, Tasks: catalog}.Register(mux, session.Require)
+	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)
 	mux.HandleFunc("/api/", http.NotFound)
 	if assets != "" {
 		mux.Handle("/", spa(assets))

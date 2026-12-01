@@ -34,6 +34,17 @@ func TestUpgradeCompletionSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	second, err := migrations.ReadFile("migrations/002_completion_weeks.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, string(second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `INSERT INTO schema_migrations VALUES('002_completion_weeks.sql');
+	 INSERT INTO completion_requests VALUES ('u','legacy',x'AB','old')`); err != nil {
+		t.Fatal(err)
+	}
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -53,4 +64,17 @@ func TestUpgradeCompletionSnapshots(t *testing.T) {
 	if week != "2024-12-23" || name != "Stara nazwa" || category != "pets" || note != "Zachowana" || points != 1.25 || !eligible || target != 18 {
 		t.Fatalf("historical data changed: %s %s %s %s %v %v %v", week, name, category, note, points, eligible, target)
 	}
+	var room, typ, logID string
+	err = db.QueryRowContext(ctx, `SELECT room,task_type,(SELECT completion_id FROM completion_requests WHERE request_key='legacy') FROM tasks WHERE id='t'`).Scan(&room, &typ, &logID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room != "r" || typ != "quick" || logID != "old" {
+		t.Fatalf("catalog or replay record changed: %s %s %s", room, typ, logID)
+	}
+	var violations int
+	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_foreign_key_check").Scan(&violations); err != nil || violations != 0 {
+		t.Fatalf("foreign keys: %d %v", violations, err)
+	}
+
 }

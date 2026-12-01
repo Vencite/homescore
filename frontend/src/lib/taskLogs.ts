@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
-import { api, ApiUserContext, getApiUser } from './api'
+import { api, ApiError, ApiUserContext, getApiUser } from './api'
 import type { Task, Room, TaskCategory } from './tasks'
 import type { AuthUser } from './homescore'
 
@@ -67,8 +67,35 @@ export function listTaskLogs(filters: TaskLogFilters = {}) {
   return api<TaskLog[]>('/completions?' + query)
 }
 
-export function createTaskLog(input: TaskLogInput, actor = getApiUser()) {
-  return api<TaskLog>('/completions', 'POST', { ...input, idempotency_key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('') }, actor)
+const pendingCompletions = new Map<string, { key: string; confirmed: boolean }>()
+
+export async function createTaskLog(input: TaskLogInput, actor = getApiUser()) {
+  const identity = JSON.stringify([actor, input])
+  const request = pendingCompletions.get(identity) ?? {
+    key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    confirmed: false,
+  }
+  pendingCompletions.set(identity, request)
+  const send = () => api<TaskLog>('/completions', 'POST', {
+    ...input, idempotency_key: request.key, confirm_early: request.confirmed,
+  }, actor)
+
+  try {
+    let saved: TaskLog
+    try {
+      saved = await send()
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 422 || request.confirmed) throw error
+      if (actor !== getApiUser() || !window.confirm(error.message)) throw new ApiError(422, 'Anulowano zapis wykonania.')
+      request.confirmed = true
+      saved = await send()
+    }
+    pendingCompletions.delete(identity)
+    return saved
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500 && error.status !== 408) pendingCompletions.delete(identity)
+    throw error
+  }
 }
 
 export function deleteTaskLog(id: string, actor = getApiUser()) {

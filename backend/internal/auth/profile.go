@@ -15,7 +15,7 @@ func (s *Service) members(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return web.List(s.DB.QueryContext(r.Context(), `
 		SELECT json_object('id',id,'user',id,'role',role,'household','home','active',json('true'),
 			'expand',json_object('user',json_object('id',id,'email',email,'name',name,'role',role,'avatar',avatar_version)))
-		FROM users ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END`))
+		FROM users WHERE active ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END`))
 }
 
 func (s *Service) addMember(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -35,6 +35,17 @@ func (s *Service) addMember(w http.ResponseWriter, r *http.Request) (any, error)
 }
 
 func (s *Service) profile(w http.ResponseWriter, r *http.Request) (any, error) {
+	id := Current(r).ID
+	if target := r.PathValue("id"); target != "" && target != id {
+		if Current(r).Role != "owner" {
+			return nil, forbidden
+		}
+		var member string
+		if err := s.DB.QueryRowContext(r.Context(), "SELECT id FROM users WHERE id=? AND role='member' AND active", target).Scan(&member); err != nil {
+			return nil, err
+		}
+		id = member
+	}
 	const maxAvatar = 5 << 20
 	r.Body = http.MaxBytesReader(w, r.Body, maxAvatar+(64<<10))
 	if err := r.ParseMultipartForm(maxAvatar + (64 << 10)); err != nil {
@@ -45,10 +56,9 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request) (any, error) {
 	if !web.Text(name, 120) {
 		return nil, web.BadRequest("Podaj imię, maksymalnie 120 znaków.")
 	}
-	user := Current(r)
 	file, _, err := r.FormFile("avatar")
 	if errors.Is(err, http.ErrMissingFile) {
-		_, err = s.DB.ExecContext(r.Context(), "UPDATE users SET name=? WHERE id=?", name, user.ID)
+		_, err = s.DB.ExecContext(r.Context(), "UPDATE users SET name=? WHERE active AND id=?", name, id)
 		return nil, err
 	}
 	if err != nil {
@@ -63,7 +73,7 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request) (any, error) {
 	if kind != "image/png" && kind != "image/jpeg" && kind != "image/webp" {
 		return nil, web.BadRequest("Dozwolone formaty awatara to PNG, JPEG i WebP.")
 	}
-	_, err = s.DB.ExecContext(r.Context(), "UPDATE users SET name=?,avatar=?,avatar_type=?,avatar_version=? WHERE id=?", name, image, kind, rand.Text(), user.ID)
+	_, err = s.DB.ExecContext(r.Context(), "UPDATE users SET name=?,avatar=?,avatar_type=?,avatar_version=? WHERE active AND id=?", name, image, kind, rand.Text(), id)
 	return nil, err
 }
 

@@ -95,3 +95,57 @@ func TestCatalogWithEarlierScheduleSchema(t *testing.T) {
 		t.Fatalf("read catalog after dev upgrade: %+v, %v", list, err)
 	}
 }
+
+func TestHouseholdManagement(t *testing.T) {
+	db, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "homescore.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	defer server.Close()
+	owner, member := browser(t), browser(t)
+	admin := func(method, path, body string, status int) string {
+		return request(t, owner, server.URL, method, path, body, status)
+	}
+	other := func(method, path, body string, status int) string {
+		return request(t, member, server.URL, method, path, body, status)
+	}
+	ownerID := idOf(t, admin("POST", "/api/setup", `{"household":"Dom","email":"a@example.test","name":"Admin","password":"owner-password"}`, 200))
+	account := `{"email":"b@example.test","name":"Ola","password":"member-password"}`
+	memberID := idOf(t, admin("POST", "/api/members", account, 200))
+	other("POST", "/api/login", `{"email":"b@example.test","password":"member-password"}`, 200)
+	path := "/api/members/" + memberID
+	other("PUT", path+"/password", `{"password":"another-password"}`, 403)
+	other("DELETE", "/api/members/"+ownerID, "", 403)
+	other("PUT", "/api/household/preferences", `{"category":""}`, 403)
+	admin("DELETE", "/api/members/"+ownerID, "", 400)
+	category := idOf(t, admin("POST", "/api/categories", `{"name":"Kwiaty","kind":"other","icon":"leaf"}`, 200))
+	checkJSON(t, admin("GET", "/api/categories", "", 200), `"icon":"leaf"`)
+	task := idOf(t, admin("POST", "/api/tasks", `{"name":"Podlać","points":2,"category":"`+category+`"}`, 200))
+	other("POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"plant"}`, 200)
+	other("POST", "/api/completions", `{"name":"Inny wpis","points":3,"idempotency_key":"other"}`, 200)
+	admin("PUT", "/api/household/preferences", `{"category":"`+category+`"}`, 200)
+	checkJSON(t, other("GET", "/api/scores", "", 200), `"additionalPoints":{"`+memberID+`":3}`, `"excludedCategoryName":"Kwiaty"`, `"goalPoints":5`)
+	admin("DELETE", "/api/categories/"+category, "", 200)
+	if strings.Contains(admin("GET", "/api/categories?all=true", "", 200), category) {
+		t.Fatal("deleted category still listed")
+	}
+	checkJSON(t, admin("GET", "/api/tasks", "", 200), `"category":"other"`)
+	checkJSON(t, admin("GET", "/api/completions", "", 200), `"name":"Kwiaty"`)
+	checkJSON(t, admin("GET", "/api/scores", "", 200), `"excludedCategory":""`)
+	admin("DELETE", "/api/categories/other", "", 404)
+	admin("PUT", path+"/password", `{"password":"replacement-password"}`, 200)
+	other("GET", "/api/members", "", 401)
+	other("POST", "/api/login", `{"email":"b@example.test","password":"member-password"}`, 401)
+	other("POST", "/api/login", `{"email":"b@example.test","password":"replacement-password"}`, 200)
+	admin("DELETE", path, "", 200)
+	other("GET", "/api/members", "", 401)
+	if strings.Contains(admin("GET", "/api/members", "", 200), memberID) {
+		t.Fatal("removed member still listed")
+	}
+	if replacement := idOf(t, admin("POST", "/api/members", account, 200)); replacement == memberID {
+		t.Fatal("new account inherited identity")
+	}
+	checkJSON(t, admin("GET", "/api/completions", "", 200), memberID, `"name":"Ola"`)
+}

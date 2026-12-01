@@ -4,7 +4,14 @@ import { RefCreateSheet } from './RefCreateSheet'
 import { Dialog } from '../components/ui/Dialog'
 import { errorMessage } from '../lib/api'
 import { normalizeTaskName } from '../lib/taskSearch'
-import { useCreateTask, useUpdateTask, type CadenceType, type Room, type Task, type TaskCategory } from '../lib/tasks'
+import {
+  useCreateTask,
+  useUpdateTask,
+  type CadenceType,
+  type Room,
+  type Task,
+  type TaskCategory,
+} from '../lib/tasks'
 
 interface Props {
   householdId: string
@@ -25,7 +32,8 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
   const [error, setError] = useState('')
   const create = useCreateTask(householdId)
   const update = useUpdateTask(householdId)
-  const duplicate = normalizeTaskName(name) !== normalizeTaskName(task?.name ?? '') &&
+  const duplicate =
+    normalizeTaskName(name) !== normalizeTaskName(task?.name ?? '') &&
     tasks.some((other) => other.id !== task?.id && normalizeTaskName(other.name) === normalizeTaskName(name))
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -67,48 +75,142 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
   }
 
   return (
-    <Dialog title={task ? 'Edytuj zadanie' : 'Nowe zadanie'} dirty={dirty} pending={create.isPending || update.isPending} onClose={onClose}>
+    <Dialog
+      title={task ? 'Edytuj zadanie' : 'Nowe zadanie'}
+      dirty={dirty}
+      pending={create.isPending || update.isPending}
+      onClose={onClose}
+    >
       <form className="sheet-body task-form" onChange={() => setDirty(true)} onSubmit={save}>
-        <Field label="Nazwa"><input name="name" required pattern=".*\S.*" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></Field>
+        <Field label="Nazwa">
+          <input
+            name="name"
+            required
+            pattern=".*\S.*"
+            maxLength={160}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
         {duplicate && <p role="status">Zadanie o tej nazwie już istnieje.</p>}
-        <div className="field-pair"><Field label="Punkty"><input name="points" required type="number" step="any" min="0" max="100" defaultValue={task?.points ?? 1} /></Field>
-          <Field label="Szacowany czas (min)"><input name="minutes" type="number" min="1" max="1440" defaultValue={task?.estimated_minutes || ''} /></Field></div>
-        <Field label="Kategoria"><select name="category" required value={category} onChange={e => setCategory(e.target.value)}>
-            {task?.expand?.category && !categories.some(({ id }) => id === task.category) &&
-              <option value={task.category}>{task.expand.category.name}</option>}
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select></Field>
-        <Field label="Częstotliwość"><select value={cadence} onChange={(event) => setCadence(event.target.value as CadenceType)}>
+        <div className="field-pair">
+          <Field label="Punkty">
+            <input
+              name="points"
+              required
+              type="number"
+              step="any"
+              min="0"
+              max="100"
+              defaultValue={task?.points ?? 1}
+            />
+          </Field>
+          <Field label="Szacowany czas (min)">
+            <input
+              name="minutes"
+              type="number"
+              min="1"
+              max="1440"
+              defaultValue={task?.estimated_minutes || ''}
+            />
+          </Field>
+        </div>
+        <Field label="Kategoria">
+          <select name="category" required value={category} onChange={(e) => setCategory(e.target.value)}>
+            {task?.expand?.category && !categories.some(({ id }) => id === task.category) && (
+              <option value={task.category}>{task.expand.category.name}</option>
+            )}
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Częstotliwość">
+          <select value={cadence} onChange={(event) => setCadence(event.target.value as CadenceType)}>
             <option value="interval">Cyklicznie</option>
             <option value="on_demand">Według potrzeby</option>
-          </select></Field>
-        {cadence === 'interval' && <Field label="Zalecany interwał (dni)"><input name="interval" required type="number" min="1" max="36500" defaultValue={task?.interval_days || 7} /></Field>}
-            <Field label="Pomieszczenie"><select name="room" value={room} onChange={e => setRoom(e.target.value)}>
-                <option value="">Bez pomieszczenia</option>
-                {task?.expand?.room && !rooms.some(({ id }) => id === task.room) &&
-                  <option value={task.room}>{task.expand.room.name}</option>}
-                {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
-              </select></Field>
+          </select>
+        </Field>
+        {cadence === 'interval' && (
+          <Field label="Zalecany interwał (dni)">
+            <input
+              name="interval"
+              required
+              type="number"
+              min="1"
+              max="36500"
+              defaultValue={task?.interval_days || 7}
+            />
+          </Field>
+        )}
+        <Field label="Pomieszczenie">
+          <select name="room" value={room} onChange={(e) => setRoom(e.target.value)}>
+            <option value="">Bez pomieszczenia</option>
+            {task?.expand?.room && !rooms.some(({ id }) => id === task.room) && (
+              <option value={task.room}>{task.expand.room.name}</option>
+            )}
+            {rooms.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.name}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-        <div className="ref-links"><button type="button" onClick={() => setRefKind('room')}>Dodaj pomieszczenie</button>
-          <button type="button" onClick={() => setRefKind('category')}>Dodaj kategorię</button></div>
+        <div className="ref-links">
+          <button type="button" onClick={() => setRefKind('room')}>
+            Dodaj pomieszczenie
+          </button>
+          <button type="button" onClick={() => setRefKind('category')}>
+            Dodaj kategorię
+          </button>
+        </div>
         <details>
           <summary>Dodatkowe ustawienia</summary>
           <div className="completion-details">
-            <Field label="Minimalny odstęp (dni)"><input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} /></Field>
-            <Field label="Priorytet"><input name="priority" type="number" min="0" max="1000000" defaultValue={task?.priority ?? 0}/></Field>
-            <Field label="Inne nazwy"><input name="aliases" maxLength={300} defaultValue={task?.aliases} /></Field>
-            <Field label="Notatka zadania"><textarea name="description" maxLength={2000} defaultValue={task?.description} /></Field>
-            <label><input name="counts" type="checkbox" defaultChecked={task?.counts_toward_weekly_goal ?? true} /> Wliczaj do celu tygodniowego</label>
+            <Field label="Minimalny odstęp (dni)">
+              <input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} />
+            </Field>
+            <Field label="Priorytet">
+              <input name="priority" type="number" min="0" max="1000000" defaultValue={task?.priority ?? 0} />
+            </Field>
+            <Field label="Inne nazwy">
+              <input name="aliases" maxLength={300} defaultValue={task?.aliases} />
+            </Field>
+            <Field label="Notatka zadania">
+              <textarea name="description" maxLength={2000} defaultValue={task?.description} />
+            </Field>
+            <label>
+              <input name="counts" type="checkbox" defaultChecked={task?.counts_toward_weekly_goal ?? true} />{' '}
+              Wliczaj do celu tygodniowego
+            </label>
           </div>
         </details>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="sheet-actions"><button className="primary-button" disabled={create.isPending || update.isPending}>{create.isPending || update.isPending ? 'Zapisywanie…' : 'Zapisz zadanie'}</button></div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="sheet-actions">
+          <button className="primary-button" disabled={create.isPending || update.isPending}>
+            {create.isPending || update.isPending ? 'Zapisywanie…' : 'Zapisz zadanie'}
+          </button>
+        </div>
       </form>
-      {refKind && <RefCreateSheet kind={refKind} householdId={householdId} onCreated={id => {
-        if (refKind === 'room') setRoom(id); else setCategory(id)
-        setDirty(true)
-      }} onClose={() => setRefKind(null)}/>}
+      {refKind && (
+        <RefCreateSheet
+          kind={refKind}
+          householdId={householdId}
+          onCreated={(id) => {
+            if (refKind === 'room') setRoom(id)
+            else setCategory(id)
+            setDirty(true)
+          }}
+          onClose={() => setRefKind(null)}
+        />
+      )}
     </Dialog>
   )
 }

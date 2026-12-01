@@ -1,8 +1,20 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-export function Dialog({ title, children, onClose, pending = false, dirty = false, finishLabel }: {
-  title: string; children: ReactNode; onClose: () => void; pending?: boolean; dirty?: boolean; finishLabel?: string
+export function Dialog({
+  title,
+  children,
+  onClose,
+  pending = false,
+  dirty = false,
+  finishLabel,
+}: {
+  title: string
+  children: ReactNode
+  onClose: () => void
+  pending?: boolean
+  dirty?: boolean
+  finishLabel?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const drag = useRef<number | null>(null)
@@ -19,31 +31,76 @@ export function Dialog({ title, children, onClose, pending = false, dirty = fals
     if (dirty) setDiscard(true)
     else onClose()
   }
-  return <dialog ref={ref} aria-labelledby={id} onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss() }}
-    onClick={event => { if (event.target === ref.current) {
-      const box = event.currentTarget.getBoundingClientRect()
-      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dismiss()
-    } }}>
-    <header className="sheet-header" onPointerDown={event => {
-      if (event.pointerType === 'touch' && !(event.target as Element).closest('button')) {
-        drag.current = event.clientY
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }
-    }} onPointerMove={event => {
-      if (drag.current !== null) ref.current?.style.setProperty('--drag', Math.max(0, event.clientY - drag.current) + 'px')
-    }} onPointerCancel={() => { drag.current = null; ref.current?.style.removeProperty('--drag') }}
-    onPointerUp={event => {
-      if (drag.current !== null && event.clientY - drag.current > 72) dismiss()
-      drag.current = null
-      ref.current?.style.removeProperty('--drag')
-    }}>
-      <h2 id={id}>{title}</h2><button className="icon-button" disabled={pending} onClick={dismiss} aria-label="Zamknij"><X /></button>
-    </header>
-    {children}
-    {finishLabel && <footer className="dialog-footer"><button type="button" disabled={pending} onClick={dismiss}>{finishLabel}</button></footer>}
-    {discard && <Dialog title="Porzucić niezapisane zmiany?" onClose={() => setDiscard(false)}>
-      <div className="sheet-body"><p>Po zamknięciu utracisz wprowadzone dane.</p><div className="sheet-actions">
-        <button onClick={() => setDiscard(false)}>Wróć do edycji</button><button className="danger" onClick={onClose}>Porzuć zmiany</button>
-      </div></div></Dialog>}
-  </dialog>
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        dismiss()
+      }}
+      onClick={(event) => {
+        if (event.target === ref.current) {
+          const box = event.currentTarget.getBoundingClientRect()
+          if (
+            event.clientX < box.left ||
+            event.clientX > box.right ||
+            event.clientY < box.top ||
+            event.clientY > box.bottom
+          )
+            dismiss()
+        }
+      }}
+    >
+      <header
+        className="sheet-header"
+        onPointerDown={(event) => {
+          if (event.pointerType === 'touch' && !(event.target as Element).closest('button')) {
+            drag.current = event.clientY
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }
+        }}
+        onPointerMove={(event) => {
+          if (drag.current !== null)
+            ref.current?.style.setProperty('--drag', Math.max(0, event.clientY - drag.current) + 'px')
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+          ref.current?.style.removeProperty('--drag')
+        }}
+        onPointerUp={(event) => {
+          if (drag.current !== null && event.clientY - drag.current > 72) dismiss()
+          drag.current = null
+          ref.current?.style.removeProperty('--drag')
+        }}
+      >
+        <h2 id={id}>{title}</h2>
+        <button className="icon-button" disabled={pending} onClick={dismiss} aria-label="Zamknij">
+          <X />
+        </button>
+      </header>
+      {children}
+      {finishLabel && (
+        <footer className="dialog-footer">
+          <button type="button" disabled={pending} onClick={dismiss}>
+            {finishLabel}
+          </button>
+        </footer>
+      )}
+      {discard && (
+        <Dialog title="Porzucić niezapisane zmiany?" onClose={() => setDiscard(false)}>
+          <div className="sheet-body">
+            <p>Po zamknięciu utracisz wprowadzone dane.</p>
+            <div className="sheet-actions">
+              <button onClick={() => setDiscard(false)}>Wróć do edycji</button>
+              <button className="danger" onClick={onClose}>
+                Porzuć zmiany
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </dialog>
+  )
 }

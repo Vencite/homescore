@@ -181,3 +181,55 @@ button.settings-tile svg:last-child { margin-left: auto }
 @media(max-width:767px) {
   .sheet-actions:has(button[value=continue]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
 }
+@media(max-width:767px) {
+  .card > .segments { width: 100%; display: grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow: column }
+  .card > .segments button { padding-inline: 3px; font-size: .82rem }
+}
+.sidebar-head { display:flex; align-items:center; justify-content:space-between; gap:4px }
+.sidebar-head .brand-lockup { padding-left:0 }
+.desktop-sidebar .profile-link { width:calc(100% + 32px); margin: auto -16px -16px; padding:16px; min-height:76px; align-self:stretch }
+.app-frame,.desktop-sidebar { transition: margin-left .18s ease, width .18s ease }
+@media(min-width:768px) {
+  .collapsed .desktop-sidebar { width:76px; padding-inline:8px }
+  .collapsed .desktop-sidebar .profile-link { width:calc(100% + 16px); margin-inline:-8px; justify-content:center }
+  .collapsed .sidebar-head { flex-direction:column; gap:12px }
+  .collapsed .app-frame { margin-left:76px }
+  .collapsed .desktop-nav .nav-link { justify-content:center }
+  .collapsed .desktop-nav span,.collapsed .desktop-sidebar .profile-link > span:not(.user-avatar),.collapsed .desktop-sidebar .profile-link > svg { display:none }
+}
+.score-metrics { display:flex; flex-wrap:wrap; gap:4px 16px; color:var(--muted); font-size:.82rem }
+.score-metrics b { white-space:nowrap; color:#413b4d }
+.preference,.member-row { display:grid; gap:8px; padding-top:14px; border-top:1px solid var(--border) }
+.preference p,.member-row small { font-size:.88rem }
+.preference select { max-width:370px }
+.week-section { border-top:1px solid var(--border); padding-top:18px; margin-top:12px; min-width:0 }
+.category-breakdown,.week-summary { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)) }
+.category-tile,.summary-tile { padding:12px 14px; background:#f7f5fa; border-radius:12px }
+.category-value,.summary-value { color:#332a46; font-size:1.24rem; font-weight:680; margin:4px 0 }
+.category-count,.summary-label { font-size:.84rem }
+.user-score-entry { display:flex; gap:12px; align-items:baseline; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border) }
+.user-score-name { overflow-wrap:anywhere }
+.user-score-meta { font-size:.88rem; color:var(--muted); text-align:right }
+.chart-box { margin-top:18px }
+.task-item:has(.task-actions) { flex-wrap:wrap }
+.task-item .task-main { min-width:min(160px,100%) }
+.sidebar-toggle { margin-top:auto; border:0; justify-content:flex-start; color:var(--muted); font-size:.88rem }
+.desktop-sidebar { gap:20px }
+.desktop-sidebar .profile-link { margin-top:0 }
+.collapsed .sidebar-toggle { justify-content:center }
+.settings-index { display:grid; gap:26px; max-width:720px }
+.settings-index .section-head { justify-content:flex-start; align-items:baseline }
+.settings-links { border:1px solid var(--border); background:white; border-radius:var(--radius); overflow:hidden }
+.settings-links a { display:flex; gap:14px; align-items:center; min-height:56px; padding:12px 18px; border-bottom:1px solid var(--border) }
+.settings-links a:last-child { border-bottom:0 }
+.settings-links a:hover,.settings-links a:focus-visible { background:var(--selected) }
+.settings-links a:focus-visible { outline-offset:-3px }
+.settings-links svg { width:20px; color:var(--primary) }
+.settings-links svg:last-child { margin-left:auto; width:16px }
+.settings-page { max-width:720px }
+.settings-page .member-row:first-child,.settings-page .preference { border:0; padding-top:0 }
+.icon-picker-grid { grid-template-columns:repeat(auto-fill,minmax(46px,1fr)); gap:6px }
+.icon-picker-option { position:relative; justify-content:center; border-radius:9px; border:1px solid var(--border); cursor:pointer; padding:4px }
+.icon-picker-option input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.icon-picker-option:has(input:checked) { border-color:var(--primary); background:var(--selected) }
+.icon-picker-option:focus-within { outline:2px solid var(--primary) }

@@ -13,6 +13,9 @@ export interface Score {
 }
 
 export interface ScoreSummary {
+  additionalPoints: Record<string, number | undefined>
+  excludedCategory: string
+  excludedCategoryName: string
   today: string
   weekStart: string
   weekEnd: string

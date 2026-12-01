@@ -57,6 +57,10 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/logout", web.Handler(s.logout))
 	mux.Handle("GET /api/members", s.Require(s.members))
 	mux.Handle("POST /api/members", s.Require(s.addMember))
+	mux.Handle("PUT /api/members/{id}/password", s.Require(s.manageMember))
+	mux.Handle("DELETE /api/members/{id}", s.Require(s.manageMember))
+	mux.Handle("PATCH /api/members/{id}/profile", s.Require(s.profile))
+	mux.Handle("PUT /api/household/preferences", s.Require(s.preferences))
 	mux.Handle("PATCH /api/profile", s.Require(s.profile))
 	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.avatar)
 }
@@ -106,7 +110,7 @@ func (s *Service) authenticate(r *http.Request) (User, error) {
 	var user User
 	err := s.DB.QueryRowContext(r.Context(), `
 		SELECT u.id, u.email, u.name, COALESCE(u.avatar_version,''), u.role
-		FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?`,
+		FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.active AND s.token_hash=? AND s.expires>?`,
 		hash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, unauthorized
@@ -243,7 +247,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	var id string
 	var hash []byte
-	err := s.DB.QueryRowContext(r.Context(), "SELECT id,password_hash FROM users WHERE email=?", strings.ToLower(strings.TrimSpace(input.Email))).Scan(&id, &hash)
+	err := s.DB.QueryRowContext(r.Context(), "SELECT id,password_hash FROM users WHERE active AND email=?", strings.ToLower(strings.TrimSpace(input.Email))).Scan(&id, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Match the cost of checking an existing account.
 		hash = []byte("$2a$12$4r6DaWzYZ44ndWzTBrUsEeE.5LYWylsye6S70fw7qrPa7bn5D6fBq")
@@ -262,6 +266,13 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		if _, err := tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash=?", previous); err != nil {
 			return nil, err
 		}
+	}
+	var valid bool
+	if err := tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND active AND password_hash=?)", id, hash).Scan(&valid); err != nil {
+		return nil, err
+	}
+	if !valid {
+		return nil, invalid
 	}
 	cookie, err := s.createSession(r, tx, id, input.Remember)
 	if err != nil {

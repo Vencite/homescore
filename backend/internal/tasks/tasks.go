@@ -168,16 +168,16 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 		_, err := s.DB.ExecContext(ctx, `
 			INSERT INTO tasks (id,room,category,name,description,points,task_type,cadence_type,interval_days,
 				counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases)
-			VALUES (?,NULLIF(?,''),?,?,COALESCE(?,''),?,COALESCE(?,'normal'),COALESCE(?,'interval'),
+			SELECT ?,NULLIF(?,''),?,?,COALESCE(?,''),?,COALESCE(?,'normal'),COALESCE(?,'interval'),
 				CASE WHEN ?='on_demand' THEN 0 ELSE COALESCE(?,7) END,
-				COALESCE(?,1),COALESCE(?,0),COALESCE(?,1),CASE WHEN ?=0 THEN ? ELSE '' END,?,COALESCE(?,0),COALESCE(?,0),CASE WHEN ?='on_demand' AND ? THEN ? END,COALESCE(?,''))`,
+				COALESCE(?,1),COALESCE(?,0),COALESCE(?,1),CASE WHEN ?=0 THEN ? ELSE '' END,?,COALESCE(?,0),COALESCE(?,0),CASE WHEN ?='on_demand' AND ? THEN ? END,COALESCE(?,'') WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)`,
 			id, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence,
-			input.Cadence, input.Interval, input.Counts, input.Priority, input.Active, input.Active, now.UTC().Format(time.RFC3339), auth.Current(r).ID, input.MinGap, input.Minutes, input.Cadence, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Aliases)
+			input.Cadence, input.Interval, input.Counts, input.Priority, input.Active, input.Active, now.UTC().Format(time.RFC3339), auth.Current(r).ID, input.MinGap, input.Minutes, input.Cadence, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Aliases, input.Category)
 		if err != nil {
 			return nil, err
 		}
 	} else {
-		_, err := s.DB.ExecContext(ctx, `
+		result, err := s.DB.ExecContext(ctx, `
 			UPDATE tasks SET room=CASE WHEN ? IS NULL THEN room ELSE NULLIF(?,'') END,category=COALESCE(?,category),name=COALESCE(?,name),
 				description=COALESCE(?,description),points=COALESCE(?,points),task_type=COALESCE(?,task_type),
 				cadence_type=COALESCE(?,cadence_type),
@@ -188,10 +188,16 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
       WHEN ? IS NULL THEN need_since WHEN ? THEN ? ELSE NULL END,
     is_active=COALESCE(?,is_active),
 				archived_at=CASE WHEN ?=1 THEN '' WHEN ?=0 AND is_active THEN ? ELSE archived_at END
-			WHERE id=?`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
-			input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Cadence, input.Need, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id)
+			WHERE id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted))`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
+			input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Cadence, input.Need, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id, input.Category, input.Category)
 		if err != nil {
 			return nil, err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			if err != nil {
+				return nil, err
+			}
+			return nil, web.BadRequest("Zadanie lub kategoria jest niedostępna.")
 		}
 	}
 	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), id), now)

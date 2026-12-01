@@ -74,9 +74,7 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                     <h3>{room.name}</h3>
                     <span className="points-pill">{room.is_active ? 'Aktywne' : 'Wyłączone'}</span>
                   </div>
-                  <ul className="task-meta">
-                    <li>{room.icon ? 'Wybrana ikona pomieszczenia' : 'Ikona domyślna'}</li>
-                  </ul>
+
                 </div>
               </div>
               <div className="task-actions">

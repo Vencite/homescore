@@ -13,6 +13,7 @@ export type Room = {
 }
 
 export type TaskCategory = {
+  icon?: string
   id: string
   name: string
   builtin: boolean
@@ -71,6 +72,7 @@ export type RoomInput = {
 }
 
 export type CategoryInput = {
+  icon?: string
   name: string
   kind: TaskCategory['kind']
   sort_order: number
@@ -222,6 +224,8 @@ export function useCreateCategory(householdId: string) {
   return useMutation({
     mutationFn: (input: CategoryInput) => createCategory(input),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tasks', 'categories-all', householdId] })
+      void queryClient.invalidateQueries({ queryKey: ['scores'] })
       void queryClient.invalidateQueries({ queryKey: tasksKeys.categories(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
@@ -265,10 +269,11 @@ export function useUpdateCategory(householdId: string) {
     mutationFn: ({ categoryId, patch }: { categoryId: string; patch: Partial<CategoryInput> }) =>
       updateCategory(categoryId, patch),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tasks', 'categories-all', householdId] })
+      void queryClient.invalidateQueries({ queryKey: ['scores'] })
       void queryClient.invalidateQueries({ queryKey: tasksKeys.categories(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
-      void queryClient.invalidateQueries({ queryKey: ['tasks', 'categories-all', householdId] })
     },
   })
 }

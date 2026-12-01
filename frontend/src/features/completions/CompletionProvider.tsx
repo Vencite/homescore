@@ -24,34 +24,63 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
     setNotice(null)
     try {
       let saved
-      try { saved = await create.mutateAsync({ input }) }
-      catch (error) {
+      try {
+        saved = await create.mutateAsync({ input })
+      } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 422) throw error
-        const confirmed = await new Promise<boolean>(resolve => setQuestion({ text: error.message, resolve }))
+        const confirmed = await new Promise<boolean>((resolve) =>
+          setQuestion({ text: error.message, resolve }),
+        )
         if (!confirmed) return false
         saved = await create.mutateAsync({ input, confirmed })
       }
-      setNotice({ text: 'Zapisano ' + saved.task_name_snapshot + ' · +' + formatPoints(saved.points_snapshot) + ' pkt', id: saved.id })
+      setNotice({
+        text: 'Zapisano ' + saved.task_name_snapshot + ' · +' + formatPoints(saved.points_snapshot) + ' pkt',
+        id: saved.id,
+      })
       return true
     } catch (error) {
       setNotice({ text: errorMessage(error, 'Nie udało się zapisać wykonania.'), error: true })
       return false
-    } finally { lock.current = false; setBusy(false) }
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
   }
   async function undo() {
     if (!notice?.id || lock.current) return
     lock.current = true
     setBusy(true)
-    try { await remove.mutateAsync(notice.id); setNotice({ text: 'Cofnięto wykonanie.' }) }
-    catch (error) { setNotice({ ...notice, text: errorMessage(error, 'Nie udało się cofnąć wykonania.'), error: true }) }
-    finally { lock.current = false; setBusy(false) }
+    try {
+      await remove.mutateAsync(notice.id)
+      setNotice({ text: 'Cofnięto wykonanie.' })
+    } catch (error) {
+      setNotice({ ...notice, text: errorMessage(error, 'Nie udało się cofnąć wykonania.'), error: true })
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
   }
-  function answer(value: boolean) { question?.resolve(value); setQuestion(null) }
-  return <CompletionContext.Provider value={{ save, busy, notice, undo, dismiss: () => setNotice(null) }}>
-    {children}
-    {question && <Dialog title="Zapisać ponownie?" onClose={() => answer(false)}><div className="sheet-body">
-      <p>{question.text}</p><div className="sheet-actions"><button onClick={() => answer(false)}>Anuluj</button>
-      <button className="primary-button" onClick={() => answer(true)}>Zapisz mimo to</button></div>
-    </div></Dialog>}
-  </CompletionContext.Provider>
+  function answer(value: boolean) {
+    question?.resolve(value)
+    setQuestion(null)
+  }
+  return (
+    <CompletionContext.Provider value={{ save, busy, notice, undo, dismiss: () => setNotice(null) }}>
+      {children}
+      {question && (
+        <Dialog title="Zapisać ponownie?" onClose={() => answer(false)}>
+          <div className="sheet-body">
+            <p>{question.text}</p>
+            <div className="sheet-actions">
+              <button onClick={() => answer(false)}>Anuluj</button>
+              <button className="primary-button" onClick={() => answer(true)}>
+                Zapisz mimo to
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </CompletionContext.Provider>
+  )
 }

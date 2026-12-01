@@ -1,11 +1,10 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api, errorMessage } from '../lib/api'
+import { Dialog } from '../components/ui/Dialog'
+import { RoomIcon } from '../components/RoomIcon'
 import { useState } from 'react'
 import { ListChecks, Pencil, Plus, Power, Tag } from 'lucide-react'
-import {
-  categoryKindLabels,
-  useCategoriesAll,
-  useUpdateCategory,
-  type TaskCategory,
-} from '../lib/tasks'
+import { categoryKindLabels, useCategoriesAll, useUpdateCategory, type TaskCategory } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
 
 type CategoriesManagerProps = {
@@ -13,6 +12,17 @@ type CategoriesManagerProps = {
 }
 
 export function CategoriesManager({ householdId }: CategoriesManagerProps) {
+  const cache = useQueryClient()
+  const [removing, setRemoving] = useState<TaskCategory | null>(null)
+  const remove = useMutation({
+    mutationFn: (id: string) => api('/categories/' + encodeURIComponent(id), 'DELETE'),
+    onSuccess: async () => {
+      await Promise.all(
+        ['tasks', 'recommendations', 'scores'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
+      )
+      setRemoving(null)
+    },
+  })
   const categoriesQuery = useCategoriesAll(householdId)
   const updateMutation = useUpdateCategory(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -72,12 +82,14 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
           {categories.map((category) => {
             const isGlobal = category.builtin
             return (
-              <li
-                key={category.id}
-                className={category.is_active ? 'task-item' : 'task-item is-archived'}
-              >
+              <li key={category.id} className={category.is_active ? 'task-item' : 'task-item is-archived'}>
                 <div className="task-main">
                   <div className="task-headline">
+                    {category.icon && (
+                      <span aria-hidden="true">
+                        <RoomIcon icon={category.icon} />
+                      </span>
+                    )}
                     <h3>{category.name}</h3>
                     <span className="points-pill">{categoryKindLabels[category.kind]}</span>
                   </div>
@@ -89,7 +101,7 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                     )}
                   </ul>
                 </div>
-                {isGlobal ? null : (
+                {
                   <div className="task-actions">
                     <button
                       className="icon-button"
@@ -99,23 +111,63 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                     >
                       <Pencil aria-hidden="true" /> Edytuj
                     </button>
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={category.is_active ? 'Wyłącz kategorię' : 'Włącz kategorię'}
-                      disabled={updateMutation.isPending}
-                      onClick={() => handleToggle(category)}
-                    >
-                      <Power aria-hidden="true" /> {category.is_active ? 'Wyłącz' : 'Włącz'}
-                    </button>
+                    {category.id !== 'other' && (
+                      <>
+                        <button
+                          className="icon-button"
+                          type="button"
+                          aria-label={category.is_active ? 'Wyłącz kategorię' : 'Włącz kategorię'}
+                          disabled={updateMutation.isPending}
+                          onClick={() => handleToggle(category)}
+                        >
+                          <Power aria-hidden="true" /> {category.is_active ? 'Wyłącz' : 'Włącz'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            remove.reset()
+                            setRemoving(category)
+                          }}
+                        >
+                          Usuń
+                        </button>
+                      </>
+                    )}
                   </div>
-                )}
+                }
               </li>
             )
           })}
         </ul>
       )}
 
+      {removing && (
+        <Dialog
+          title={'Usunąć kategorię „' + removing.name + '”?'}
+          onClose={() => setRemoving(null)}
+          pending={remove.isPending}
+        >
+          <div className="sheet-body">
+            <p>
+              Zadania z tej kategorii przejdą do „Inne”. Wcześniejsze wykonania zachowają zapisaną kategorię.
+            </p>
+            {remove.isError && (
+              <p role="alert">{errorMessage(remove.error, 'Nie udało się usunąć kategorii.')}</p>
+            )}
+            <div className="sheet-actions">
+              <button disabled={remove.isPending} onClick={() => setRemoving(null)}>
+                Anuluj
+              </button>
+              <button
+                className="danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(removing.id)}
+              >
+                Usuń kategorię
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {sheetOpen && (
         <RefCreateSheet
           kind="category"

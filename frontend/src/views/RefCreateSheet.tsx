@@ -32,13 +32,7 @@ type RefCreateSheetProps = {
   editing?: RefEdit | null
 }
 
-export function RefCreateSheet({
-  kind,
-  householdId,
-  onClose,
-  onCreated,
-  editing,
-}: RefCreateSheetProps) {
+export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing }: RefCreateSheetProps) {
   const createRoomMutation = useCreateRoom(householdId)
   const createCategoryMutation = useCreateCategory(householdId)
   const updateRoomMutation = useUpdateRoom(householdId)
@@ -57,7 +51,7 @@ export function RefCreateSheet({
     defaultValues: {
       name: editing?.record.name ?? '',
       kind: editing?.type === 'category' ? editing.record.kind : 'cleaning',
-      icon: editing?.type === 'room' ? editing.record.icon ?? '' : '',
+      icon: editing?.record.icon ?? '',
     },
   })
 
@@ -84,12 +78,13 @@ export function RefCreateSheet({
         if (editing?.type === 'category') {
           await updateCategoryMutation.mutateAsync({
             categoryId: editing.record.id,
-            patch: { name: values.name.trim(), kind: values.kind },
+            patch: { name: values.name.trim(), kind: values.kind, icon: values.icon },
           })
         } else {
           const category = await createCategoryMutation.mutateAsync({
             name: values.name.trim(),
             kind: values.kind ?? 'cleaning',
+            icon: values.icon,
             sort_order: 0,
             is_active: true,
           })
@@ -110,62 +105,73 @@ export function RefCreateSheet({
     : isEditing
       ? 'Edytuj kategorię'
       : 'Dodaj kategorię'
-  return <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose}>
-        <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
-          <label className="field">
-            <span>Nazwa</span>
-            <input
-              autoComplete="off"
-              placeholder={isRoom ? 'np. Kuchnia' : 'np. Pranie'}
-              maxLength={120}
-              aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? 'ref-name-error' : undefined}
-              {...register('name')}
-            />
-            {errors.name ? <span id="ref-name-error" className="field-error">{errors.name.message}</span> : null}
-          </label>
-
-          {isRoom ? null : (
-            <label className="field">
-              <span>Rodzaj</span>
-              <select {...register('kind')}>
-                {(Object.keys(categoryKindLabels) as Array<TaskCategory['kind']>).map((value) => (
-                  <option key={value} value={value}>
-                    {categoryKindLabels[value]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {isRoom ? (
-            <fieldset className="icon-picker">
-              <legend>Ikona pomieszczenia</legend>
-              <div className="icon-picker-grid">
-                {ROOM_ICONS.map((option) => (
-                  <label key={option.value || 'none'} className="icon-picker-option">
-                    <input type="radio" value={option.value} {...register('icon')} />
-                    <span>{option.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+  return (
+    <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose}>
+      <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
+        <label className="field">
+          <span>Nazwa</span>
+          <input
+            autoComplete="off"
+            placeholder={isRoom ? 'np. Kuchnia' : 'np. Pranie'}
+            maxLength={120}
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? 'ref-name-error' : undefined}
+            {...register('name')}
+          />
+          {errors.name ? (
+            <span id="ref-name-error" className="field-error">
+              {errors.name.message}
+            </span>
           ) : null}
+        </label>
 
-          {errors.root?.server?.message && (
-            <p className="form-error" role="alert">{errors.root.server.message}</p>
-          )}
-          <div className="sheet-actions">
-            <button className="primary-button" type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? 'Zapisywanie…'
-                : isEditing
-                  ? 'Zapisz zmiany'
-                  : isRoom
-                    ? 'Dodaj pomieszczenie'
-                    : 'Dodaj kategorię'}
-            </button>
+        {isRoom ? null : (
+          <label className="field">
+            <span>Rodzaj</span>
+            <select disabled={editing?.type === 'category' && editing.record.builtin} {...register('kind')}>
+              {(Object.keys(categoryKindLabels) as Array<TaskCategory['kind']>).map((value) => (
+                <option key={value} value={value}>
+                  {categoryKindLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <fieldset className="icon-picker">
+          <legend>Ikona</legend>
+          <div className="icon-picker-grid">
+            {ROOM_ICONS.map((option) => (
+              <label key={option.value || 'none'} className="icon-picker-option">
+                <input
+                  aria-label={option.value || 'Brak ikony'}
+                  type="radio"
+                  value={option.value}
+                  {...register('icon')}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
           </div>
-        </form>
+        </fieldset>
+
+        {errors.root?.server?.message && (
+          <p className="form-error" role="alert">
+            {errors.root.server.message}
+          </p>
+        )}
+        <div className="sheet-actions">
+          <button className="primary-button" type="submit" disabled={isSubmitting}>
+            {isSubmitting
+              ? 'Zapisywanie…'
+              : isEditing
+                ? 'Zapisz zmiany'
+                : isRoom
+                  ? 'Dodaj pomieszczenie'
+                  : 'Dodaj kategorię'}
+          </button>
+        </div>
+      </form>
     </Dialog>
+  )
 }

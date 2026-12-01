@@ -4,17 +4,13 @@ import { useTasks, type Room } from '../lib/tasks'
 import { useTaskLogs } from '../lib/taskLogs'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import { buildTaskStatusMap, getTodayLogId } from '../lib/taskStatus'
-import {
-  getRecommendedTasks,
-  buildRoomBacklog,
-  type RecommendationMode,
-} from '../lib/recommendations'
+import { useRecommendations } from '../lib/recommendations'
 import {
   getRoomStatusSummary,
   describeRoomActivity,
   ROOM_STATUS_LABELS,
 } from '../lib/roomStatus'
-import { formatPoints, getWeekDateRange, filterLogsThisWeek, sumPoints } from '../lib/weekScore'
+import { formatPoints } from '../lib/weekScore'
 import { TaskSearchBox } from '../components/TaskSearchBox'
 
 interface RoomsViewProps {
@@ -27,12 +23,12 @@ interface RoomsViewProps {
 export function RoomsView({ householdId, userId, onNavigate }: RoomsViewProps) {
   const tasksQuery = useTasks(householdId)
   const logsQuery = useTaskLogs(householdId, {})
-  const complete = useCompleteTask(householdId, userId)
+  const complete = useCompleteTask()
+  const suggestions = useRecommendations(true)
 
-  const tasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks, logs), [tasks, logs])
-  const roomBacklog = useMemo(() => buildRoomBacklog(tasks, statusMap), [tasks, statusMap])
+  const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
+  const logs = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
+  const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
   const rooms = useMemo(() => {
     const seen = new Map<string, Room>()
     for (const t of tasks) {
@@ -47,39 +43,17 @@ export function RoomsView({ householdId, userId, onNavigate }: RoomsViewProps) {
     [rooms, tasks, statusMap, logs],
   )
 
-  const weekRange = useMemo(() => getWeekDateRange(), [])
-  const currentPoints = useMemo(
-    () => sumPoints(filterLogsThisWeek(logs)),
-    [logs],
-  )
-  const recommendations = useMemo(
-    () =>
-      getRecommendedTasks(
-        tasks,
-        statusMap,
-        logs,
-        {
-          weekStart: weekRange.dateFrom,
-          goalTarget: 0,
-          currentPoints,
-          roomBacklog,
-          doneTodayTaskIds: new Set(),
-        },
-        'fifteen_minutes' as RecommendationMode,
-        100,
-      ),
-    [tasks, statusMap, logs, weekRange.dateFrom, currentPoints, roomBacklog],
-  )
+  const recommendations = suggestions.data ?? []
 
-  if (tasksQuery.isLoading || logsQuery.isLoading) {
+  if (tasksQuery.isLoading || logsQuery.isLoading || suggestions.isLoading) {
     return <p className="catalog-status">Ładowanie pomieszczeń…</p>
   }
-  if (tasksQuery.isError || logsQuery.isError) {
+  if (tasksQuery.isError || logsQuery.isError || suggestions.isError) {
     return <p className="form-error">Nie udało się pobrać danych.</p>
   }
 
   const handleUndo = (task: { id: string; name: string }) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 

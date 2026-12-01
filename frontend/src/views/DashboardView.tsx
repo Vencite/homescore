@@ -1,16 +1,11 @@
 import { useMemo } from 'react'
-import { getWeekDateRange, filterLogsThisWeek, sumPoints, goalProgress } from '../lib/weekScore'
+import { goalProgress, useScores } from '../lib/weekScore'
 import { useTasks } from '../lib/tasks'
 import type { Room } from '../lib/tasks'
 import { useTaskLogs } from '../lib/taskLogs'
-import { useWeeklyGoal } from '../lib/weeklyGoals'
 import { useCompleteTask } from '../lib/useCompleteTask'
 import { buildTaskStatusMap, getTodayLogId } from '../lib/taskStatus'
-import {
-  getRecommendedTasks,
-  buildRoomBacklog,
-  type RecommendationMode,
-} from '../lib/recommendations'
+import { useRecommendations } from '../lib/recommendations'
 import {
   getRoomStatusSummary,
   countRoomStatuses,
@@ -32,24 +27,16 @@ interface DashboardViewProps {
 }
 
 export function DashboardView({ householdId, userId, onNavigate }: DashboardViewProps) {
-  const weekRange = useMemo(() => getWeekDateRange(), [])
   const tasksQuery = useTasks(householdId)
   const logsQuery = useTaskLogs(householdId, {})
-  const goalQuery = useWeeklyGoal(householdId, weekRange.dateFrom)
-  const complete = useCompleteTask(householdId, userId)
+  const scores = useScores()
+  const suggestions = useRecommendations()
+  const complete = useCompleteTask()
 
-  const tasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
-  const goal = goalQuery.data
-
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks, logs), [tasks, logs])
-  const roomBacklog = useMemo(() => buildRoomBacklog(tasks, statusMap), [tasks, statusMap])
-  const logsThisWeek = useMemo(() => filterLogsThisWeek(logs), [logs])
-  const currentPoints = useMemo(() => sumPoints(logsThisWeek), [logsThisWeek])
-  const progress = useMemo(
-    () => goalProgress(currentPoints, goal?.target_points ?? 0),
-    [currentPoints, goal?.target_points],
-  )
+  const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
+  const logs = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
+  const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
+  const progress = goalProgress(scores.data?.week.points ?? 0, scores.data?.target ?? 0)
 
   const rooms = useMemo(() => {
     const seen = new Map<string, Room>()
@@ -71,28 +58,7 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
     return m
   }, [rooms])
 
-  const todayDoneIds = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10)
-    const ids = new Set<string>()
-    for (const l of logs) if (l.completed_at?.startsWith(today)) ids.add(l.task)
-    return ids
-  }, [logs])
-
-  const recContext = useMemo(
-    () => ({
-      weekStart: weekRange.dateFrom,
-      goalTarget: goal?.target_points ?? 0,
-      currentPoints,
-      roomBacklog,
-      doneTodayTaskIds: todayDoneIds,
-    }),
-    [weekRange.dateFrom, goal?.target_points, currentPoints, roomBacklog, todayDoneIds],
-  )
-
-  const recommendations = useMemo(
-    () => getRecommendedTasks(tasks, statusMap, logs, recContext, 'fifteen_minutes' as RecommendationMode, 50),
-    [tasks, statusMap, logs, recContext],
-  )
+  const recommendations = suggestions.data?.slice(0, 50) ?? []
   const overdueCount = useMemo(
     () =>
       tasks.filter((t) => {
@@ -102,11 +68,11 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
     [tasks, statusMap],
   )
 
-  const isLoading = tasksQuery.isLoading || logsQuery.isLoading
-  const isError = tasksQuery.isError || logsQuery.isError
+  const isLoading = tasksQuery.isLoading || logsQuery.isLoading || suggestions.isLoading || scores.isLoading
+  const isError = tasksQuery.isError || logsQuery.isError || suggestions.isError || scores.isError
 
   const handleUndo = (task: { id: string; name: string }) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 
@@ -176,7 +142,7 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
         />
         <WeeklyGoalWidget
           progress={progress}
-          hasGoal={Boolean(goal)}
+          hasGoal={scores.data?.target != null}
           onSetGoal={() => onNavigate('/tydzien')}
           onMore={() => onNavigate('/tydzien')}
         />

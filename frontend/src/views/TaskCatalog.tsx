@@ -11,7 +11,6 @@ import {
   type Task,
   type TaskType,
 } from '../lib/tasks'
-import { useTaskLogs } from '../lib/taskLogs'
 import {
   buildTaskStatusMap,
   describeLastDone,
@@ -22,7 +21,6 @@ import { RefCreateSheet } from './RefCreateSheet'
 
 type TaskCatalogProps = {
   householdId: string
-  userId: string
   isDesktop: boolean
 }
 
@@ -30,7 +28,7 @@ type TaskFilter = '' | TaskType
 type RefKind = 'room' | 'category'
 type StatusFilter = '' | TaskStatus
 
-export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps) {
+export function TaskCatalog({ householdId, isDesktop }: TaskCatalogProps) {
   const [search, setSearch] = useState('')
   const [roomFilter, setRoomFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
@@ -43,19 +41,17 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
   const [reopenTaskAfterRef, setReopenTaskAfterRef] = useState(false)
 
   const tasksQuery = useTasks(householdId, true)
-  const logsQuery = useTaskLogs(householdId, {})
   const roomsQuery = useRooms(householdId)
   const categoriesQuery = useCategories(householdId)
   const toggleMutation = useToggleTaskActive(householdId)
 
-  const rooms = roomsQuery.data ?? []
-  const categories = categoriesQuery.data ?? []
-  const allTasks = tasksQuery.data ?? []
-  const logs = logsQuery.data ?? []
+  const rooms = useMemo(() => roomsQuery.data ?? [], [roomsQuery.data])
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const allTasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
 
   const statusMap = useMemo(
-    () => buildTaskStatusMap(allTasks, logs),
-    [allTasks, logs],
+    () => buildTaskStatusMap(allTasks),
+    [allTasks],
   )
 
   const roomNameById = useMemo(() => {
@@ -350,24 +346,25 @@ export function TaskCatalog({ householdId, userId, isDesktop }: TaskCatalogProps
         <p className="catalog-status">Wszystkie zadania są zarchiwizowane.</p>
       ) : null}
 
-      <TaskFormSheet
-        open={sheetOpen}
-        householdId={householdId}
-        userId={userId}
-        isDesktop={isDesktop}
-        task={editingTask}
-        onClose={closeSheet}
-        onRequestCreateRef={handleRequestCreateRef}
-      />
+      {sheetOpen && (
+        <TaskFormSheet
+          householdId={householdId}
+          isDesktop={isDesktop}
+          task={editingTask}
+          onClose={closeSheet}
+          onRequestCreateRef={handleRequestCreateRef}
+        />
+      )}
 
-      <RefCreateSheet
-        open={refSheet !== null}
-        kind={refSheet ?? 'room'}
-        householdId={householdId}
-        isDesktop={isDesktop}
-        onClose={closeRefSheet}
-        onCreated={handleRefCreated}
-      />
+      {refSheet && (
+        <RefCreateSheet
+          kind={refSheet}
+          householdId={householdId}
+          isDesktop={isDesktop}
+          onClose={closeRefSheet}
+          onCreated={handleRefCreated}
+        />
+      )}
     </div>
   )
 }

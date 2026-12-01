@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { errorMessage } from '../lib/api'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
@@ -25,7 +26,6 @@ type RefFormValues = z.infer<typeof refSchema>
 type RefEdit = { type: 'room'; record: Room } | { type: 'category'; record: TaskCategory }
 
 type RefCreateSheetProps = {
-  open: boolean
   kind: 'room' | 'category'
   householdId: string
   isDesktop: boolean
@@ -35,7 +35,6 @@ type RefCreateSheetProps = {
 }
 
 export function RefCreateSheet({
-  open,
   kind,
   householdId,
   isDesktop,
@@ -54,72 +53,63 @@ export function RefCreateSheet({
   const {
     register,
     handleSubmit,
-    reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RefFormValues>({
     resolver: standardSchemaResolver(refSchema),
-    defaultValues: { name: '', kind: 'cleaning', icon: '' },
+    defaultValues: {
+      name: editing?.record.name ?? '',
+      kind: editing?.type === 'category' ? editing.record.kind : 'cleaning',
+      icon: editing?.type === 'room' ? editing.record.icon ?? '' : '',
+    },
   })
 
   useEffect(() => {
-    if (!open) return
-    if (editing) {
-      reset({
-        name: editing.record.name,
-        kind: editing.type === 'category' ? editing.record.kind : 'cleaning',
-        icon: editing.type === 'room' ? editing.record.icon ?? '' : '',
-      })
-    } else {
-      reset({ name: '', kind: 'cleaning', icon: '' })
-    }
-  }, [open, editing, reset])
-
-  useEffect(() => {
-    if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  if (!open) return null
+  }, [onClose])
 
   const isEditing = Boolean(editing)
 
   const onSubmit = async (values: RefFormValues) => {
-    if (isRoom) {
-      if (editing?.type === 'room') {
-        await updateRoomMutation.mutateAsync({
-          roomId: editing.record.id,
-          patch: { name: values.name.trim(), icon: values.icon || '' },
-        })
+    try {
+      if (isRoom) {
+        if (editing?.type === 'room') {
+          await updateRoomMutation.mutateAsync({
+            roomId: editing.record.id,
+            patch: { name: values.name.trim(), icon: values.icon || '' },
+          })
+        } else {
+          const room = await createRoomMutation.mutateAsync({
+            name: values.name.trim(),
+            icon: values.icon || '',
+            sort_order: 0,
+            is_active: true,
+          })
+          onCreated?.(room.id)
+        }
       } else {
-        const room = await createRoomMutation.mutateAsync({
-          household: householdId,
-          name: values.name.trim(),
-          icon: values.icon || '',
-          sort_order: 0,
-          is_active: true,
-        })
-        onCreated?.(room.id)
+        if (editing?.type === 'category') {
+          await updateCategoryMutation.mutateAsync({
+            categoryId: editing.record.id,
+            patch: { name: values.name.trim(), kind: values.kind },
+          })
+        } else {
+          const category = await createCategoryMutation.mutateAsync({
+            name: values.name.trim(),
+            kind: values.kind ?? 'cleaning',
+            sort_order: 0,
+            is_active: true,
+          })
+          onCreated?.(category.id)
+        }
       }
-    } else {
-      if (editing?.type === 'category') {
-        await updateCategoryMutation.mutateAsync({
-          categoryId: editing.record.id,
-          patch: { name: values.name.trim(), kind: values.kind },
-        })
-      } else {
-        const category = await createCategoryMutation.mutateAsync({
-          household: householdId,
-          name: values.name.trim(),
-          kind: values.kind ?? 'cleaning',
-          sort_order: 0,
-          is_active: true,
-        })
-        onCreated?.(category.id)
-      }
+    } catch (error) {
+      setError('root.server', { message: errorMessage(error, 'Nie udało się zapisać zmian.') })
+      return
     }
     onClose()
   }
@@ -201,6 +191,9 @@ export function RefCreateSheet({
               : 'Kategoria będzie dostępna od razu w formularzu zadania.'}
           </p>
 
+          {errors.root?.server?.message && (
+            <p className="form-error" role="alert">{errors.root.server.message}</p>
+          )}
           <div className="sheet-actions">
             <button className="text-button" type="button" onClick={onClose}>
               Anuluj

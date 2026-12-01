@@ -1,22 +1,23 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
-import type { RecordModel } from 'pocketbase'
-import { pb } from './pocketbase'
+import { api } from './api'
 import type { Task, Room, TaskCategory } from './tasks'
 import type { AuthUser } from './homescore'
 
-export type TaskLog = RecordModel & {
-  household: string
+export type TaskLog = {
+  id: string
   task: string
   user: string
   completed_at: string
+  is_today: boolean
+  is_mine: boolean
   points_snapshot: number
   task_name_snapshot: string
   note?: string
   expand?: {
-    task?: Task & {
+    task?: Pick<Task, 'id' | 'name' | 'room' | 'category'> & {
       expand?: {
-        room?: Room
-        category?: TaskCategory
+        room?: Pick<Room, 'id' | 'name' | 'icon'>
+        category?: Pick<TaskCategory, 'id' | 'name' | 'kind'>
       }
     }
     user?: AuthUser
@@ -24,12 +25,8 @@ export type TaskLog = RecordModel & {
 }
 
 export type TaskLogInput = {
-  household: string
   task: string
-  user: string
-  completed_at: string
-  points_snapshot: number
-  task_name_snapshot: string
+  completed_at?: string
   note?: string
 }
 
@@ -41,7 +38,8 @@ export type TaskLogFilters = {
   dateTo?: string
 }
 
-export type HouseholdMemberUser = RecordModel & {
+export type HouseholdMemberUser = {
+  id: string
   household: string
   user: string
   role: 'owner' | 'member'
@@ -51,49 +49,24 @@ export type HouseholdMemberUser = RecordModel & {
   }
 }
 
-export async function listTaskLogs(
-  householdId: string,
-  filters: TaskLogFilters = {},
-): Promise<TaskLog[]> {
-  const parts: string[] = [pb.filter('household = {:householdId}', { householdId })]
-  if (filters.user) parts.push(pb.filter('user = {:user}', { user: filters.user }))
-  if (filters.task) parts.push(pb.filter('task = {:task}', { task: filters.task }))
-  if (filters.room) parts.push(pb.filter('task.room = {:room}', { room: filters.room }))
-  if (filters.dateFrom) {
-    parts.push(
-      pb.filter('completed_at >= {:from}', {
-        from: new Date(`${filters.dateFrom}T00:00:00.000Z`),
-      }),
-    )
+export function listTaskLogs(filters: TaskLogFilters = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) query.set(key, value)
   }
-  if (filters.dateTo) {
-    parts.push(
-      pb.filter('completed_at <= {:to}', {
-        to: new Date(`${filters.dateTo}T23:59:59.999Z`),
-      }),
-    )
-  }
-  return pb.collection('task_logs').getFullList<TaskLog>({
-    filter: parts.join(' && '),
-    expand: 'task.room,task.category,user',
-    sort: '-completed_at,-created',
-  })
+  return api<TaskLog[]>('/completions?' + query)
 }
 
-export async function createTaskLog(input: TaskLogInput): Promise<TaskLog> {
-  return pb.collection('task_logs').create<TaskLog>(input)
+export function createTaskLog(input: TaskLogInput) {
+  return api<TaskLog>('/completions', 'POST', input)
 }
 
-export async function deleteTaskLog(id: string): Promise<void> {
-  await pb.collection('task_logs').delete(id)
+export function deleteTaskLog(id: string) {
+  return api('/completions/' + encodeURIComponent(id), 'DELETE')
 }
 
-export async function listHouseholdMembers(householdId: string): Promise<HouseholdMemberUser[]> {
-  return pb.collection('household_members').getFullList<HouseholdMemberUser>({
-    filter: pb.filter('household = {:householdId} && active = true', { householdId }),
-    expand: 'user',
-    sort: 'created',
-  })
+function listHouseholdMembers() {
+  return api<HouseholdMemberUser[]>('/members')
 }
 
 export const taskLogsKeys = {
@@ -110,7 +83,7 @@ export function useTaskLogs(
 ) {
   return useQuery({
     queryKey: taskLogsKeys.list(householdId, filters),
-    queryFn: () => listTaskLogs(householdId, filters),
+    queryFn: () => listTaskLogs(filters),
     enabled: Boolean(householdId),
     ...options,
   })
@@ -122,6 +95,9 @@ export function useCreateTaskLog() {
     mutationFn: (input: TaskLogInput) => createTaskLog(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: taskLogsKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['scores'] })
     },
   })
 }
@@ -132,6 +108,9 @@ export function useDeleteTaskLog() {
     mutationFn: (id: string) => deleteTaskLog(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: taskLogsKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['scores'] })
     },
   })
 }
@@ -139,7 +118,7 @@ export function useDeleteTaskLog() {
 export function useHouseholdMembers(householdId: string) {
   return useQuery({
     queryKey: taskLogsKeys.members(householdId),
-    queryFn: () => listHouseholdMembers(householdId),
+    queryFn: listHouseholdMembers,
     enabled: Boolean(householdId),
   })
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { format, parse, subDays } from 'date-fns'
+import { format, parseISO, subDays } from 'date-fns'
 import { History, Trash2, X } from 'lucide-react'
 import { useRooms, useTasks } from '../lib/tasks'
 import {
@@ -10,6 +10,8 @@ import {
 } from '../lib/taskLogs'
 import { UserAvatar } from '../components/UserAvatar'
 import { getUserDisplayName } from '../lib/userDisplay'
+import { useScores } from '../lib/weekScore'
+import { errorMessage } from '../lib/api'
 
 type HistoryViewProps = {
   householdId: string
@@ -34,20 +36,11 @@ const emptyFilters: Filters = {
   dateTo: '',
 }
 
-function formatCompletedAt(value: string): string {
-  const datePart = value.slice(0, 10)
-  try {
-    const parsed = parse(datePart, 'yyyy-MM-dd', new Date())
-    return format(parsed, 'dd.MM.yyyy')
-  } catch {
-    return datePart
-  }
-}
-
 export function HistoryView({ householdId, userId, isDesktop, onNavigate }: HistoryViewProps) {
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [pendingDelete, setPendingDelete] = useState<TaskLog | null>(null)
 
+  const today = useScores().data?.today
   const logsQuery = useTaskLogs(householdId, filters)
   const membersQuery = useHouseholdMembers(householdId)
   const tasksQuery = useTasks(householdId, true)
@@ -64,10 +57,11 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
   }, [filters])
 
   const applyPreset = (days: number) => {
+    if (!today) return
     setFilters((prev) => ({
       ...prev,
-      dateFrom: format(subDays(new Date(), days), 'yyyy-MM-dd'),
-      dateTo: format(new Date(), 'yyyy-MM-dd'),
+      dateFrom: format(subDays(parseISO(today), days), 'yyyy-MM-dd'),
+      dateTo: today,
     }))
   }
 
@@ -75,8 +69,12 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
 
   const confirmDelete = async () => {
     if (!pendingDelete) return
-    await deleteMutation.mutateAsync(pendingDelete.id)
-    setPendingDelete(null)
+    try {
+      await deleteMutation.mutateAsync(pendingDelete.id)
+      setPendingDelete(null)
+    } catch {
+      // The confirmation remains open so the user can retry.
+    }
   }
 
   return (
@@ -149,10 +147,10 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
         </label>
 
         <div className="history-presets">
-          <button className="preset-chip" type="button" onClick={() => applyPreset(7)}>
+          <button className="preset-chip" type="button" disabled={!today} onClick={() => applyPreset(7)}>
             Ostatnie 7 dni
           </button>
-          <button className="preset-chip" type="button" onClick={() => applyPreset(30)}>
+          <button className="preset-chip" type="button" disabled={!today} onClick={() => applyPreset(30)}>
             Ostatnie 30 dni
           </button>
           {hasFilters ? (
@@ -196,7 +194,7 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
                   <ul className="task-meta">
                     <li>{executorLabel}</li>
                     <li aria-hidden="true">·</li>
-                    <li>{formatCompletedAt(log.completed_at)}</li>
+                    <li>{format(parseISO(log.completed_at), 'dd.MM.yyyy')}</li>
                     {roomName ? (
                       <>
                         <li aria-hidden="true">·</li>
@@ -220,7 +218,10 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
                       type="button"
                       aria-label="Usuń wpis z historii"
                       title="Usuń wpis"
-                      onClick={() => setPendingDelete(log)}
+                      onClick={() => {
+                        deleteMutation.reset()
+                        setPendingDelete(log)
+                      }}
                     >
                       <Trash2 aria-hidden="true" />
                     </button>
@@ -258,6 +259,9 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
                 Wpis <strong>{pendingDelete.task_name_snapshot}</strong> zostanie trwale usunięty
                 z historii. Tego działania nie można cofnąć.
               </p>
+              {deleteMutation.isError && <p className="form-error" role="alert">
+                {errorMessage(deleteMutation.error, 'Nie udało się usunąć wykonania.')}
+              </p>}
               <div className="sheet-actions">
                 <button
                   className="text-button"

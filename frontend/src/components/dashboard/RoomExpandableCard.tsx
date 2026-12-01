@@ -156,6 +156,7 @@ function RoomSlice({
       <ul className="widget-list">
         {items.map((it) => {
           const todayLogId = getTodayLogId(it.task.id, logs)
+          const ownLogId = getTodayLogId(it.task.id, logs, true)
           return (
             <li key={it.id} className="widget-task-row">
               <div className="widget-task-main">
@@ -171,9 +172,9 @@ function RoomSlice({
                 variant="icon"
                 done={Boolean(todayLogId)}
                 pending={pendingId === it.task.id}
-                undoPending={undoPendingId === todayLogId}
+                undoPending={undoPendingId === ownLogId}
                 onDone={onComplete}
-                onUndo={onUndo}
+                onUndo={ownLogId ? onUndo : undefined}
               />
             </li>
           )

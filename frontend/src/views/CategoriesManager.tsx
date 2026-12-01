@@ -71,7 +71,7 @@ export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerP
       ) : (
         <ul className="task-list" aria-label="Lista kategorii">
           {categories.map((category) => {
-            const isGlobal = !category.household
+            const isGlobal = category.builtin
             return (
               <li
                 key={category.id}
@@ -84,7 +84,7 @@ export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerP
                   </div>
                   <ul className="task-meta">
                     {isGlobal ? (
-                      <li className="ref-global">Współdzielona</li>
+                      <li className="ref-global">Domyślna</li>
                     ) : (
                       <li>{category.is_active ? 'Aktywna' : 'Wyłączona'}</li>
                     )}
@@ -119,14 +119,15 @@ export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerP
         </ul>
       )}
 
-      <RefCreateSheet
-        open={sheetOpen}
-        kind="category"
-        householdId={householdId}
-        isDesktop={isDesktop}
-        onClose={closeSheet}
-        editing={editing ? { type: 'category', record: editing } : null}
-      />
+      {sheetOpen && (
+        <RefCreateSheet
+          kind="category"
+          householdId={householdId}
+          isDesktop={isDesktop}
+          onClose={closeSheet}
+          editing={editing ? { type: 'category', record: editing } : null}
+        />
+      )}
     </div>
   )
 }

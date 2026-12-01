@@ -1,0 +1,288 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"net/mail"
+	"strings"
+	"sync"
+	"time"
+
+	"homescore/internal/web"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+const cookieName = "homescore_session"
+const passwordCost = 12
+
+type Service struct {
+	DB            *sql.DB
+	SecureCookies bool
+
+	loginMutex sync.Mutex
+	loginAfter time.Time
+}
+
+type User struct {
+	ID     string `json:"id"`
+	Email  string `json:"email"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar,omitempty"`
+	Role   string `json:"role"`
+}
+
+type credentials struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Remember bool   `json:"remember"`
+}
+
+type accountInput struct {
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	Name      string `json:"name"`
+	Household string `json:"household"`
+}
+
+func (s *Service) Register(mux *http.ServeMux) {
+	mux.Handle("GET /api/session", web.Handler(s.session))
+	mux.Handle("POST /api/setup", web.Handler(s.setup))
+	mux.Handle("POST /api/login", web.Handler(s.login))
+	mux.Handle("POST /api/logout", web.Handler(s.logout))
+	mux.Handle("GET /api/members", s.Require(s.members))
+	mux.Handle("POST /api/members", s.Require(s.addMember))
+	mux.Handle("PATCH /api/profile", s.Require(s.profile))
+	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.avatar)
+}
+
+var unauthorized = web.Error{Status: http.StatusUnauthorized, Message: "Zaloguj się, aby kontynuować."}
+
+type userKey struct{}
+
+func Current(r *http.Request) User { return r.Context().Value(userKey{}).(User) }
+
+func (s *Service) Require(handler web.Handler) http.Handler {
+	return web.Handler(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		user, err := s.authenticate(r)
+		if err != nil {
+			return nil, err
+		}
+		return handler(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+	})
+}
+
+func cookieHash(r *http.Request) ([]byte, bool) {
+	cookie, err := r.Cookie(cookieName)
+	if err != nil || len(cookie.Value) != 64 {
+		return nil, false
+	}
+	digest := sha256.Sum256([]byte(cookie.Value))
+	return digest[:], true
+}
+
+func (s *Service) authenticate(r *http.Request) (User, error) {
+	hash, ok := cookieHash(r)
+	if !ok {
+		return User{}, unauthorized
+	}
+	var user User
+	err := s.DB.QueryRowContext(r.Context(), `
+		SELECT u.id, u.email, u.name, COALESCE(u.avatar_version,''), u.role
+		FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?`,
+		hash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, unauthorized
+	}
+	return user, err
+}
+
+func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
+	user, err := s.authenticate(r)
+	if errors.Is(err, unauthorized) {
+		var setup bool
+		err := s.DB.QueryRowContext(r.Context(), "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&setup)
+		return map[string]bool{"needsSetup": setup}, err
+	}
+	if err != nil {
+		return nil, err
+	}
+	var household string
+	if err := s.DB.QueryRowContext(r.Context(), "SELECT name FROM households WHERE id='home'").Scan(&household); err != nil {
+		return nil, err
+	}
+	return map[string]any{"user": user, "household": map[string]string{"id": "home", "name": household}}, nil
+}
+
+func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
+	var input accountInput
+	if err := web.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	if !web.Text(input.Household, 120) {
+		return nil, web.BadRequest("Podaj nazwę gospodarstwa.")
+	}
+	closed := web.Error{Status: http.StatusConflict, Message: "Gospodarstwo zostało już skonfigurowane."}
+	var exists bool
+	if err := s.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM users)").Scan(&exists); err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, closed
+	}
+	user, hash, err := newAccount(input, "owner")
+	if err != nil {
+		return nil, err
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(r.Context(), "INSERT INTO households VALUES ('home', ?) ON CONFLICT DO NOTHING", strings.TrimSpace(input.Household))
+	if err != nil {
+		return nil, err
+	}
+	if count, err := result.RowsAffected(); err != nil || count == 0 {
+		if err != nil {
+			return nil, err
+		}
+		return nil, closed
+	}
+	if err := insertUser(r.Context(), tx, user, hash); err != nil {
+		return nil, err
+	}
+	cookie, err := s.createSession(r, tx, user.ID, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	http.SetCookie(w, cookie)
+	return user, nil
+}
+
+func newAccount(input accountInput, role string) (User, []byte, error) {
+	email := strings.ToLower(strings.TrimSpace(input.Email))
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || !web.Text(email, 254) {
+		return User{}, nil, web.BadRequest("Podaj poprawny adres email.")
+	}
+	if !web.Text(input.Name, 120) || len([]rune(input.Password)) < 12 || len(input.Password) > 72 {
+		return User{}, nil, web.BadRequest("Podaj imię i hasło o długości co najmniej 12 znaków i maksymalnie 72 bajtów.")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), passwordCost)
+	return User{ID: rand.Text(), Email: email, Name: strings.TrimSpace(input.Name), Role: role}, hash, err
+}
+
+type executor interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func insertUser(ctx context.Context, db executor, user User, hash []byte) error {
+	_, err := db.ExecContext(ctx, "INSERT INTO users (id,household,role,email,name,password_hash) VALUES (?,'home',?,?,?,?)", user.ID, user.Role, user.Email, user.Name, hash)
+	return err
+}
+
+func (s *Service) cookie(r *http.Request, token string, maxAge int) *http.Cookie {
+	return &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: maxAge}
+}
+
+func (s *Service) createSession(r *http.Request, db executor, userID string, remember bool) (*http.Cookie, error) {
+	token := hex.EncodeToString(randBytes())
+	digest := sha256.Sum256([]byte(token))
+	duration := 12 * time.Hour
+	var maxAge int
+	if remember {
+		duration = 30 * 24 * time.Hour
+		maxAge = int(duration.Seconds())
+	}
+	now := time.Now()
+	if _, err := db.ExecContext(r.Context(), "DELETE FROM sessions WHERE expires<=?", now.Unix()); err != nil {
+		return nil, err
+	}
+	_, err := db.ExecContext(r.Context(), "INSERT INTO sessions VALUES (?,?,?)", digest[:], userID, now.Add(duration).Unix())
+	return s.cookie(r, token, maxAge), err
+}
+
+func randBytes() []byte {
+	token := make([]byte, 32)
+	rand.Read(token)
+	return token
+}
+
+func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
+	var input credentials
+	if err := web.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	invalid := web.Error{Status: http.StatusUnauthorized, Message: "Sprawdź email i hasło."}
+	if len(input.Password) > 72 || !web.Text(input.Email, 254) {
+		return nil, invalid
+	}
+	if !s.allowLogin(time.Now()) {
+		return nil, web.Error{Status: http.StatusTooManyRequests, Message: "Zbyt wiele prób logowania. Spróbuj za chwilę."}
+	}
+	var id string
+	var hash []byte
+	err := s.DB.QueryRowContext(r.Context(), "SELECT id,password_hash FROM users WHERE email=?", strings.ToLower(strings.TrimSpace(input.Email))).Scan(&id, &hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		// Match the cost of checking an existing account.
+		hash = []byte("$2a$12$4r6DaWzYZ44ndWzTBrUsEeE.5LYWylsye6S70fw7qrPa7bn5D6fBq")
+	} else if err != nil {
+		return nil, err
+	}
+	if bcrypt.CompareHashAndPassword(hash, []byte(input.Password)) != nil || id == "" {
+		return nil, invalid
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if previous, ok := cookieHash(r); ok {
+		if _, err := tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash=?", previous); err != nil {
+			return nil, err
+		}
+	}
+	cookie, err := s.createSession(r, tx, id, input.Remember)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	http.SetCookie(w, cookie)
+	return nil, nil
+}
+
+func (s *Service) allowLogin(now time.Time) bool {
+	s.loginMutex.Lock()
+	defer s.loginMutex.Unlock()
+	const interval = 3 * time.Second
+	next := now
+	if s.loginAfter.After(next) {
+		next = s.loginAfter
+	}
+	if next.Sub(now) >= 5*interval {
+		return false
+	}
+	s.loginAfter = next.Add(interval)
+	return true
+}
+
+func (s *Service) logout(w http.ResponseWriter, r *http.Request) (any, error) {
+	if hash, ok := cookieHash(r); ok {
+		if _, err := s.DB.ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash=?", hash); err != nil {
+			return nil, err
+		}
+	}
+	http.SetCookie(w, s.cookie(r, "", -1))
+	return nil, nil
+}

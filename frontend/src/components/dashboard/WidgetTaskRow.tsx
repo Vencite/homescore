@@ -30,6 +30,7 @@ export function WidgetTaskRow({
 }: WidgetTaskRowProps) {
   const p = points ?? task.points
   const todayLogId = getTodayLogId(task.id, logs)
+  const ownLogId = getTodayLogId(task.id, logs, true)
   const room = task.expand?.room
   return (
     <li className="widget-task-row">
@@ -49,9 +50,9 @@ export function WidgetTaskRow({
         variant="icon"
         done={Boolean(todayLogId)}
         pending={pendingId === task.id}
-        undoPending={undoPendingId === todayLogId}
+        undoPending={undoPendingId === ownLogId}
         onDone={onComplete}
-        onUndo={onUndo}
+        onUndo={ownLogId ? onUndo : undefined}
       />
     </li>
   )

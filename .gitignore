@@ -3,12 +3,17 @@
 node_modules/
 dist/
 coverage/
+.test-build/
 .vite/
 
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
+.data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 pocketbase/pb_data/
 pocketbase/pb_hooks/
 graphify-out/

@@ -1,5 +1,5 @@
 import { History } from 'lucide-react'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { formatPoints } from '../../lib/weekScore'
 import type { TaskLog } from '../../lib/taskLogs'
 
@@ -22,7 +22,7 @@ export function RecentActivityWidget({ logs, onMore }: Props) {
         <ul className="widget-list">
           {recent.map((log) => {
             const day = log.completed_at?.slice(0, 10) ?? ''
-            const pretty = day ? format(new Date(day), 'dd.MM') : ''
+            const pretty = day ? format(parseISO(day), 'dd.MM') : ''
             return (
               <li key={log.id} className="widget-activity-row">
                 <span className="widget-task-name">{log.task_name_snapshot}</span>

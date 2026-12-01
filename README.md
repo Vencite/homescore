@@ -1,49 +1,62 @@
 # HomeScore
 
-Prywatna aplikacja do dzielenia obowiązków domowych, zastępująca tygodniowy Google Sheets. Polski interfejs, wspólny katalog zadań, osobne wyniki domowników, historia i sugestie.
+Prywatna aplikacja dla dwóch domowników. Wspólny katalog obowiązków, historia wykonań, statystyki i sugestie zadań w polskim interfejsie.
 
-## Stan projektu
+## Uruchomienie
 
-Przed reaktywacją: React 19, TypeScript, Vite, Tailwind, TanStack Query i PocketBase. Istnieją widoki zadań, historii, tygodnia, pomieszczeń, statystyk oraz rekomendacji. Aktualny kod to prototyp, nie gotowe wydanie 0.1.0.
+Zainstaluj Docker z Compose v2. W katalogu repozytorium uruchom poniższe polecenie.
 
-## Kierunek 0.1.0
+```bash
+docker compose up -d --build
+```
 
-- Jeden samodzielny serwis w Dockerze: backend Go, SQLite w trwałym wolumenie i istniejący frontend React serwowany z tej samej aplikacji. Docelowo bez PocketBase i osobnego panelu bazy.
-- Pierwsze uruchomienie i dodawanie domowników z interfejsu aplikacji; żadnych ręcznych operacji w bazie.
-- Tydzień poniedziałek–niedziela, cel 20 pkt na osobę (konfigurowalny), osobno wynik ogólny i bez gotowania. Data wykonania niezależna od tygodnia rozliczeniowego.
-- Wspólny katalog zadań cyklicznych i na żądanie; wielokrotne wykonania dozwolone, gdy są potrzebne. Szybki zapis jednorazowych obowiązków z własną nazwą i punktacją, bez zaśmiecania katalogu.
-- Historia nie zmienia się po edycji katalogu. Sugestie deterministyczne według ostatniego wykonania, częstotliwości i potrzeb domu; bez LLM w logice biznesowej.
-- Import dotychczasowych danych z arkusza oraz proste, uwierzytelnione API dla Hermesa; aplikacja jest jedynym źródłem prawdy.
-- Minimalna liczba zależności, prosta struktura, mobile-first. Bez rozbudowanych frameworków, dodatkowych serwisów i zbędnych etapów planistycznych.
+Otwórz [HomeScore](http://127.0.0.1:8080). Przy pierwszym uruchomieniu podaj nazwę gospodarstwa i utwórz konto administratora. Drugie konto dodasz w **Ustawienia → Gospodarstwo**. Ekran logowania pojawia się po wylogowaniu lub wygaśnięciu sesji.
 
-Zakres prac i kryteria odbioru: [GitHub Issues](https://github.com/Vencite/homescore/issues). Nie utrzymujemy osobnej roadmapy ani kopii specyfikacji w repozytorium.
+Serwer obsługuje API i interfejs pod jednym adresem. Baza `homescore.sqlite` znajduje się w nazwanym wolumenie `homescore-data` pod `/data`. Ponowne uruchomienie lub aktualizacja kontenera zachowuje wolumen.
 
-## Obecne uruchomienie developerskie (przed zmianą backendu)
+Opcjonalne ustawienia są w [.env.example](.env.example). Domyślne wartości to `127.0.0.1:8080` i `Europe/Warsaw`. Przy dostępie z innych urządzeń udostępnij aplikację przez HTTPS i ustaw `HOMESCORE_SECURE_COOKIES=true`. Dokończ pierwszą konfigurację lokalnie przed udostępnieniem adresu innym urządzeniom.
 
-Wymagania: Docker Compose v2, Node.js, npm.
+## Kopia i odtworzenie
+
+Kopię można wykonać w trakcie pracy. Polecenie tworzy samodzielny, spójny plik SQLite z bieżącymi danymi. Kopia zawiera prywatne dane i skróty haseł domowników.
+
+```bash
+backup="homescore-$(date +%Y%m%d-%H%M%S).sqlite"
+docker compose exec -T homescore homescore backup "/data/$backup"
+(umask 077; docker compose cp "homescore:/data/$backup" "./$backup")
+```
+
+Odtworzenie wymaga pustego wolumenu i unieważnia sesje z kopii. Poniżej nowy projekt Compose dostaje własny wolumen. Podstaw ścieżkę do właściwej kopii w zmiennej `backup`.
+
+```bash
+docker compose -p homescore-restored run --rm --no-deps --build -T homescore restore - < "$backup"
+docker compose stop homescore
+docker compose -p homescore-restored up -d
+```
+
+Po zalogowaniu sprawdź historię i katalog zadań. Od tej pory komendy dla odtworzonej instancji uruchamiaj z `-p homescore-restored`. Powrót do poprzedniego wolumenu jest możliwy po zatrzymaniu odtworzonej instancji i ponownym uruchomieniu pierwotnego projektu.
+
+Jeżeli masz dane starego prototypu w `pocketbase/pb_data/`, zachowaj cały katalog wraz z plikami PocketBase. Ten format wymaga osobnego importu do nowej bazy.
+
+## Praca lokalna
+
+Do pracy lokalnej potrzebujesz Go 1.26, Node.js 24 i npm. Polecenie uruchamia Vite z odświeżaniem zmian w interfejsie i przebudowuje backend przy zmianach w Go lub migracjach. Dane deweloperskie trafiają domyślnie do `.data/`.
 
 ```bash
 ./dev.sh
-```
 
-Frontend: http://localhost:5173. PocketBase: http://localhost:8090; panel administracyjny: http://localhost:8090/_/. Obecny prototyp wymaga ręcznego utworzenia superusera i kont domowników w PocketBase; to ograniczenie ma zostać usunięte przed 0.1.0. Dane deweloperskie pozostają w nieśledzonym `pocketbase/pb_data/`. Nie usuwać ich bez kopii.
-
-```bash
-cd frontend
-npm ci
-npm run typecheck
-npm run lint
-npm run build
-cd ..
+(cd backend && go test ./... && go build ./...)
+(cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build)
 docker compose config
 ```
 
-## Struktura (obecnie)
+Lokalny interfejs jest dostępny pod [127.0.0.1:5173](http://127.0.0.1:5173). Vite przekazuje żądania `/api` do procesu Go na porcie `HOMESCORE_PORT`.
 
-- `frontend/` — interfejs, logika widoków i klient PocketBase.
-- `pocketbase/` — Dockerfile i wersjonowane migracje prototypu.
-- `dev.sh`, `docker-compose.yml` — lokalne uruchomienie.
+## Kod
 
-Weryfikujemy build, podstawowe przepływy użytkownika i krytyczne reguły punktowania, autoryzacji oraz importu. Nie tworzymy rozbudowanej infrastruktury testowej bez potrzeby. Workflow wydawniczy pozostaje bez zmian do czasu przygotowania 0.1.0.
+- `backend/cmd/homescore` uruchamia HTTP, składa moduły i serwuje build React.
+- `backend/internal/auth` odpowiada za gospodarstwo, konta, profil i unieważnialne sesje. `database` utrzymuje migracje SQL, backup i odtwarzanie.
+- `backend/internal/tasks` obsługuje katalog i liczy statusy zadań. `completions` zapisuje wykonania wraz z wartościami z katalogu w chwili zapisu. `scoring` liczy okresy i punktację, a `recommendations` szereguje sugestie. Interfejs pobiera te wyniki z uwierzytelnionego API.
+- `frontend/src/features` zawiera ustawienia, konfigurację kont i elementy widoku tygodnia. `views` składa ekrany, `components` udostępnia współdzielone elementy, a `lib/api.ts` wykonuje żądania JSON.
 
-Pliki instrukcji i planów agentów (`AGENTS.md`, `DESIGN-clay.md`, `.superpowers/`, `docs/plans/`, `docs/superpowers/`) są lokalne i ignorowane przez Git.
+Bieżący zakres prac jest opisany w [GitHub Issues](https://github.com/Vencite/homescore/issues).

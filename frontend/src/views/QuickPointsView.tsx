@@ -20,17 +20,16 @@ import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type QuickPointsViewProps = {
   householdId: string
-  userId: string
   onNavigate: (path: string) => void
 }
 
 const EMPTY_TASKS: Task[] = []
 const EMPTY_LOGS: TaskLog[] = []
 
-export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
+export function QuickPointsView({ householdId }: QuickPointsViewProps) {
   const tasksQuery = useTasks(householdId, false)
   const logsQuery = useTaskLogs(householdId, {})
-  const complete = useCompleteTask(householdId, userId)
+  const complete = useCompleteTask()
 
   const allTasks = tasksQuery.data ?? EMPTY_TASKS
   const logs = logsQuery.data ?? EMPTY_LOGS
@@ -39,8 +38,8 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
     [allTasks]
   )
   const statusMap = useMemo(
-    () => buildTaskStatusMap(quickTasks, logs),
-    [quickTasks, logs]
+    () => buildTaskStatusMap(quickTasks),
+    [quickTasks]
   )
   const sortedTasks = useMemo(
     () => sortTasksByUrgency(quickTasks, statusMap),
@@ -52,7 +51,7 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
   )
 
   const handleUndo = (task: Task) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 
@@ -105,9 +104,9 @@ export function QuickPointsView({ householdId, userId }: QuickPointsViewProps) {
                   task={task}
                   done={Boolean(task.todayLogId)}
                   pending={complete.pendingId === task.id}
-                  undoPending={complete.undoPendingId === task.todayLogId}
+                  undoPending={complete.undoPendingId === task.ownLogId}
                   onDone={complete.complete}
-                  onUndo={handleUndo}
+                  onUndo={task.ownLogId ? handleUndo : undefined}
                   meta={
                     <>
                       {statusInfo ? (

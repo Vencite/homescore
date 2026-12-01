@@ -1,71 +1,67 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FRONTEND_DIR="$ROOT_DIR/frontend"
-
-if [ -f "$ROOT_DIR/.env" ]; then
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$root/.env" ]; then
   set -a
-  # shellcheck disable=SC1091
-  . "$ROOT_DIR/.env"
+  source "$root/.env"
   set +a
 fi
 
-FRONTEND_PORT="${FRONTEND_PORT:-5173}"
-POCKETBASE_PORT="${POCKETBASE_PORT:-8090}"
-VITE_POCKETBASE_URL="${VITE_POCKETBASE_URL:-http://127.0.0.1:$POCKETBASE_PORT}"
-export VITE_POCKETBASE_URL
+export HOMESCORE_DATA_DIR="${HOMESCORE_DATA_DIR:-$root/.data}"
+export HOMESCORE_HOST=127.0.0.1
+export HOMESCORE_PORT="${HOMESCORE_PORT:-8080}"
+frontend_port="${FRONTEND_PORT:-5173}"
 
-need() {
-  if ! command -v "$1" >/dev/null 2>&1; then
-    echo "Brak wymaganego narzedzia: $1" >&2
-    exit 1
-  fi
-}
+if [ ! -x "$root/frontend/node_modules/.bin/vite" ]; then
+  npm --prefix "$root/frontend" ci
+fi
 
+build_dir="$(mktemp -d)"
+backend_pid=''
+frontend_pid=''
 cleanup() {
-  local exit_code=$?
-  trap - EXIT INT TERM
-  echo
-  echo "Stop HomeScore dev..."
-  docker compose down >/dev/null 2>&1 || true
-  exit "$exit_code"
+  trap - EXIT
+  if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; fi
+  if [ -n "$frontend_pid" ]; then kill "$frontend_pid" 2>/dev/null || true; fi
+  wait || true
+  rm -r -- "$build_dir"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+fingerprint() {
+  find "$root/backend" -type f \( -name '*.go' -o -name '*.sql' -o -name 'go.mod' -o -name 'go.sum' \) \
+    -exec cksum {} + | sort | cksum
 }
 
-need docker
-need node
-need npm
+build() {
+  (cd "$root/backend" && go build -o "$build_dir/homescore" ./cmd/homescore)
+}
 
-if ! docker compose version >/dev/null 2>&1; then
-  echo "Brak Docker Compose v2: wymagane 'docker compose'." >&2
-  exit 1
-fi
+start_backend() {
+  "$build_dir/homescore" &
+  backend_pid=$!
+}
 
-cd "$ROOT_DIR"
-trap cleanup EXIT INT TERM
+last="$(fingerprint)"
+build
+start_backend
+(cd "$root/frontend" && exec ./node_modules/.bin/vite --host 127.0.0.1 --port "$frontend_port" --strictPort) &
+frontend_pid=$!
 
-echo "Stop PocketBase..."
-docker compose down >/dev/null 2>&1 || true
+while kill -0 "$frontend_pid" && kill -0 "$backend_pid"; do
+  sleep 1
+  changed="$(fingerprint)"
+  if [ "$last" != "$changed" ]; then
+    last="$changed"
+    if build; then
+      kill "$backend_pid"
+      wait "$backend_pid" || true
+      start_backend
+    fi
+  fi
+done
 
-echo "Start PocketBase..."
-docker compose up -d pocketbase
-
-echo "PocketBase migrations..."
-docker compose exec -T pocketbase /pb/pocketbase migrate up
-
-if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
-  echo "Instalacja zaleznosci frontendu..."
-  (cd "$FRONTEND_DIR" && npm install)
-fi
-
-echo
-echo "HomeScore dev"
-echo "Frontend:         http://localhost:$FRONTEND_PORT"
-echo "PocketBase API:   http://localhost:$POCKETBASE_PORT/api/health"
-echo "PocketBase admin: http://localhost:$POCKETBASE_PORT/_/"
-echo
-echo "Ctrl+C zatrzymuje frontend i PocketBase"
-echo
-
-cd "$FRONTEND_DIR"
-npm run dev -- --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort
+if ! kill -0 "$frontend_pid"; then wait "$frontend_pid"; else wait "$backend_pid"; fi

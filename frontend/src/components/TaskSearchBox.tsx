@@ -33,7 +33,7 @@ export function TaskSearchBox({
 }: TaskSearchBoxProps) {
   const [filters, setFilters] = useState<TaskSearchFilters>(EMPTY_SEARCH_FILTERS)
   const active = isSearchActive(filters)
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks, logs), [tasks, logs])
+  const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
   const results = useMemo(() => filterTasks(tasks, filters), [tasks, filters])
 
   const popular = useMemo(() => {
@@ -114,6 +114,7 @@ export function TaskSearchBox({
           {shown.map((task) => {
             const info = statusMap.get(task.id)
             const todayLogId = getTodayLogId(task.id, logs)
+            const ownLogId = getTodayLogId(task.id, logs, true)
 
             return (
               <TaskListRow
@@ -121,9 +122,9 @@ export function TaskSearchBox({
                 task={task}
                 done={Boolean(todayLogId)}
                 pending={pendingId === task.id}
-                undoPending={undoPendingId === todayLogId}
+                undoPending={undoPendingId === ownLogId}
                 onDone={onComplete}
-                onUndo={onUndo}
+                onUndo={ownLogId ? onUndo : undefined}
                 meta={
                   <>
                     {info ? (

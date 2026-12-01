@@ -1,9 +1,9 @@
 import {
   Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid,
 } from 'recharts'
-import type { MonthSummary } from '../../lib/statistics'
+import type { DayPoint } from '../../lib/statistics'
 
-interface Props { data: MonthSummary['daily']; monthLabel: string }
+interface Props { data: DayPoint[]; monthLabel: string }
 
 export function MonthPointsChart({ data, monthLabel }: Props) {
   return (

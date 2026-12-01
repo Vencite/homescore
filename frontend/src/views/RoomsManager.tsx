@@ -106,14 +106,15 @@ export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
         </ul>
       )}
 
-      <RefCreateSheet
-        open={sheetOpen}
-        kind="room"
-        householdId={householdId}
-        isDesktop={isDesktop}
-        onClose={closeSheet}
-        editing={editing ? { type: 'room', record: editing } : null}
-      />
+      {sheetOpen && (
+        <RefCreateSheet
+          kind="room"
+          householdId={householdId}
+          isDesktop={isDesktop}
+          onClose={closeSheet}
+          editing={editing ? { type: 'room', record: editing } : null}
+        />
+      )}
     </div>
   )
 }

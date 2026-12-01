@@ -14,7 +14,6 @@ const NOW = new Date("2026-07-08T00:00:00Z");
 function mkTask(id: string, roomId: string, type: Task["task_type"], points = 1): Task {
   return {
     id,
-    household: "h",
     room: roomId,
     category: "c",
     name: id,
@@ -25,7 +24,8 @@ function mkTask(id: string, roomId: string, type: Task["task_type"], points = 1)
     counts_toward_weekly_goal: true,
     is_active: true,
     created_by: "u",
-  } as Task;
+    statusInfo: info("ok"),
+  };
 }
 function info(status: TaskStatusInfo["status"]): TaskStatusInfo {
   return {

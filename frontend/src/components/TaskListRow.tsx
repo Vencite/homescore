@@ -10,7 +10,7 @@ interface TaskListRowProps {
   pending: boolean
   undoPending: boolean
   onDone: (task: Task) => void
-  onUndo: (task: Task) => void
+  onUndo?: (task: Task) => void
   meta: ReactNode
 }
 

@@ -9,7 +9,7 @@ interface CompleteButtonProps {
   pending?: boolean
   undoPending?: boolean
   onDone: (task: Task) => void
-  onUndo: (task: Task) => void
+  onUndo?: (task: Task) => void
   variant?: 'full' | 'icon'
 }
 
@@ -31,13 +31,14 @@ export function CompleteButton({
         <button
           type="button"
           className={`primary-button today-done complete-done${variant === 'icon' ? ' widget-done' : ''}`}
+          disabled={!onUndo}
           onClick={() => setConfirmOpen(true)}
-          aria-label={`Cofnij wykonanie: ${task.name}`}
+          aria-label={onUndo ? `Cofnij wykonanie: ${task.name}` : `Wykonane przez domownika: ${task.name}`}
         >
           <BadgeCheck aria-hidden="true" size={iconSize} />
           {variant === 'full' ? <span>Gotowe</span> : null}
         </button>
-        {confirmOpen ? (
+        {confirmOpen && onUndo ? (
           <ConfirmDialog
             title="Cofnąć wykonanie?"
             confirmLabel="Cofnij wykonanie"

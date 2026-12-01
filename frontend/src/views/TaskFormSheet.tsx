@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
+import { errorMessage } from '../lib/api'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
 import { X } from 'lucide-react'
@@ -12,7 +13,6 @@ import {
   useCreateTask,
   useRooms,
   useUpdateTask,
-  type CadenceType,
   type Task,
   type TaskType,
 } from '../lib/tasks'
@@ -44,9 +44,7 @@ const taskSchema = z
 type TaskFormValues = z.infer<typeof taskSchema>
 
 type TaskFormSheetProps = {
-  open: boolean
   householdId: string
-  userId: string
   isDesktop: boolean
   task?: Task | null
   onClose: () => void
@@ -68,9 +66,7 @@ const defaultValues: TaskFormValues = {
 }
 
 export function TaskFormSheet({
-  open,
   householdId,
-  userId,
   isDesktop,
   task,
   onClose,
@@ -83,29 +79,28 @@ export function TaskFormSheet({
 
   const isEdit = Boolean(task)
 
-  const initialValues = useMemo<TaskFormValues>(() => {
-    if (!task) return defaultValues
-    return {
-      name: task.name ?? '',
-      description: task.description ?? '',
-      room: task.room ?? '',
-      category: task.category ?? '',
-      points: task.points ?? 1,
-      task_type: (task.task_type as TaskType) ?? 'normal',
-      cadence_type: (task.cadence_type as CadenceType) ?? 'interval',
-      interval_days: task.interval_days ?? 7,
-      counts_toward_weekly_goal: task.counts_toward_weekly_goal ?? true,
-      priority: task.priority ?? 0,
-      is_active: task.is_active ?? true,
-    }
-  }, [task])
+  const initialValues: TaskFormValues = task
+    ? {
+        name: task.name,
+        description: task.description ?? '',
+        room: task.room,
+        category: task.category,
+        points: task.points,
+        task_type: task.task_type,
+        cadence_type: task.cadence_type,
+        interval_days: task.interval_days || 7,
+        counts_toward_weekly_goal: task.counts_toward_weekly_goal,
+        priority: task.priority ?? 0,
+        is_active: task.is_active,
+      }
+    : defaultValues
 
   const {
     register,
     handleSubmit,
-    reset,
     setValue,
     watch,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: standardSchemaResolver(taskSchema),
@@ -113,30 +108,22 @@ export function TaskFormSheet({
   })
 
   useEffect(() => {
-    if (open) {
-      reset(initialValues)
-    }
-  }, [open, initialValues, reset])
-
-  useEffect(() => {
-    if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [onClose])
 
   const cadence = watch('cadence_type')
   const intervalValue = watch('interval_days')
 
   const onSubmit = async (values: TaskFormValues) => {
     const payload = {
-      household: householdId,
       room: values.room,
       category: values.category,
       name: values.name,
-      description: values.description?.trim() ? values.description.trim() : undefined,
+      description: values.description?.trim() ?? '',
       points: values.points,
       task_type: values.task_type,
       cadence_type: values.cadence_type,
@@ -144,18 +131,20 @@ export function TaskFormSheet({
       counts_toward_weekly_goal: values.counts_toward_weekly_goal,
       priority: values.priority ?? 0,
       is_active: values.is_active,
-      ...(isEdit ? {} : { created_by: userId }),
     }
 
-    if (isEdit && task) {
-      await updateMutation.mutateAsync({ taskId: task.id, patch: payload })
-    } else {
-      await createMutation.mutateAsync(payload)
+    try {
+      if (isEdit && task) {
+        await updateMutation.mutateAsync({ taskId: task.id, patch: payload })
+      } else {
+        await createMutation.mutateAsync(payload)
+      }
+    } catch (error) {
+      setError('root.server', { message: errorMessage(error, 'Nie udało się zapisać zadania.') })
+      return
     }
     onClose()
   }
-
-  if (!open) return null
 
   const rooms = roomsQuery.data ?? []
   const categories = categoriesQuery.data ?? []
@@ -204,8 +193,8 @@ export function TaskFormSheet({
 
           <div className="field-row">
             <div className="field">
-              <span>Pomieszczenie</span>
-              <select {...register('room')}>
+              <label htmlFor="task-room">Pomieszczenie</label>
+              <select id="task-room" {...register('room')}>
                 <option value="">Wybierz…</option>
                 {rooms.map((room) => (
                   <option key={room.id} value={room.id}>
@@ -226,13 +215,13 @@ export function TaskFormSheet({
             </div>
 
             <div className="field">
-              <span>Kategoria</span>
-              <select {...register('category')}>
+              <label htmlFor="task-category">Kategoria</label>
+              <select id="task-category" {...register('category')}>
                 <option value="">Wybierz…</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
-                    {category.household ? '' : ` (${categoryKindLabels[category.kind]})`}
+                    {!category.builtin ? '' : ` (${categoryKindLabels[category.kind]})`}
                   </option>
                 ))}
               </select>
@@ -346,6 +335,9 @@ export function TaskFormSheet({
               </label>
             </div>
 
+            {errors.root?.server?.message && (
+              <p className="form-error" role="alert">{errors.root.server.message}</p>
+            )}
             <div className="sheet-actions">
               <button className="text-button" type="button" onClick={onClose}>
                 Anuluj

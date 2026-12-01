@@ -1,5 +1,5 @@
 // Etap 10 - deterministyczny status pomieszczenia. Czyste funkcje, bez JSX, bez LLM.
-import { differenceInCalendarDays } from "date-fns";
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import type { Task, Room } from "./tasks";
 import type { TaskLog } from "./taskLogs";
 import type { TaskStatusInfo } from "./taskStatus";
@@ -42,7 +42,7 @@ export function getDaysSinceRoomActivity(
     if (!latest || log.completed_at > latest) latest = log.completed_at;
   }
   if (!latest) return { days: null, lastActivityAt: null };
-  const parsed = new Date(latest);
+  const parsed = parseISO(latest);
   if (Number.isNaN(parsed.getTime())) return { days: null, lastActivityAt: latest };
   const d = differenceInCalendarDays(now, parsed);
   return { days: d < 0 ? 0 : d, lastActivityAt: latest };

@@ -3,37 +3,23 @@ import {
   useMemo,
   useState,
   type ComponentType,
-  type FormEvent,
-  type ReactNode,
 } from 'react'
 import {
   CalendarDays,
   Clock3,
-  DoorOpen,
   History,
-  Home,
   LayoutDashboard,
   ListChecks,
   LogOut,
   MapPinned,
   Settings,
-  Tag,
-  UserCircle2,
   Zap,
   type LucideProps,
 } from 'lucide-react'
-import { pocketBaseUrl, pb } from './lib/pocketbase'
-import {
-  createHousehold,
-  loadSession,
-  login,
-  logout,
-  refreshAuth,
-  shouldKeepStoredAuth,
-  updateUserProfile,
-  type AuthUser,
-  type SessionState,
-} from './lib/homescore'
+import { useQueryClient } from '@tanstack/react-query'
+import { loadSession, logout, type SessionState } from './lib/homescore'
+import { AuthShell, BrandLockup, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
+import { SettingsTiles } from './features/settings/SettingsTiles'
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
@@ -45,7 +31,6 @@ import { OverdueView } from './views/OverdueView'
 import { QuickPointsView } from './views/QuickPointsView'
 import { RoomsView } from './views/RoomsView'
 import { RoomDetailView } from './views/RoomDetailView'
-import { UserAvatar } from './components/UserAvatar'
 
 type AppRoute = {
   path: string
@@ -156,8 +141,10 @@ function getActiveRoute(path: string): AppRoute {
 
 function App() {
   const [path, setPath] = useState(getCurrentPath)
-  const [session, setSession] = useState<SessionState | null>(null)
-  const [isBooting, setIsBooting] = useState(true)
+  const queryClient = useQueryClient()
+  const [state, setState] = useState<SessionState | { needsSetup: boolean } | null>(null)
+  const [sessionError, setSessionError] = useState('')
+  const session = state && 'user' in state ? state : null
   const [isDesktop, setIsDesktop] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
   )
@@ -177,34 +164,11 @@ function App() {
   }, [])
 
   useEffect(() => {
-    let isActive = true
-
-    const boot = async () => {
-      if (pb.authStore.isValid && !shouldKeepStoredAuth()) {
-        pb.authStore.clear()
-      }
-
-      await refreshAuth()
-      const nextSession = await loadSession()
-
-      if (isActive) {
-        setSession(nextSession)
-        setIsBooting(false)
-      }
-    }
-
-    boot().catch(() => {
-      pb.authStore.clear()
-
-      if (isActive) {
-        setSession(null)
-        setIsBooting(false)
-      }
-    })
-
-    return () => {
-      isActive = false
-    }
+    let active = true
+    loadSession()
+      .then((result) => { if (active) setState(result) })
+      .catch(() => { if (active) setSessionError('Nie udało się połączyć z HomeScore.') })
+    return () => { active = false }
   }, [])
 
   const activeRoute = useMemo(() => getActiveRoute(path), [path])
@@ -219,7 +183,7 @@ function App() {
   }
 
   const reloadSession = async () => {
-    setSession(await loadSession())
+    setState(await loadSession())
   }
 
   const renderMainView = () => {
@@ -237,7 +201,6 @@ function App() {
       return (
         <TodayView
           householdId={session.household.id}
-          userId={session.user.id}
           onNavigate={navigate}
         />
       )
@@ -256,7 +219,6 @@ function App() {
       return (
         <OverdueView
           householdId={session.household.id}
-          userId={session.user.id}
           onNavigate={navigate}
         />
       )
@@ -265,7 +227,6 @@ function App() {
       return (
         <QuickPointsView
           householdId={session.household.id}
-          userId={session.user.id}
           onNavigate={navigate}
         />
       )
@@ -283,7 +244,6 @@ function App() {
       return (
         <TaskCatalog
           householdId={session.household.id}
-          userId={session.user.id}
           isDesktop={isDesktop}
         />
       )
@@ -319,7 +279,6 @@ function App() {
       return (
         <RoomDetailView
           householdId={session.household.id}
-          userId={session.user.id}
           roomId={roomId}
           isDesktop={isDesktop}
           onNavigate={navigate}
@@ -331,22 +290,20 @@ function App() {
 
   const subview = renderMainView()
 
-  if (isBooting) {
-    return <AuthShell title="Ładowanie" summary="Sprawdzam sesję HomeScore." />
+  if (!state) {
+    return sessionError
+      ? <AuthShell title="Błąd połączenia" summary={sessionError}>
+          <button className="primary-button" type="button" onClick={() => window.location.reload()}>
+            Spróbuj ponownie
+          </button>
+        </AuthShell>
+      : <AuthShell title="Ładowanie" summary="Sprawdzam sesję HomeScore." />
   }
 
   if (!session) {
-    return (
-      <LoginScreen
-        onLoggedIn={async () => {
-          await reloadSession()
-        }}
-      />
-    )
-  }
-
-  if (!session.household) {
-    return <HouseholdSetup session={session} onCreated={reloadSession} />
+    return 'needsSetup' in state && state.needsSetup
+      ? <SetupScreen onCreated={reloadSession} />
+      : <LoginScreen onLoggedIn={reloadSession} />
   }
 
   return (
@@ -362,8 +319,7 @@ function App() {
             <p className="eyebrow">{session.household.name}</p>
           </div>
           <div className="top-actions">
-            <div className="pb-pill" title={pocketBaseUrl}>
-              <span>PB</span>
+            <div className="account-pill">
               <strong>{session.user.name || session.user.email}</strong>
             </div>
             <button
@@ -371,9 +327,15 @@ function App() {
               type="button"
               aria-label="Wyloguj"
               title="Wyloguj"
-              onClick={() => {
-                logout()
-                setSession(null)
+              onClick={async () => {
+                setSessionError('')
+                try {
+                  await logout()
+                  queryClient.clear()
+                  setState({ needsSetup: false })
+                } catch {
+                  setSessionError('Nie udało się wylogować. Spróbuj ponownie.')
+                }
               }}
             >
               <LogOut aria-hidden="true" />
@@ -382,6 +344,7 @@ function App() {
         </header>
 
         <main className="view-panel">
+          {sessionError && <p className="form-error" role="alert">{sessionError}</p>}
           <section className={`hero-card accent-${activeRoute.accent}`}>
             <div className="hero-icon">
               <activeRoute.icon aria-hidden="true" />
@@ -415,324 +378,6 @@ function App() {
       </div>
 
       <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="mobile" />
-    </div>
-  )
-}
-
-function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(true)
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    setIsSubmitting(true)
-
-    try {
-      await login(email, password, remember)
-      await onLoggedIn()
-    } catch {
-      setError('Nie udało się zalogować. Sprawdź email i hasło.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <AuthShell
-      title="Zaloguj się"
-      summary=""
-    >
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <label>
-          Email
-          <input
-            autoComplete="email"
-            inputMode="email"
-            name="email"
-            required
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        <label>
-          Hasło
-          <input
-            autoComplete="current-password"
-            name="password"
-            required
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        <label className="checkbox-field">
-          <input
-            checked={remember}
-            type="checkbox"
-            onChange={(event) => setRemember(event.target.checked)}
-          />
-          Zapamiętaj logowanie
-        </label>
-        {error ? <p className="form-error">{error}</p> : null}
-        <button className="primary-button" disabled={isSubmitting} type="submit">
-          {isSubmitting ? 'Logowanie...' : 'Zaloguj'}
-        </button>
-      </form>
-    </AuthShell>
-  )
-}
-
-function HouseholdSetup({
-  session,
-  onCreated,
-}: {
-  session: SessionState
-  onCreated: () => Promise<void>
-}) {
-  const [name, setName] = useState('Dom')
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    setIsSubmitting(true)
-
-    try {
-      await createHousehold(name, session.user)
-      await onCreated()
-    } catch {
-      setError('Nie udało się utworzyć gospodarstwa.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <AuthShell
-      title="Utwórz gospodarstwo"
-      summary="To będzie wspólny kontekst dla użytkowników, zadań i historii."
-    >
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <label>
-          Nazwa gospodarstwa
-          <input
-            autoComplete="organization"
-            name="household"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        {error ? <p className="form-error">{error}</p> : null}
-        <button className="primary-button" disabled={isSubmitting} type="submit">
-          {isSubmitting ? 'Tworzenie...' : 'Utwórz gospodarstwo'}
-        </button>
-        <button
-          className="text-button"
-          type="button"
-          onClick={() => {
-            logout()
-            window.location.reload()
-          }}
-        >
-          Wyloguj
-        </button>
-      </form>
-    </AuthShell>
-  )
-}
-
-function SettingsTiles({
-  onNavigate,
-  householdName,
-  user,
-  onProfileSaved,
-}: {
-  onNavigate: (path: string) => void
-  householdName: string
-  user: AuthUser
-  onProfileSaved: () => Promise<void>
-}) {
-  const tiles: Array<{
-    key: string
-    name: string
-    hint: string
-    path?: string
-    icon: ComponentType<LucideProps>
-  }> = [
-    {
-      key: 'tasks',
-      name: 'Katalog zadań',
-      hint: 'Twórz, edytuj i archiwizuj zadania gospodarstwa.',
-      path: '/ustawienia/zadania',
-      icon: ListChecks,
-    },
-    {
-      key: 'rooms',
-      name: 'Pomieszczenia',
-      hint: 'Zarządzaj słownikiem pomieszczeń.',
-      path: '/ustawienia/pomieszczenia',
-      icon: DoorOpen,
-    },
-    {
-      key: 'categories',
-      name: 'Kategorie',
-      hint: 'Zarządzaj kategoriami zadań i ich rodzajami.',
-      path: '/ustawienia/kategorie',
-      icon: Tag,
-    },
-  ]
-
-  return (
-    <div className="settings-tiles">
-      {tiles.map((tile) => {
-        const Icon = tile.icon
-        return (
-          <button
-            key={tile.key}
-            className="settings-tile"
-            type="button"
-            onClick={() => tile.path && onNavigate(tile.path)}
-          >
-            <Icon aria-hidden="true" />
-            <span className="settings-tile-name">{tile.name}</span>
-            <span className="settings-tile-hint">{tile.hint}</span>
-          </button>
-        )
-      })}
-      <ProfileTile user={user} onProfileSaved={onProfileSaved} />
-      <article className="settings-tile is-info">
-        <Home aria-hidden="true" />
-        <span className="settings-tile-name">Gospodarstwo</span>
-        <span className="settings-tile-hint">
-          {householdName}. Zarządzanie członkami będzie dostępne później.
-        </span>
-      </article>
-    </div>
-  )
-}
-
-function ProfileTile({
-  user,
-  onProfileSaved,
-}: {
-  user: AuthUser
-  onProfileSaved: () => Promise<void>
-}) {
-  const [name, setName] = useState(user.name ?? '')
-  const [avatarFile, setAvatarFile] = useState<File | null>(null)
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [fileInputKey, setFileInputKey] = useState(0)
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError('')
-    if (!name.trim()) {
-      setError('Podaj imię.')
-      return
-    }
-    if (avatarFile) {
-      if (avatarFile.size > 5 * 1024 * 1024) {
-        setError('Plik jest za duży. Maksymalny rozmiar to 5 MB.')
-        return
-      }
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(avatarFile.type)) {
-        setError('Nieobsługiwany typ pliku. Dozwolone: PNG, JPEG, WebP.')
-        return
-      }
-    }
-    setIsSubmitting(true)
-
-    try {
-      await updateUserProfile(user.id, { name: name.trim(), avatar: avatarFile })
-      await refreshAuth()
-      await onProfileSaved()
-      setAvatarFile(null)
-      setFileInputKey((key) => key + 1)
-    } catch (err) {
-      const data = (err as { response?: { data?: Record<string, { message?: string }> } | null })?.response?.data
-      setError(data?.avatar?.message || data?.name?.message || 'Nie udało się zapisać profilu.')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  return (
-    <article className="settings-tile is-info">
-      <UserCircle2 aria-hidden="true" />
-      <span className="settings-tile-name">Profil</span>
-      <span className="settings-tile-hint">
-        Zaktualizuj imię i awatar widoczne w całym gospodarstwie.
-      </span>
-      <form className="profile-form" onSubmit={handleSubmit}>
-        <div className="profile-form-head">
-          <UserAvatar user={user} size="md" />
-        </div>
-        <label className="field">
-          <span>Imię</span>
-          <input
-            autoComplete="name"
-            name="name"
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>Awatar</span>
-          <input
-            accept="image/png,image/jpeg,image/webp"
-            key={fileInputKey}
-            type="file"
-            onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
-          />
-        </label>
-        {avatarFile ? (
-          <span className="field-hint">Wybrano: {avatarFile.name}</span>
-        ) : null}
-        {error ? <p className="form-error">{error}</p> : null}
-        <button className="primary-button" disabled={isSubmitting} type="submit">
-          {isSubmitting ? 'Zapisywanie...' : 'Zapisz profil'}
-        </button>
-      </form>
-    </article>
-  )
-}
-
-function AuthShell({
-  title,
-  summary,
-  children,
-}: {
-  title: string
-  summary: string
-  children?: ReactNode
-}) {
-  return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <BrandLockup />
-        <div>
-          <h1>{title}</h1>
-          {summary ? <p>{summary}</p> : null}
-        </div>
-        {children}
-      </section>
-    </main>
-  )
-}
-
-function BrandLockup() {
-  return (
-    <div className="brand-lockup">
-      <img alt="HomeScore" src="/brand/homescore_logo_horizontal.svg" />
     </div>
   )
 }

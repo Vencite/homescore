@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { format } from 'date-fns'
+import { errorMessage } from './api'
 import { useCreateTaskLog, useDeleteTaskLog } from './taskLogs'
 import type { Task } from './tasks'
 
@@ -14,7 +14,7 @@ export interface UseCompleteTaskResult {
   clear: () => void
 }
 
-export function useCompleteTask(householdId: string, userId: string): UseCompleteTaskResult {
+export function useCompleteTask(): UseCompleteTaskResult {
   const createLog = useCreateTaskLog()
   const deleteLog = useDeleteTaskLog()
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -39,24 +39,17 @@ export function useCompleteTask(householdId: string, userId: string): UseComplet
       setPendingId(task.id)
       setErrorMsg('')
       try {
-        await createLog.mutateAsync({
-          household: householdId,
-          task: task.id,
-          user: userId,
-          completed_at: `${format(new Date(), 'yyyy-MM-dd')}T00:00:00.000Z`,
-          points_snapshot: task.points,
-          task_name_snapshot: task.name,
-        })
+        await createLog.mutateAsync({ task: task.id })
         setSuccessMsg(`Odznaczono: ${task.name}`)
         return true
-      } catch {
-        setErrorMsg('Nie udało się zapisać wykonania. Spróbuj ponownie.')
+      } catch (error) {
+        setErrorMsg(errorMessage(error, 'Nie udało się zapisać wykonania.'))
         return false
       } finally {
         setPendingId(null)
       }
     },
-    [createLog, householdId, userId],
+    [createLog],
   )
 
   const undo = useCallback(
@@ -67,8 +60,8 @@ export function useCompleteTask(householdId: string, userId: string): UseComplet
         await deleteLog.mutateAsync(logId)
         setSuccessMsg(`Cofnięto: ${taskName}`)
         return true
-      } catch {
-        setErrorMsg('Nie udało się cofnąć wykonania. Spróbuj ponownie.')
+      } catch (error) {
+        setErrorMsg(errorMessage(error, 'Nie udało się cofnąć wykonania.'))
         return false
       } finally {
         setUndoPendingId(null)

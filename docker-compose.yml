@@ -1,12 +1,14 @@
 services:
-  pocketbase:
-    build:
-      context: ./pocketbase
-      args:
-        PB_VERSION: ${PB_VERSION:-0.39.5}
+  homescore:
+    build: .
     ports:
-      - "${POCKETBASE_PORT:-8090}:8080"
+      - "${HOMESCORE_BIND:-127.0.0.1}:${HOMESCORE_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      HOMESCORE_SECURE_COOKIES: ${HOMESCORE_SECURE_COOKIES:-false}
     volumes:
-      - ./pocketbase/pb_data:/pb/pb_data
-      - ./pocketbase/pb_migrations:/pb/pb_migrations
+      - homescore-data:/data
     restart: unless-stopped
+
+volumes:
+  homescore-data:

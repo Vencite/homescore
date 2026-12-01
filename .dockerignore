@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!frontend/
+!frontend/**
+frontend/node_modules/
+frontend/dist/
+frontend/.test-build/
+!backend/
+!backend/**

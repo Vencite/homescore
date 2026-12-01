@@ -17,7 +17,6 @@ import { TaskListRow } from '../components/TaskListRow'
 
 interface RoomDetailViewProps {
   householdId: string
-  userId: string
   roomId: string
   isDesktop: boolean
   onNavigate: (path: string) => void
@@ -28,17 +27,16 @@ const EMPTY_LOGS: TaskLog[] = []
 
 export function RoomDetailView({
   householdId,
-  userId,
   roomId,
   onNavigate,
 }: RoomDetailViewProps) {
   const tasksQuery = useTasks(householdId)
   const logsQuery = useTaskLogs(householdId, {})
-  const complete = useCompleteTask(householdId, userId)
+  const complete = useCompleteTask()
 
   const tasks = tasksQuery.data ?? EMPTY_TASKS
   const logs = logsQuery.data ?? EMPTY_LOGS
-  const statusMap = useMemo(() => buildTaskStatusMap(tasks, logs), [tasks, logs])
+  const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
   const status = useMemo(
     () => getRoomStatus(roomId, tasks, statusMap, logs),
     [roomId, tasks, statusMap, logs],
@@ -58,7 +56,7 @@ export function RoomDetailView({
   )
 
   const handleUndo = (task: Task) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 
@@ -154,9 +152,9 @@ export function RoomDetailView({
                     task={task}
                     done
                     pending={false}
-                    undoPending={complete.undoPendingId === task.todayLogId}
+                    undoPending={complete.undoPendingId === task.ownLogId}
                     onDone={complete.complete}
-                    onUndo={handleUndo}
+                    onUndo={task.ownLogId ? handleUndo : undefined}
                     meta={
                       <>
                         {info ? (

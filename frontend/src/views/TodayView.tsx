@@ -21,24 +21,23 @@ import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type TodayViewProps = {
   householdId: string
-  userId: string
   onNavigate: (path: string) => void
 }
 
 const EMPTY_TASKS: Task[] = []
 const EMPTY_LOGS: TaskLog[] = []
 
-export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
+export function TodayView({ householdId, onNavigate }: TodayViewProps) {
   const tasksQuery = useTasks(householdId, false)
   // Etap 8: pelna historia gospodarstwa (bez filtru tygodnia) - statusy z najnowszego completed_at.
   const logsQuery = useTaskLogs(householdId, {})
-  const complete = useCompleteTask(householdId, userId)
+  const complete = useCompleteTask()
 
   const tasks = tasksQuery.data ?? EMPTY_TASKS
   const logs = logsQuery.data ?? EMPTY_LOGS
   const statusMap = useMemo(
-    () => buildTaskStatusMap(tasks, logs),
-    [tasks, logs]
+    () => buildTaskStatusMap(tasks),
+    [tasks]
   )
 
   const sortedTasks = useMemo(() => {
@@ -50,7 +49,7 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
   )
 
   const handleUndo = (task: Task) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 
@@ -105,9 +104,9 @@ export function TodayView({ householdId, userId, onNavigate }: TodayViewProps) {
                     task={task}
                     done={Boolean(task.todayLogId)}
                     pending={complete.pendingId === task.id}
-                    undoPending={complete.undoPendingId === task.todayLogId}
+                    undoPending={complete.undoPendingId === task.ownLogId}
                     onDone={complete.complete}
-                    onUndo={handleUndo}
+                    onUndo={task.ownLogId ? handleUndo : undefined}
                     meta={
                       <>
                         {statusInfo ? (

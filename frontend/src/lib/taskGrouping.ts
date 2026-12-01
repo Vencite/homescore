@@ -4,6 +4,7 @@ import type { TaskLog } from './taskLogs'
 
 export interface GroupedTask extends Task {
   todayLogId: string | null
+  ownLogId: string | null
 }
 
 export interface TaskRoomGroup {
@@ -28,7 +29,8 @@ export function groupTasksByRoom(tasks: Task[], logs: TaskLog[]): TaskRoomGroup[
       done: [],
     }
     const todayLogId = getTodayLogId(task.id, logs)
-    const item: GroupedTask = { ...task, todayLogId }
+    const ownLogId = getTodayLogId(task.id, logs, true)
+    const item: GroupedTask = { ...task, todayLogId, ownLogId }
 
     if (todayLogId) group.done.push(item)
     else group.todo.push(item)

@@ -22,7 +22,6 @@ import { TaskRoomGroup } from '../components/TaskRoomGroup'
 
 type OverdueViewProps = {
   householdId: string
-  userId: string
   onNavigate: (path: string) => void
 }
 
@@ -37,10 +36,10 @@ const OK_STATUSES: TaskStatus[] = ['ok']
 const EMPTY_TASKS: Task[] = []
 const EMPTY_LOGS: TaskLog[] = []
 
-export function OverdueView({ householdId, userId }: OverdueViewProps) {
+export function OverdueView({ householdId }: OverdueViewProps) {
   const tasksQuery = useTasks(householdId, false)
   const logsQuery = useTaskLogs(householdId, {})
-  const complete = useCompleteTask(householdId, userId)
+  const complete = useCompleteTask()
   const [showAll, setShowAll] = useState(false)
 
   const tasks = (tasksQuery.data ?? EMPTY_TASKS).filter(
@@ -48,8 +47,8 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
   )
   const logs = logsQuery.data ?? EMPTY_LOGS
   const statusMap = useMemo(
-    () => buildTaskStatusMap(tasks, logs),
-    [tasks, logs]
+    () => buildTaskStatusMap(tasks),
+    [tasks]
   )
 
   const { overdue, soon, ok } = useMemo(() => {
@@ -72,7 +71,7 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
   const groupedOk = useMemo(() => groupTasksByRoom(ok, logs), [ok, logs])
 
   const handleUndo = (task: Task) => {
-    const logId = getTodayLogId(task.id, logs)
+    const logId = getTodayLogId(task.id, logs, true)
     if (logId) void complete.undo(logId, task.name)
   }
 
@@ -107,9 +106,9 @@ export function OverdueView({ householdId, userId }: OverdueViewProps) {
         task={task}
         done={Boolean(task.todayLogId)}
         pending={complete.pendingId === task.id}
-        undoPending={complete.undoPendingId === task.todayLogId}
+        undoPending={complete.undoPendingId === task.ownLogId}
         onDone={complete.complete}
-        onUndo={handleUndo}
+        onUndo={task.ownLogId ? handleUndo : undefined}
         meta={
           <>
             {statusInfo ? (

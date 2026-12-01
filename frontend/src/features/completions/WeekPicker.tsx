@@ -1,14 +1,7 @@
 import { useState } from 'react'
-import { addDays, format, parseISO, startOfWeek } from 'date-fns'
+import { addDays, format, parseISO } from 'date-fns'
 
-function monday(day: string) {
-  return format(startOfWeek(parseISO(day), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-}
-
-function range(week: string) {
-  const start = parseISO(week)
-  return `${format(start, 'dd.MM.yyyy')} – ${format(addDays(start, 6), 'dd.MM.yyyy')}`
-}
+import { monday, range } from '../../lib/calendar'
 
 export function WeekPicker({ date, value, onChange }: {
   date?: string

@@ -98,16 +98,15 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, web.BadRequest("Wybierz zadanie z katalogu lub wpis jednorazowy.")
 		}
 		if !confirmEarly {
-			var tooSoon bool
-			err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-    SELECT 1 FROM tasks t JOIN completions l ON l.task=t.id
+			var lastDate sql.NullString
+			err := tx.QueryRowContext(ctx, `SELECT MAX(l.completed_at) FROM tasks t JOIN completions l ON l.task=t.id
     WHERE t.id=? AND t.is_active AND l.completed_at<=?
-     AND ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days)`, input.Task, today, input.Date).Scan(&tooSoon)
+     AND ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days`, input.Task, today, input.Date).Scan(&lastDate)
 			if err != nil {
 				return nil, err
 			}
-			if tooSoon {
-				return nil, web.Error{Status: 422, Message: "Od poprzedniego wykonania minęło mniej dni niż zalecany minimalny odstęp. Zapisać mimo to?"}
+			if lastDate.Valid {
+				return nil, web.Error{Status: 422, Message: "Wykonanie z " + lastDate.String + " mieści się w minimalnym odstępie dla tego zadania."}
 			}
 		}
 		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?

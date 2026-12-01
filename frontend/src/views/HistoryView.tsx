@@ -1,294 +1,71 @@
+import { useState } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
+import { ActivityRow, QueryState } from '../components/ui/JournalRows'
+import { Dialog } from '../components/ui/Dialog'
 import { CompletionSheet } from '../features/completions/CompletionSheet'
-import { useMemo, useState } from 'react'
-import { format, parseISO, subDays } from 'date-fns'
-import { History, Trash2, X } from 'lucide-react'
-import { useRooms, useTasks } from '../lib/tasks'
-import {
-  useDeleteTaskLog,
-  useHouseholdMembers,
-  useTaskLogs,
-  type TaskLog,
-} from '../lib/taskLogs'
-import { UserAvatar } from '../components/UserAvatar'
-import { getUserDisplayName } from '../lib/userDisplay'
-import { useScores } from '../lib/weekScore'
+import { monday, range, relativeDay } from '../lib/calendar'
 import { errorMessage } from '../lib/api'
+import { useHouseholdMembers, useTaskLogs, useDeleteTaskLog, type TaskLog } from '../lib/taskLogs'
+import { useScores, formatPoints } from '../lib/weekScore'
+import { getUserDisplayName } from '../lib/userDisplay'
 
-type HistoryViewProps = {
-  householdId: string
-  userId: string
-  isDesktop: boolean
-  onNavigate: (path: string) => void
-}
-
-type Filters = {
-  user: string
-  task: string
-  room: string
-  dateFrom: string
-  dateTo: string
-}
-
-const emptyFilters: Filters = {
-  user: '',
-  task: '',
-  room: '',
-  dateFrom: '',
-  dateTo: '',
-}
-
-export function HistoryView({ householdId, userId, isDesktop, onNavigate }: HistoryViewProps) {
-  const [filters, setFilters] = useState<Filters>(emptyFilters)
+export function HistoryView({ householdId, userId }: { householdId: string; userId: string }) {
+  const [user, setUser] = useState('')
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [room, setRoom] = useState('')
+  const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<TaskLog | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<TaskLog | null>(null)
-
+  const [removing, setRemoving] = useState<TaskLog | null>(null)
+  const remove = useDeleteTaskLog()
+  const members = useHouseholdMembers(householdId)
+  const query = useTaskLogs(householdId)
   const today = useScores().data?.today
-  const logsQuery = useTaskLogs(householdId, filters)
-  const membersQuery = useHouseholdMembers(householdId)
-  const tasksQuery = useTasks(householdId, true)
-  const roomsQuery = useRooms(householdId)
-  const deleteMutation = useDeleteTaskLog()
-
-  const members = membersQuery.data ?? []
-  const tasks = tasksQuery.data ?? []
-  const rooms = roomsQuery.data ?? []
-  const logs = logsQuery.data ?? []
-
-  const hasFilters = useMemo(() => {
-    return Boolean(filters.user || filters.task || filters.room || filters.dateFrom || filters.dateTo)
-  }, [filters])
-
-  const applyPreset = (days: number) => {
-    if (!today) return
-    setFilters((prev) => ({
-      ...prev,
-      dateFrom: format(subDays(parseISO(today), days), 'yyyy-MM-dd'),
-      dateTo: today,
-    }))
+  const logs = query.data ?? []
+  const groups = new Map<string, TaskLog[]>()
+  const roomNames = new Map<string,string>()
+  const categoryNames = new Map<string,string>()
+  for (const log of logs) {
+    const ref = log.expand?.task?.expand
+    if (ref?.room) roomNames.set(ref.room.id, ref.room.name)
+    if (ref?.category) categoryNames.set(ref.category.id, ref.category.name)
+    if ((user && log.user !== user) || (room && ref?.room?.id !== room) || (category && ref?.category?.id !== category) ||
+      (from && log.completed_at < from) || (to && log.completed_at > to) ||
+      !log.task_name_snapshot.toLocaleLowerCase('pl').includes(search.trim().toLocaleLowerCase('pl'))) continue
+    const key = log.planned ? 'Planowane' : log.completed_at
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(log)
   }
-
-  const clearFilters = () => setFilters(emptyFilters)
-
-  const confirmDelete = async () => {
-    if (!pendingDelete) return
-    try {
-      await deleteMutation.mutateAsync(pendingDelete.id)
-      setPendingDelete(null)
-    } catch {
-      // The confirmation remains open so the user can retry.
-    }
-  }
-
-  return (
-    <div className="history-view">
-      <div className="history-filters">
-        <label className="filter-field">
-          <span>Osoba</span>
-          <select
-            value={filters.user}
-            onChange={(event) => setFilters((prev) => ({ ...prev, user: event.target.value }))}
-          >
-            <option value="">Wszyscy</option>
-            {members.map((member) => {
-              const label = getUserDisplayName(member.expand?.user, 'Domownik')
-              return (
-                <option key={member.id} value={member.user}>
-                  {label}
-                </option>
-              )
-            })}
-          </select>
-        </label>
-
-        <label className="filter-field">
-          <span>Zadanie</span>
-          <select
-            value={filters.task}
-            onChange={(event) => setFilters((prev) => ({ ...prev, task: event.target.value }))}
-          >
-            <option value="">Wszystkie</option>
-            {tasks.map((task) => (
-              <option key={task.id} value={task.id}>
-                {task.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="filter-field">
-          <span>Pomieszczenie</span>
-          <select
-            value={filters.room}
-            onChange={(event) => setFilters((prev) => ({ ...prev, room: event.target.value }))}
-          >
-            <option value="">Wszystkie</option>
-            {rooms.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="filter-field">
-          <span>Od</span>
-          <input
-            type="date"
-            value={filters.dateFrom}
-            onChange={(event) => setFilters((prev) => ({ ...prev, dateFrom: event.target.value }))}
-          />
-        </label>
-
-        <label className="filter-field">
-          <span>Do</span>
-          <input
-            type="date"
-            value={filters.dateTo}
-            onChange={(event) => setFilters((prev) => ({ ...prev, dateTo: event.target.value }))}
-          />
-        </label>
-
-        <div className="history-presets">
-          <button className="preset-chip" type="button" disabled={!today} onClick={() => applyPreset(7)}>
-            Ostatnie 7 dni
-          </button>
-          <button className="preset-chip" type="button" disabled={!today} onClick={() => applyPreset(30)}>
-            Ostatnie 30 dni
-          </button>
-          {hasFilters ? (
-            <button className="text-button" type="button" onClick={clearFilters}>
-              Wyczyść filtry
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {logsQuery.isLoading ? (
-        <p className="catalog-status">Ładowanie historii…</p>
-      ) : logsQuery.isError ? (
-        <p className="form-error">Nie udało się pobrać historii.</p>
-      ) : logs.length === 0 ? (
-        <article className="info-card history-empty">
-          <History aria-hidden="true" />
-          <h3>Nie ma jeszcze żadnych wykonanych zadań</h3>
-          <p>Odhacz zadanie w widoku Dzisiaj, żeby pojawiło się w historii.</p>
-          <button className="text-button" type="button" onClick={() => onNavigate('/')}>
-            Wróć do Dzisiaj →
-          </button>
-        </article>
-      ) : (
-        <ul className="history-list" aria-label="Historia wykonań">
-          {logs.map((log) => {
-            const executorLabel = getUserDisplayName(log.expand?.user, 'Domownik')
-            const roomName = log.expand?.task?.expand?.room?.name ?? null
-            const categoryName = log.expand?.task?.expand?.category?.name ?? null
-            const isOwn = log.user === userId
-
-            return (
-              <li key={log.id} className="history-entry">
-                <div className="history-entry-with-avatar">
-                  <UserAvatar user={log.expand?.user} fallbackLabel={executorLabel} />
-                  <div className="history-entry-main">
-                    <div className="history-entry-headline">
-                      <h3>{log.task_name_snapshot}</h3>
-                      <span className="points-pill">{log.points_snapshot} pkt</span>
-                    </div>
-                  <ul className="task-meta">
-                    <li>{executorLabel}</li>
-                    <li aria-hidden="true">·</li>
-                    <li>{format(parseISO(log.completed_at), 'dd.MM.yyyy')}</li>
-                    {roomName ? (
-                      <>
-                        <li aria-hidden="true">·</li>
-                        <li>{roomName}</li>
-                      </>
-                    ) : null}
-                    {categoryName ? (
-                      <>
-                        <li aria-hidden="true">·</li>
-                        <li>{categoryName}</li>
-                      </>
-                    ) : null}
-                  </ul>
-                  {log.planned && <p className="history-note">Planowane</p>}
-                  <p className="history-note">Tydzień od {format(parseISO(log.week_start), 'dd.MM.yyyy')}</p>
-                  {log.note ? <p className="history-note">{log.note}</p> : null}
-                  </div>
-                </div>
-                {isOwn ? (
-                  <div className="history-entry-actions">
-                    <button className="text-button" type="button" onClick={() => setEditing(log)}>Popraw</button>
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label="Usuń wpis z historii"
-                      title="Usuń wpis"
-                      onClick={() => {
-                        deleteMutation.reset()
-                        setPendingDelete(log)
-                      }}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      {editing && <CompletionSheet householdId={householdId} entry={editing} onClose={() => setEditing(null)} />}
-      {pendingDelete ? (
-        <div className="sheet-overlay" role="dialog" aria-modal="true" onClick={() => setPendingDelete(null)}>
-          <div
-            className={`sheet-panel confirm-dialog ${isDesktop ? 'is-desktop' : ''}`}
-            role="document"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="sheet-header">
-              <div>
-                <p className="section-label">Potwierdzenie</p>
-                <h2>Usunąć wpis?</h2>
-              </div>
-              <button
-                className="icon-button"
-                type="button"
-                aria-label="Zamknij"
-                onClick={() => setPendingDelete(null)}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </header>
-            <div className="sheet-body">
-              <p>
-                Wpis <strong>{pendingDelete.task_name_snapshot}</strong> zostanie trwale usunięty
-                z historii. Tego działania nie można cofnąć.
-              </p>
-              {deleteMutation.isError && <p className="form-error" role="alert">
-                {errorMessage(deleteMutation.error, 'Nie udało się usunąć wykonania.')}
-              </p>}
-              <div className="sheet-actions">
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => setPendingDelete(null)}
-                >
-                  Anuluj
-                </button>
-                <button
-                  className="primary-button danger"
-                  type="button"
-                  disabled={deleteMutation.isPending}
-                  onClick={confirmDelete}
-                >
-                  {deleteMutation.isPending ? 'Usuwanie…' : 'Usuń wpis'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  )
+  function clear() { setUser(''); setSearch(''); setFrom(''); setTo(''); setRoom(''); setCategory('') }
+  const count = [room, category, from, to].filter(Boolean).length
+  return <div className="card"><div className="toolbar"><input aria-label="Szukaj w historii" type="search" placeholder="Szukaj w historii…" value={search} onChange={e => setSearch(e.target.value)}/>
+    <button onClick={() => setFilters(true)}><SlidersHorizontal/> Filtry{count ? ' (' + count + ')' : ''}</button></div>
+    <div className="segments"><button aria-pressed={!user} onClick={() => setUser('')}>Wszyscy</button>
+    {members.data?.map(m => <button key={m.user} aria-pressed={user === m.user} onClick={() => setUser(m.user)}>{m.user === userId ? 'Ja' : getUserDisplayName(m.expand?.user, 'Domownik')}</button>)}</div>
+    {!query.isSuccess ? <QueryState failed={query.isError} retry={query.refetch}/> : groups.size === 0 ?
+      <p>{logs.length ? <>Brak pasujących wykonań. <button onClick={clear}>Wyczyść filtry</button></> : 'Historia jest pusta. Dodaj pierwsze wykonanie.'}</p> :
+      [...groups.keys()].sort((a,b) => a === 'Planowane' ? 1 : b === 'Planowane' ? -1 : b.localeCompare(a)).map(key =>
+        <section key={key}><h2>{key === 'Planowane' ? key : relativeDay(key,today)}</h2><ul>{groups.get(key)!.map(log =>
+          <ActivityRow key={log.id} log={log} today={today}>
+            {log.week_start !== monday(log.completed_at) && <p>Tydzień rozliczeniowy {range(log.week_start)}</p>}
+            <details className="entry-details"><summary>{log.user === userId ? 'Więcej' : 'Szczegóły'}</summary>
+              <p>Tydzień rozliczeniowy {range(log.week_start)}</p>{log.note && <p>{log.note}</p>}
+              {log.expand?.task?.expand?.category && <p>{log.expand.task.expand.category.name}</p>}
+              {log.user === userId && <div><button onClick={() => setEditing(log)}>Popraw</button> <button onClick={() => { remove.reset(); setRemoving(log) }}>Usuń</button></div>}
+            </details></ActivityRow>)}</ul></section>)}
+    {filters && <Dialog title="Filtry historii" onClose={() => setFilters(false)}><div className="sheet-body">
+      <label>Od<input type="date" max={to} value={from} onChange={e => setFrom(e.target.value)}/></label>
+      <label>Do<input type="date" min={from} value={to} onChange={e => setTo(e.target.value)}/></label>
+      <label>Pomieszczenie<select value={room} onChange={e => setRoom(e.target.value)}><option value="">Wszystkie</option>{[...roomNames].map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Kategoria<select value={category} onChange={e => setCategory(e.target.value)}><option value="">Wszystkie</option>{[...categoryNames].map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <div className="sheet-actions"><button onClick={clear}>Wyczyść</button><button onClick={() => setFilters(false)}>Pokaż historię</button></div></div></Dialog>}
+    {editing && <CompletionSheet householdId={householdId} entry={editing} onClose={() => setEditing(null)}/>}
+    {removing && <Dialog title="Usunąć wykonanie?" pending={remove.isPending} onClose={() => setRemoving(null)}><div className="sheet-body">
+      <p>{removing.task_name_snapshot} · {removing.completed_at} · {formatPoints(removing.points_snapshot)} pkt</p>
+      {remove.isError && <p role="alert">{errorMessage(remove.error,'Nie udało się usunąć wpisu.')}</p>}
+      <div className="sheet-actions"><button disabled={remove.isPending} onClick={() => setRemoving(null)}>Anuluj</button>
+      <button className="danger" disabled={remove.isPending} onClick={() => remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })}>Usuń wykonanie</button></div></div></Dialog>}
+  </div>
 }

@@ -1,96 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { Target, X } from 'lucide-react'
-import { formatPoints } from '../../lib/weekScore'
+import { Dialog } from '../../components/ui/Dialog'
 import { errorMessage } from '../../lib/api'
 import { useUpsertWeeklyGoal } from '../../lib/weeklyGoals'
 
-type WeeklyGoalSectionProps = {
-  weekStart: string
-  target: number | null
-  isDesktop: boolean
+export function WeeklyGoalSection({ weekStart, target }: { weekStart: string; target: number | null }) {
+  const [editing, setEditing] = useState(false)
+  return <><button onClick={() => setEditing(true)}>Zmień cel</button>
+    {editing && <GoalEditor weekStart={weekStart} initialTarget={String(target ?? '')} onClose={() => setEditing(false)}/>}</>
 }
 
-export function WeeklyGoalSection({
-  weekStart,
-  target,
-  isDesktop,
-}: WeeklyGoalSectionProps) {
-  const [isEditing, setIsEditing] = useState(false)
-
-  if (target === null) {
-    return (
-      <section className="week-section" aria-label="Cel tygodniowy">
-        <header className="week-section-head">
-          <Target aria-hidden="true" />
-          <h2>Cel tygodniowy</h2>
-        </header>
-        <article className="info-card history-empty week-goal-empty">
-          <Target aria-hidden="true" />
-          <h3>Nie ustawiono celu na ten tydzień</h3>
-          <p>Ustaw cel punktowy, żeby śledzić postęp gospodarstwa.</p>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => setIsEditing(true)}
-          >
-            Ustaw cel →
-          </button>
-        </article>
-        {isEditing ? (
-          <GoalEditor
-            weekStart={weekStart}
-            initialTarget=""
-            isDesktop={isDesktop}
-            onClose={() => setIsEditing(false)}
-          />
-        ) : null}
-      </section>
-    )
-  }
-
-  return (
-    <section className="week-section" aria-label="Cel tygodniowy">
-      <header className="week-section-head">
-        <Target aria-hidden="true" />
-        <h2>Cel tygodniowy</h2>
-      </header>
-      <article className="goal-card">
-        <div className="goal-headline">
-          <p className="goal-target">Cel: {formatPoints(target)} pkt na osobę</p>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => setIsEditing(true)}
-          >
-            Zmień cel
-          </button>
-        </div>
-      </article>
-      {isEditing ? (
-        <GoalEditor
-          weekStart={weekStart}
-          initialTarget={String(target)}
-          isDesktop={isDesktop}
-          onClose={() => setIsEditing(false)}
-        />
-      ) : null}
-    </section>
-  )
-}
-
-type GoalEditorProps = {
-  weekStart: string
-  initialTarget: string
-  isDesktop: boolean
-  onClose: () => void
-}
-
-function GoalEditor({
-  weekStart,
-  initialTarget,
-  isDesktop,
-  onClose,
-}: GoalEditorProps) {
+function GoalEditor({ weekStart, initialTarget, onClose }: { weekStart: string; initialTarget: string; onClose: () => void }) {
   const upsert = useUpsertWeeklyGoal()
   const [value, setValue] = useState(initialTarget)
   const [error, setError] = useState('')
@@ -112,29 +31,10 @@ function GoalEditor({
   }
 
   return (
-    <div className="sheet-overlay" role="dialog" aria-modal="true" onClick={onClose}>
-      <div
-        className={`sheet-panel confirm-dialog ${isDesktop ? 'is-desktop' : ''}`}
-        role="document"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="sheet-header">
-          <div>
-            <p className="section-label">Cel tygodniowy</p>
-            <h2>{initialTarget ? 'Zmień cel tygodnia' : 'Ustaw cel tygodnia'}</h2>
-          </div>
-          <button
-            className="icon-button"
-            type="button"
-            aria-label="Zamknij"
-            onClick={onClose}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </header>
+    <Dialog title="Zmień cel tygodnia" dirty={initialTarget !== value} pending={upsert.isPending} onClose={onClose}>
         <form className="sheet-body" onSubmit={handleSubmit}>
           <label className="goal-input">
-            <span>Liczba punktów (np. 10, 15, 20, 30)</span>
+            <span>Punkty na osobę</span>
             <input
               inputMode="decimal"
               placeholder="30"
@@ -149,15 +49,12 @@ function GoalEditor({
           </label>
           {error ? <p className="form-error">{error}</p> : null}
           <div className="sheet-actions">
-            <button className="text-button" type="button" onClick={onClose}>
-              Anuluj
-            </button>
+
             <button className="primary-button" disabled={upsert.isPending} type="submit">
               {upsert.isPending ? 'Zapisywanie…' : 'Zapisz cel'}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   )
 }

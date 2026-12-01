@@ -6,10 +6,9 @@ import { RefCreateSheet } from './RefCreateSheet'
 
 type RoomsManagerProps = {
   householdId: string
-  isDesktop: boolean
 }
 
-export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
+export function RoomsManager({ householdId }: RoomsManagerProps) {
   const roomsQuery = useRoomsAll(householdId)
   const updateMutation = useUpdateRoom(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -85,20 +84,18 @@ export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
                   className="icon-button"
                   type="button"
                   aria-label="Edytuj nazwę i ikonę pomieszczenia"
-                  title="Edytuj"
                   onClick={() => openEdit(room)}
                 >
-                  <Pencil aria-hidden="true" />
+                  <Pencil aria-hidden="true" /> Edytuj
                 </button>
                 <button
                   className="icon-button"
                   type="button"
                   aria-label={room.is_active ? 'Wyłącz pomieszczenie' : 'Włącz pomieszczenie'}
-                  title={room.is_active ? 'Wyłącz' : 'Włącz'}
                   disabled={updateMutation.isPending}
                   onClick={() => handleToggle(room)}
                 >
-                  <Power aria-hidden="true" />
+                  <Power aria-hidden="true" /> {room.is_active ? 'Wyłącz' : 'Włącz'}
                 </button>
               </div>
             </li>
@@ -110,7 +107,6 @@ export function RoomsManager({ householdId, isDesktop }: RoomsManagerProps) {
         <RefCreateSheet
           kind="room"
           householdId={householdId}
-          isDesktop={isDesktop}
           onClose={closeSheet}
           editing={editing ? { type: 'room', record: editing } : null}
         />

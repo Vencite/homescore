@@ -1,8 +1,7 @@
-import { useEffect } from 'react'
+import { Dialog } from '../components/ui/Dialog'
 import { errorMessage } from '../lib/api'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
 import { useForm } from 'react-hook-form'
-import { X } from 'lucide-react'
 import { z } from 'zod'
 import { ROOM_ICONS } from '../components/RoomIcon'
 import {
@@ -28,7 +27,6 @@ type RefEdit = { type: 'room'; record: Room } | { type: 'category'; record: Task
 type RefCreateSheetProps = {
   kind: 'room' | 'category'
   householdId: string
-  isDesktop: boolean
   onClose: () => void
   onCreated?: (id: string) => void
   editing?: RefEdit | null
@@ -37,7 +35,6 @@ type RefCreateSheetProps = {
 export function RefCreateSheet({
   kind,
   householdId,
-  isDesktop,
   onClose,
   onCreated,
   editing,
@@ -54,7 +51,7 @@ export function RefCreateSheet({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<RefFormValues>({
     resolver: standardSchemaResolver(refSchema),
     defaultValues: {
@@ -63,14 +60,6 @@ export function RefCreateSheet({
       icon: editing?.type === 'room' ? editing.record.icon ?? '' : '',
     },
   })
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const isEditing = Boolean(editing)
 
@@ -121,31 +110,7 @@ export function RefCreateSheet({
     : isEditing
       ? 'Edytuj kategorię'
       : 'Dodaj kategorię'
-  const eyebrow = isRoom
-    ? isEditing
-      ? 'Pomieszczenie'
-      : 'Nowe pomieszczenie'
-    : isEditing
-      ? 'Kategoria'
-      : 'Nowa kategoria'
-
-  return (
-    <div className="sheet-overlay" role="dialog" aria-modal="true" onClick={onClose}>
-      <div
-        className={`sheet-panel ${isDesktop ? 'is-desktop' : ''}`}
-        role="document"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="sheet-header">
-          <div>
-            <p className="section-label">{eyebrow}</p>
-            <h2>{title}</h2>
-          </div>
-          <button className="icon-button" type="button" aria-label="Zamknij" onClick={onClose}>
-            <X aria-hidden="true" />
-          </button>
-        </header>
-
+  return <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose}>
         <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
           <label className="field">
             <span>Nazwa</span>
@@ -153,9 +118,11 @@ export function RefCreateSheet({
               autoComplete="off"
               placeholder={isRoom ? 'np. Kuchnia' : 'np. Pranie'}
               maxLength={120}
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? 'ref-name-error' : undefined}
               {...register('name')}
             />
-            {errors.name ? <span className="field-error">{errors.name.message}</span> : null}
+            {errors.name ? <span id="ref-name-error" className="field-error">{errors.name.message}</span> : null}
           </label>
 
           {isRoom ? null : (
@@ -185,19 +152,10 @@ export function RefCreateSheet({
             </fieldset>
           ) : null}
 
-          <p className="sheet-hint">
-            {isRoom
-              ? 'Pomieszczenie będzie dostępne od razu w formularzu zadania.'
-              : 'Kategoria będzie dostępna od razu w formularzu zadania.'}
-          </p>
-
           {errors.root?.server?.message && (
             <p className="form-error" role="alert">{errors.root.server.message}</p>
           )}
           <div className="sheet-actions">
-            <button className="text-button" type="button" onClick={onClose}>
-              Anuluj
-            </button>
             <button className="primary-button" type="submit" disabled={isSubmitting}>
               {isSubmitting
                 ? 'Zapisywanie…'
@@ -209,7 +167,5 @@ export function RefCreateSheet({
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  )
+    </Dialog>
 }

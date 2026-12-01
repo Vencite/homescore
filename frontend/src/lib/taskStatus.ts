@@ -1,5 +1,3 @@
-import type { TaskLog } from './taskLogs'
-
 export interface TaskStatusInfo {
   status: 'no_history' | 'ok' | 'due' | 'needed' | 'on_demand'
   label: string
@@ -8,10 +6,6 @@ export interface TaskStatusInfo {
   daysSinceLastDone: number | null
   nextDue: string | null
   daysOverdue: number
-}
-
-export function getTodayLogId(taskId: string, logs: TaskLog[]): string | null {
-  return logs.find((log) => log.task === taskId && log.is_today && log.is_mine)?.id ?? null
 }
 
 export function describeLastDone(info: TaskStatusInfo): string {

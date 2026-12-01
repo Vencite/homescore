@@ -67,29 +67,23 @@ export function listTaskLogs(filters: TaskLogFilters = {}) {
   return api<TaskLog[]>('/completions?' + query)
 }
 
-const pendingCompletions = new Map<string, { key: string; confirmed: boolean }>()
+const pendingCompletions = new Map<string, { key: string; confirmed: boolean; input: TaskLogInput }>()
 
-export async function createTaskLog(input: TaskLogInput, actor = getApiUser()) {
-  const identity = JSON.stringify([actor, input])
+export async function createTaskLog(input: TaskLogInput, actor = getApiUser(), confirmEarly = false) {
+  const identity = JSON.stringify([actor, input.task, input.name, input.points, input.category || '',
+    input.room || '', input.completed_at || '', input.week_start || '', input.note || ''])
   const request = pendingCompletions.get(identity) ?? {
     key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
-    confirmed: false,
+    confirmed: false, input,
   }
   pendingCompletions.set(identity, request)
   const send = () => api<TaskLog>('/completions', 'POST', {
-    ...input, idempotency_key: request.key, confirm_early: request.confirmed,
+    ...request.input, idempotency_key: request.key, confirm_early: request.confirmed,
   }, actor)
 
   try {
-    let saved: TaskLog
-    try {
-      saved = await send()
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 422 || request.confirmed) throw error
-      if (actor !== getApiUser() || !window.confirm(error.message)) throw new ApiError(422, 'Anulowano zapis wykonania.')
-      request.confirmed = true
-      saved = await send()
-    }
+    if (confirmEarly) request.confirmed = true
+    const saved = await send()
     pendingCompletions.delete(identity)
     return saved
   } catch (error) {
@@ -140,7 +134,8 @@ function useCompletionMutation<Input, Output>(mutationFn: (input: Input, actor?:
 }
 
 export function useCreateTaskLog() {
-  return useCompletionMutation(createTaskLog)
+  return useCompletionMutation(({ input, confirmed }: { input: TaskLogInput; confirmed?: boolean }, actor) =>
+    createTaskLog(input, actor, confirmed))
 }
 
 export function useDeleteTaskLog() {

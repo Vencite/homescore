@@ -7,7 +7,7 @@ export function AccountFields() {
       </label>
       <label className="field">
         Email
-        <input autoComplete="off" name="email" type="email" required maxLength={254} />
+        <input autoComplete="email" name="email" type="email" required maxLength={254} />
       </label>
       <label className="field">
         Hasło (minimum 12 znaków)

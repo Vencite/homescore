@@ -1,3 +1,7 @@
+import { CompletionProvider } from './features/completions/CompletionProvider'
+import { Feedback } from './components/ui/Feedback'
+import { UserAvatar } from './components/UserAvatar'
+import { useScores } from './lib/weekScore'
 import { ApiUserContext, setApiUser } from './lib/api'
 import { CompletionSheet } from './features/completions/CompletionSheet'
 import {
@@ -13,7 +17,8 @@ import {
   CalendarDays,
   History,
   LayoutDashboard,
-  LogOut,
+  ListChecks,
+  Plus,
   Settings,
   type LucideProps,
 } from 'lucide-react'
@@ -37,6 +42,7 @@ type AppRoute = {
 
 const routes: AppRoute[] = [
   { path: '/', label: 'Start', title: 'Start', icon: LayoutDashboard },
+  { path: '/zadania', label: 'Zadania', title: 'Zadania', icon: ListChecks },
   { path: '/tydzien', label: 'Tydzień', title: 'Tydzień', icon: CalendarDays },
   { path: '/historia', label: 'Historia', title: 'Historia', icon: History },
   { path: '/ustawienia', label: 'Ustawienia', title: 'Ustawienia', icon: Settings },
@@ -47,6 +53,7 @@ function getCurrentPath() {
 }
 
 function getActiveRoute(path: string): AppRoute {
+  if (/^\/(dzisiaj|zalegle|szybkie(?:-punkty)?|pomieszczenia|ustawienia\/zadania)(\/|$)/.test(path)) return routes[1]
   const exact = routes.find((route) => route.path === path)
   if (exact) return exact
   const byPrefix = routes
@@ -61,22 +68,11 @@ function App() {
   const [state, setState] = useState<SessionState | { needsSetup: boolean } | null>(null)
   const [sessionError, setSessionError] = useState('')
   const session = state && 'user' in state ? state : null
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
-  )
-
   useEffect(() => {
     const handlePopState = () => setPath(getCurrentPath())
     window.addEventListener('popstate', handlePopState)
 
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
-
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 768px)')
-    const handleChange = () => setIsDesktop(media.matches)
-    media.addEventListener('change', handleChange)
-    return () => media.removeEventListener('change', handleChange)
   }, [])
 
   const currentUser = useRef<string | undefined>(undefined)
@@ -125,6 +121,7 @@ function App() {
 
     window.history.pushState(null, '', nextPath)
     setPath(nextPath)
+    window.scrollTo(0, 0)
   }
 
   const accountChanged = async () => {
@@ -135,17 +132,14 @@ function App() {
   const renderMainView = () => {
     if (!session?.household) return null
     if (activeRoute.path === '/') {
-      return <DashboardView key={path} householdId={session.household.id}
-        initialRoom={path.startsWith('/pomieszczenia/') ? path.slice('/pomieszczenia/'.length) : ''}
-        browse={path.startsWith('/pomieszczenia')} onNavigate={navigate} />
+      return <DashboardView householdId={session.household.id} onSearch={() => setAdding(true)} onNavigate={navigate}/>
     }
+    if (activeRoute.path === '/zadania') return <TaskCatalog key={path} householdId={session.household.id} path={path}/>
     if (path === '/historia') {
       return (
         <HistoryView
           householdId={session.household.id}
           userId={session.user.id}
-          isDesktop={isDesktop}
-          onNavigate={navigate}
         />
       )
     }
@@ -153,21 +147,14 @@ function App() {
       return (
         <WeekView
           householdId={session.household.id}
-          isDesktop={isDesktop}
-          onNavigate={navigate}
         />
       )
     }
-    if (path === '/ustawienia/zadania') {
-      return (
-        <TaskCatalog householdId={session.household.id} />
-      )
-    }
     if (path === '/ustawienia/pomieszczenia') {
-      return <RoomsManager householdId={session.household.id} isDesktop={isDesktop} />
+      return <RoomsManager householdId={session.household.id} />
     }
     if (path === '/ustawienia/kategorie') {
-      return <CategoriesManager householdId={session.household.id} isDesktop={isDesktop} />
+      return <CategoriesManager householdId={session.household.id} />
     }
     if (path === '/ustawienia') {
       return (
@@ -175,6 +162,10 @@ function App() {
           onNavigate={navigate}
           householdName={session.household.name}
           user={session.user}
+          onLogout={async () => {
+            try { await logout(); await accountChanged() }
+            catch { setSessionError('Nie udało się wylogować.') }
+          }}
           onProfileSaved={reloadSession}
         />
       )
@@ -200,47 +191,25 @@ function App() {
       : <LoginScreen onLoggedIn={accountChanged} />
   }
 
+  const profile = <button className="profile-link" aria-label="Profil i ustawienia" onClick={() => navigate('/ustawienia')}>
+    <UserAvatar user={session.user}/><span><strong>{session.user.name || session.user.email}</strong><small>Ustawienia</small></span><Settings size={17}/>
+  </button>
+  const title = path === '/ustawienia/pomieszczenia' ? 'Pomieszczenia' : path === '/ustawienia/kategorie' ? 'Kategorie' : activeRoute.title
   const shell = (
     <div className="app-shell" key={session.user.id}>
-      <aside className="desktop-sidebar" aria-label="Główna nawigacja">
+      <aside className="desktop-sidebar">
         <BrandLockup />
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
+        {profile}
       </aside>
-
       <div className="app-frame">
-        <header className="top-bar">
-          <div>
-            <p className="eyebrow">{session.household.name}</p>
-          </div>
-          <div className="top-actions">
-            <button type="button" className="primary-button" onClick={() => setAdding(true)}>Dodaj wykonanie</button>
-            <div className="account-pill">
-              <strong>{session.user.name || session.user.email}</strong>
-            </div>
-            <button
-              className="icon-button"
-              type="button"
-              aria-label="Wyloguj"
-              title="Wyloguj"
-              onClick={async () => {
-                setSessionError('')
-                try {
-                  await logout()
-                  await accountChanged()
-                } catch {
-                  setSessionError('Nie udało się wylogować. Spróbuj ponownie.')
-                }
-              }}
-            >
-              <LogOut aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-
+        <div className="mobile-header"><BrandLockup/>{profile}</div>
         {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
+        {!adding && <Feedback/>}
         <main className="view-panel">
+          <header className="page-head"><div>{activeRoute.path === '/' ? <Greeting name={session.user.name}/> : <h1>{title}</h1>}</div>
+          <button className="primary-button" onClick={() => setAdding(true)}><Plus/> Dodaj wykonanie</button></header>
           {sessionError && <p className="form-error" role="alert">{sessionError}</p>}
-          {activeRoute.path !== '/' && <h1>{activeRoute.title}</h1>}
           {subview}
         </main>
       </div>
@@ -248,7 +217,13 @@ function App() {
       <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="mobile" />
     </div>
   )
-  return <ApiUserContext.Provider value={session.user.id}>{shell}</ApiUserContext.Provider>
+  return <ApiUserContext.Provider value={session.user.id}><CompletionProvider key={session.user.id}>{shell}</CompletionProvider></ApiUserContext.Provider>
+}
+
+function Greeting({ name }: { name?: string }) {
+  const today = useScores().data?.today
+  return <>{today && <p className="date">{new Date(today + 'T12:00:00').toLocaleDateString('pl-PL', { weekday: 'long', month: 'long', day: 'numeric' })}</p>}
+    <h1>{name ? 'Cześć, ' + name + '.' : 'Cześć!'}</h1></>
 }
 
 function Navigation({
@@ -262,7 +237,7 @@ function Navigation({
 }) {
   return (
     <nav className={`${variant}-nav`} aria-label="Główna nawigacja">
-      {routes.map((route) => {
+      {routes.filter(route => route.path !== '/ustawienia').map((route) => {
         const Icon = route.icon
         const isActive = route.path === activePath
 

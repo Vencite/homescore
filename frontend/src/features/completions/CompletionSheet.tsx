@@ -1,133 +1,96 @@
+import { useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
+import { monday, range } from '../../lib/calendar'
+import { Dialog } from '../../components/ui/Dialog'
+import { TaskRow, QueryState } from '../../components/ui/JournalRows'
+import { Feedback } from '../../components/ui/Feedback'
+import { useCompleteTask } from '../../lib/useCompleteTask'
 import { matchesTask } from '../../lib/taskSearch'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../lib/api'
-import { useCorrectTaskLog, useCreateTaskLog, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
+import { useCorrectTaskLog, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { useCategories, useRooms, useTasks } from '../../lib/tasks'
 import { formatPoints, useScores } from '../../lib/weekScore'
-import './completions.css'
+import { useRecommendations } from '../../lib/recommendations'
 
 export function CompletionSheet({ householdId, entry, onClose }: {
-  householdId: string
-  entry?: TaskLog
-  onClose: () => void
+  householdId: string; entry?: TaskLog; onClose: () => void
 }) {
-  const [oneOff, setOneOff] = useState(!entry?.task && Boolean(entry))
+  const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
-  const [week, setWeek] = useState(entry?.week_start ?? '')
+  const [week, setWeek] = useState(entry && entry.week_start !== monday(entry.completed_at) ? entry.week_start : '')
+  const [name, setName] = useState(entry?.task_name_snapshot ?? '')
+  const [points, setPoints] = useState(String(entry?.points_snapshot ?? ''))
+  const [catalogNote, setCatalogNote] = useState('')
+  const [note, setNote] = useState(entry?.note ?? '')
+  const previous = entry?.expand?.task?.expand
+  const [category, setCategory] = useState(previous?.category?.id ?? '')
+  const [room, setRoom] = useState(previous?.room?.id ?? '')
   const [search, setSearch] = useState('')
-  const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-  const saving = useRef(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const create = useCreateTaskLog()
+  const [fieldError, setFieldError] = useState('')
   const correct = useCorrectTaskLog()
+  const { save, busy } = useCompleteTask()
   const tasks = useTasks(householdId)
+  const suggestions = useRecommendations('')
   const rooms = useRooms(householdId)
   const categories = useCategories(householdId)
-  const calendar = useScores()
-  const today = calendar.data?.today
-  const previousCategory = entry?.expand?.task?.expand?.category
-  const previousRoom = entry?.expand?.task?.expand?.room
-  const [selectedCategory, setSelectedCategory] = useState(previousCategory?.id ?? '')
-  const [selectedRoom, setSelectedRoom] = useState(previousRoom?.id ?? '')
-  const matching = (tasks.data ?? []).filter((task) => matchesTask(task, search))
-
-  useEffect(() => { dialog.current?.showModal() }, [])
-
+  const today = useScores().data?.today
+  const selectedDate = date || today
+  const matching = search.trim() ? tasks.data?.filter(task => matchesTask(task, search)) :
+    (suggestions.data?.length ? suggestions.data.map(item => item.task) : tasks.data)?.slice(0, 4)
+  const dirty = Boolean(catalogNote) || name !== (entry?.task_name_snapshot ?? '') || points !== String(entry?.points_snapshot ?? '') ||
+    note !== (entry?.note ?? '') || category !== (previous?.category?.id ?? '') || room !== (previous?.room?.id ?? '') ||
+    date !== (entry?.completed_at ?? '') || week !== (entry && entry.week_start !== monday(entry.completed_at) ? entry.week_start : '')
+  const dates: TaskLogInput = { completed_at: date || undefined, week_start: week || undefined, note }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving.current) return
-    const form = new FormData(event.currentTarget)
-    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-    const task = button?.value
-    if (!entry && !oneOff && !task) return
-    const value = (key: string) => String(form.get(key) ?? '')
-    const input: TaskLogInput = {
-      completed_at: date || undefined,
-      week_start: week || undefined,
-      note: value('note'),
+    if ((!oneOff && !entry) || busy || correct.isPending) return
+    const input = { ...dates }
+    if (oneOff && (!name.trim() || !Number.isFinite(Number(points.replace(',', '.'))) || Number(points.replace(',', '.')) <= 0)) {
+      const field = name.trim() ? 'points' : 'name'
+      setFieldError(field)
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="' + field + '"]')?.focus()
+      return
     }
-    if (!entry && task) input.task = task
-    if (oneOff) {
-      input.name = value('name')
-      input.points = Number(value('points').replace(',', '.'))
-      if (!Number.isFinite(input.points) || input.points <= 0) {
-        setError('Podaj dodatnią liczbę punktów.')
-        return
-      }
-      input.category = selectedCategory
-      input.room = selectedRoom
-    }
-    saving.current = true
-    setPending(true)
-    setFeedback('')
+    if (oneOff) Object.assign(input, { name: name.trim(), points: Number(points.replace(',', '.')), category, room })
     setError('')
-    try {
-      if (entry) {
-        await correct.mutateAsync({ id: entry.id, input })
-        onClose()
-      } else {
-        const saved = await create.mutateAsync(input)
-        setFeedback(`Zapisano: ${saved.task_name_snapshot}`)
-      }
-    } catch (failure) {
-      setError(errorMessage(failure, 'Nie udało się zapisać wykonania.'))
-    } finally {
-      saving.current = false
-      setPending(false)
-    }
+    if (!entry) { if (await save(input)) onClose(); return }
+    try { await correct.mutateAsync({ id: entry.id, input }); onClose() }
+    catch (failure) { setError(errorMessage(failure, 'Nie udało się poprawić wykonania.')) }
   }
-
-  return (
-    <dialog ref={dialog} className="sheet-panel completion-sheet" onClose={onClose} aria-labelledby="completion-title">
-      <header className="sheet-header">
-        <h2 id="completion-title">{entry ? 'Popraw wykonanie' : 'Dodaj wykonanie'}</h2>
-        <button type="button" className="text-button" onClick={onClose}>Zamknij</button>
-      </header>
-      <form className="sheet-body task-form" onSubmit={(event) => void submit(event)}>
-        {!entry && (
-          <div className="completion-actions">
-            <button type="button" className="text-button" aria-pressed={!oneOff} onClick={() => setOneOff(false)}>Z katalogu</button>
-            <button type="button" className="text-button" aria-pressed={oneOff} onClick={() => setOneOff(true)}>Jednorazowe</button>
-          </div>
-        )}
-        {entry?.task && <p>{entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} pkt</p>}
-        {oneOff && <>
-          <label className="field">Nazwa<input name="name" required maxLength={160} defaultValue={entry?.task_name_snapshot} /></label>
-          <label className="field">Punkty<input name="points" inputMode="decimal" required defaultValue={entry?.points_snapshot} /></label>
-        </>}
-        {!entry && !oneOff && (
-          <label className="field">Szukaj zadania<input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        )}
-        <details open={entry ? true : undefined}>
-          <summary>Szczegóły wykonania</summary>
-          <div className="completion-details">
-            <label className="field">Data wykonania<input name="date" type="date" value={date || today || ''} onChange={(event) => setDate(event.target.value)} /></label>
-            <WeekPicker date={date || today} value={week} onChange={setWeek} />
-            {oneOff && <>
-              <label className="field">Kategoria<select name="category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}><option value="">Inne (domyślnie)</option>{previousCategory && !categories.data?.some(({ id }) => id === previousCategory.id) && <option value={previousCategory.id}>{previousCategory.name}</option>}{categories.data?.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-              <label className="field">Pomieszczenie<select name="room" value={selectedRoom} onChange={(event) => setSelectedRoom(event.target.value)}><option value="">Bez pomieszczenia</option>{previousRoom && !rooms.data?.some(({ id }) => id === previousRoom.id) && <option value={previousRoom.id}>{previousRoom.name}</option>}{rooms.data?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
-            </>}
-            <label className="field">Notatka<textarea name="note" maxLength={2000} defaultValue={entry?.note} /></label>
-          </div>
-        </details>
-        {feedback && <p role="status">{feedback}</p>}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {entry || oneOff ? <button className="primary-button" disabled={pending}>Zapisz</button> : (
-          <ul className="completion-choices">
-            {matching.map((task) => (
-              <li key={task.id}>
-                <button className="text-button" type="submit" value={task.id} disabled={pending}>
-                  {task.name} <span>{formatPoints(task.points)} pkt</span>
-                </button>
-              </li>
-            ))}
-            {!matching.length && <li>{tasks.isError ? 'Nie udało się pobrać zadań.' : tasks.isLoading ? 'Ładowanie…' : 'Brak pasujących zadań.'}</li>}
-          </ul>
-        )}
-      </form>
-    </dialog>
-  )
+  return <Dialog title={entry ? 'Popraw wykonanie' : 'Dodaj wykonanie'} finishLabel={!entry && !oneOff ? 'Gotowe' : undefined} dirty={dirty} pending={busy || correct.isPending} onClose={onClose}>
+    <form className="sheet-body" onChange={() => setFieldError('')} onSubmit={submit}>
+      {!entry && <div className="segments">{['Z katalogu', 'Jednorazowe'].map((label, index) =>
+        <button type="button" key={label} aria-pressed={oneOff === Boolean(index)} onClick={() => setOneOff(Boolean(index))}>{label}</button>)}</div>}
+      {entry?.task && <strong>{entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} pkt</strong>}
+      {oneOff ? <><label>Nazwa<input name="name" aria-invalid={fieldError === 'name'} aria-describedby={fieldError === 'name' ? 'missing-name' : undefined} required maxLength={160} value={name} onChange={e => setName(e.target.value)}/></label>
+        {fieldError === 'name' && <p id="missing-name" className="field-error">Podaj nazwę.</p>}
+        <label>Punkty<input name="points" aria-invalid={fieldError === 'points'} aria-describedby={fieldError === 'points' ? 'invalid-points' : undefined} required inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" value={points} onChange={e => setPoints(e.target.value)}/></label>{fieldError === 'points' && <p id="invalid-points" className="field-error">Podaj dodatnią liczbę punktów.</p>}</> :
+        !entry && <label>Szukaj zadania<input data-initial-focus="true" type="search" value={search} onChange={e => setSearch(e.target.value)}/></label>}
+      <details open={entry ? true : undefined}><summary>{(!selectedDate || selectedDate === today) ? 'Dzisiaj' : selectedDate} · {week ? range(week) : selectedDate && today && monday(selectedDate) === monday(today) ? 'bieżący tydzień' : 'tydzień według daty'} <b>Zmień</b></summary>
+        <label>Data wykonania<input type="date" value={selectedDate ?? ''} onChange={e => setDate(e.target.value)}/></label>
+        <WeekPicker date={selectedDate} value={week} onChange={setWeek}/></details>
+      <details open={entry ? true : undefined}><summary>Dodatkowe informacje</summary>
+        {oneOff && <><label>Kategoria<select value={category} onChange={e => setCategory(e.target.value)}><option value="">Inne (domyślnie)</option>
+          {previous?.category && !categories.data?.some(item => item.id === previous.category?.id) && <option value={previous.category.id}>{previous.category.name}</option>}
+          {categories.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Pomieszczenie<select value={room} onChange={e => setRoom(e.target.value)}><option value="">Bez pomieszczenia</option>
+          {previous?.room && !rooms.data?.some(item => item.id === previous.room?.id) && <option value={previous.room.id}>{previous.room.name}</option>}
+          {rooms.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></>}
+        <label>Notatka<textarea maxLength={2000} value={oneOff || entry ? note : catalogNote} onChange={e => {
+          if (oneOff || entry) setNote(e.target.value); else setCatalogNote(e.target.value)
+        }}/></label></details>
+      {!oneOff && !entry && <>
+        {!tasks.isSuccess ? <QueryState failed={tasks.isError} retry={tasks.refetch}/> : matching?.length ?
+          <ul>{matching.map(task => <TaskRow key={task.id} task={task} onSave={async () => {
+            const saved = await save({ ...dates, note: catalogNote, task: task.id })
+            if (saved) setCatalogNote('')
+            return saved
+          }}/>)}</ul> :
+          <p>Brak pasujących zadań.</p>}
+        <button type="button" className="link" onClick={() => { if (!name) setName(search); setOneOff(true) }}>Dodaj jednorazowe</button></>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      {(oneOff || entry) && <div className="sheet-actions"><button className="primary-button" disabled={busy || correct.isPending}>
+        {busy || correct.isPending ? 'Zapisywanie…' : entry ? 'Zapisz zmiany' : 'Zapisz wykonanie'}</button></div>}
+    </form><Feedback/></Dialog>
 }

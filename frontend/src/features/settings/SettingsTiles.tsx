@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type FormEvent } from 'react'
-import { DoorOpen, Home, ListChecks, Tag, UserCircle2, type LucideProps } from 'lucide-react'
+import { DoorOpen, Home, ListChecks, Tag, ChevronRight, type LucideProps } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { UserAvatar } from '../../components/UserAvatar'
 import { errorMessage } from '../../lib/api'
@@ -12,8 +12,10 @@ export function SettingsTiles({
   householdName,
   user,
   onProfileSaved,
+  onLogout,
 }: {
   onNavigate: (path: string) => void
+  onLogout: () => void
   householdName: string
   user: AuthUser
   onProfileSaved: () => Promise<void>
@@ -22,28 +24,24 @@ export function SettingsTiles({
   const tiles: Array<{
     key: string
     name: string
-    hint: string
     path?: string
     icon: ComponentType<LucideProps>
   }> = [
     {
       key: 'tasks',
       name: 'Katalog zadań',
-      hint: 'Twórz, edytuj i archiwizuj zadania gospodarstwa.',
-      path: '/ustawienia/zadania',
+      path: '/zadania',
       icon: ListChecks,
     },
     {
       key: 'rooms',
       name: 'Pomieszczenia',
-      hint: 'Zarządzaj słownikiem pomieszczeń.',
       path: '/ustawienia/pomieszczenia',
       icon: DoorOpen,
     },
     {
       key: 'categories',
       name: 'Kategorie',
-      hint: 'Zarządzaj kategoriami zadań i ich rodzajami.',
       path: '/ustawienia/kategorie',
       icon: Tag,
     },
@@ -51,6 +49,20 @@ export function SettingsTiles({
 
   return (
     <div className="settings-tiles">
+      <ProfileTile user={user} onProfileSaved={onProfileSaved} />
+      <article className="settings-tile is-info">
+        <header className="person"><Home aria-hidden="true"/><div><h2>Gospodarstwo</h2><p>{householdName}</p></div></header>
+        {members.isError && <p className="form-error">Nie udało się pobrać domowników.</p>}
+        {members.data?.length ? (
+          <ul className="task-meta" aria-label="Domownicy">
+            {members.data.map(({ id, expand }) => (
+              <li key={id} className="person"><UserAvatar user={expand?.user}/>{expand?.user?.name || expand?.user?.email}</li>
+            ))}
+          </ul>
+        ) : null}
+        {user.role === 'owner' && members.data?.length === 1 && <MemberForm />}
+      </article>
+      <section className="card"><h2>Konfiguracja katalogu</h2>
       {tiles.map((tile) => {
         const Icon = tile.icon
         return (
@@ -62,27 +74,12 @@ export function SettingsTiles({
           >
             <Icon aria-hidden="true" />
             <span className="settings-tile-name">{tile.name}</span>
-            <span className="settings-tile-hint">{tile.hint}</span>
+            <ChevronRight aria-hidden="true"/>
           </button>
         )
       })}
-      <ProfileTile user={user} onProfileSaved={onProfileSaved} />
-      <article className="settings-tile is-info">
-        <Home aria-hidden="true" />
-        <span className="settings-tile-name">Gospodarstwo</span>
-        <span className="settings-tile-hint">
-          {householdName}
-        </span>
-        {members.isError && <p className="form-error">Nie udało się pobrać domowników.</p>}
-        {members.data?.length ? (
-          <ul className="task-meta" aria-label="Domownicy">
-            {members.data.map(({ id, expand }) => (
-              <li key={id}>{expand?.user?.name || expand?.user?.email}</li>
-            ))}
-          </ul>
-        ) : null}
-        {user.role === 'owner' && members.data?.length === 1 && <MemberForm />}
-      </article>
+      </section>
+      <button className="logout" onClick={onLogout}>Wyloguj się</button>
     </div>
   )
 }
@@ -135,15 +132,9 @@ function ProfileTile({
 
   return (
     <article className="settings-tile is-info">
-      <UserCircle2 aria-hidden="true" />
-      <span className="settings-tile-name">Profil</span>
-      <span className="settings-tile-hint">
-        Zaktualizuj imię i awatar widoczne w całym gospodarstwie.
-      </span>
+      <header className="person"><UserAvatar user={user}/><div><h2>{user.name || user.email}</h2><p>Moje konto</p></div></header>
+      <details><summary>Edytuj profil</summary>
       <form className="profile-form" onSubmit={handleSubmit}>
-        <div className="profile-form-head">
-          <UserAvatar user={user} size="md" />
-        </div>
         <label className="field">
           <span>Imię</span>
           <input
@@ -170,7 +161,7 @@ function ProfileTile({
         <button className="primary-button" disabled={isSubmitting} type="submit">
           {isSubmitting ? 'Zapisywanie...' : 'Zapisz profil'}
         </button>
-      </form>
+      </form></details>
     </article>
   )
 }

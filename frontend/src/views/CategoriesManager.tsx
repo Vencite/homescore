@@ -10,10 +10,9 @@ import { RefCreateSheet } from './RefCreateSheet'
 
 type CategoriesManagerProps = {
   householdId: string
-  isDesktop: boolean
 }
 
-export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerProps) {
+export function CategoriesManager({ householdId }: CategoriesManagerProps) {
   const categoriesQuery = useCategoriesAll(householdId)
   const updateMutation = useUpdateCategory(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -96,20 +95,18 @@ export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerP
                       className="icon-button"
                       type="button"
                       aria-label="Edytuj kategorię"
-                      title="Edytuj"
                       onClick={() => openEdit(category)}
                     >
-                      <Pencil aria-hidden="true" />
+                      <Pencil aria-hidden="true" /> Edytuj
                     </button>
                     <button
                       className="icon-button"
                       type="button"
                       aria-label={category.is_active ? 'Wyłącz kategorię' : 'Włącz kategorię'}
-                      title={category.is_active ? 'Wyłącz' : 'Włącz'}
                       disabled={updateMutation.isPending}
                       onClick={() => handleToggle(category)}
                     >
-                      <Power aria-hidden="true" />
+                      <Power aria-hidden="true" /> {category.is_active ? 'Wyłącz' : 'Włącz'}
                     </button>
                   </div>
                 )}
@@ -123,7 +120,6 @@ export function CategoriesManager({ householdId, isDesktop }: CategoriesManagerP
         <RefCreateSheet
           kind="category"
           householdId={householdId}
-          isDesktop={isDesktop}
           onClose={closeSheet}
           editing={editing ? { type: 'category', record: editing } : null}
         />

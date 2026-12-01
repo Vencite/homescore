@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"homescore/internal/database"
+	"homescore/internal/tasks"
 )
 
 func TestCatalogSchedule(t *testing.T) {
@@ -61,5 +62,36 @@ func TestCatalogSchedule(t *testing.T) {
 	confirmed := idOf(t, req("POST", "/api/completions", strings.TrimSuffix(repeat, "}")+`,"confirm_early":true}`, 200))
 	if replay := idOf(t, req("POST", "/api/completions", repeat, 200)); replay != confirmed {
 		t.Fatal("confirmation replay created a second completion")
+	}
+}
+
+func TestCatalogWithEarlierScheduleSchema(t *testing.T) {
+	ctx := t.Context()
+	file := filepath.Join(t.TempDir(), "homescore.sqlite")
+	db, err := database.Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(ctx, `
+		ALTER TABLE tasks DROP COLUMN aliases;
+		ALTER TABLE tasks DROP COLUMN need_since;
+		ALTER TABLE tasks ADD COLUMN needs_done INTEGER NOT NULL DEFAULT 0 CHECK(needs_done IN (0,1));
+		INSERT INTO households VALUES ('home','Dom');
+		INSERT INTO users (id,household,role,email,name,password_hash) VALUES ('old','home','member','old@example.test','Jan','fixture');
+		INSERT INTO tasks (id,category,name,points,task_type,cadence_type,interval_days,created_by,needs_done)
+		VALUES ('marked','other','Papier',1,'normal','on_demand',0,'old',1);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	db, err = database.Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	list, err := (tasks.Service{DB: db, Location: time.UTC}).List(ctx, false, time.Now().UTC())
+	if err != nil || len(list) != 1 || !list[0].NeedsDone || list[0].Aliases != "" {
+		t.Fatalf("read catalog after dev upgrade: %+v, %v", list, err)
 	}
 }

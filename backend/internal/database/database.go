@@ -73,6 +73,25 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 	}
+	// Early development builds recorded 003 with a boolean needs_done column.
+	var legacy, aliases bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('tasks') WHERE name='needs_done'),
+		EXISTS(SELECT 1 FROM pragma_table_info('tasks') WHERE name='aliases')`).Scan(&legacy, &aliases); err != nil {
+		return err
+	}
+	if legacy {
+		if !aliases {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN aliases TEXT NOT NULL DEFAULT '' CHECK(length(aliases)<=300)`); err != nil {
+				return err
+			}
+		}
+		// The old flag has no timestamp. Preserve outstanding requests at upgrade time.
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN need_since TEXT;
+			UPDATE tasks SET need_since=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE needs_done=1 AND cadence_type='on_demand';
+			ALTER TABLE tasks DROP COLUMN needs_done;`); err != nil {
+			return fmt.Errorf("upgrade legacy task schedule: %w", err)
+		}
+	}
 	return tx.Commit()
 }
 

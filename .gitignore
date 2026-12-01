@@ -14,3 +14,11 @@ pocketbase/pb_hooks/
 graphify-out/
 marketing_files/
 .omo/
+
+# Local AI coding instructions, design references and generated plans
+AGENTS.md
+AGENTS.local.md
+DESIGN-clay.md
+.superpowers/
+docs/superpowers/
+docs/plans/

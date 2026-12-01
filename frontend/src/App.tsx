@@ -1,5 +1,10 @@
+import { ApiUserContext, setApiUser } from './lib/api'
+import { CompletionSheet } from './features/completions/CompletionSheet'
 import {
   useEffect,
+  useCallback,
+  useRef,
+  useLayoutEffect,
   useMemo,
   useState,
   type ComponentType,
@@ -163,13 +168,42 @@ function App() {
     return () => media.removeEventListener('change', handleChange)
   }, [])
 
+  const currentUser = useRef<string | undefined>(undefined)
+  const sessionRequest = useRef(0)
+  const [adding, setAdding] = useState(false)
+  const reloadSession = useCallback(async () => {
+    const sequence = ++sessionRequest.current
+    const next = await loadSession()
+    if (sequence !== sessionRequest.current) return
+    const user = 'user' in next ? next.user.id : undefined
+    if (currentUser.current !== user) {
+      queryClient.clear()
+      currentUser.current = user
+      setAdding(false)
+    }
+    setSessionError('')
+    setState(next)
+  }, [queryClient])
+
   useEffect(() => {
-    let active = true
-    loadSession()
-      .then((result) => { if (active) setState(result) })
-      .catch(() => { if (active) setSessionError('Nie udało się połączyć z HomeScore.') })
-    return () => { active = false }
-  }, [])
+    const sync = () => { void reloadSession().catch(() => setSessionError('Nie udało się połączyć z HomeScore.')) }
+    const visible = () => { if (!document.hidden) sync() }
+    const changed = (event: StorageEvent) => { if (event.key === 'homescore-session') sync() }
+    sync()
+    window.addEventListener('focus', sync)
+    window.addEventListener('storage', changed)
+    window.addEventListener('homescore-session', sync)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      window.removeEventListener('focus', sync)
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('homescore-session', sync)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [reloadSession])
+
+  const displayedUserId = session?.user.id
+  useLayoutEffect(() => { setApiUser(displayedUserId) }, [displayedUserId])
 
   const activeRoute = useMemo(() => getActiveRoute(path), [path])
 
@@ -182,8 +216,9 @@ function App() {
     setPath(nextPath)
   }
 
-  const reloadSession = async () => {
-    setState(await loadSession())
+  const accountChanged = async () => {
+    await reloadSession()
+    localStorage.setItem('homescore-session', String(Date.now()) + ':' + Math.random())
   }
 
   const renderMainView = () => {
@@ -302,12 +337,12 @@ function App() {
 
   if (!session) {
     return 'needsSetup' in state && state.needsSetup
-      ? <SetupScreen onCreated={reloadSession} />
-      : <LoginScreen onLoggedIn={reloadSession} />
+      ? <SetupScreen onCreated={accountChanged} />
+      : <LoginScreen onLoggedIn={accountChanged} />
   }
 
-  return (
-    <div className="app-shell">
+  const shell = (
+    <div className="app-shell" key={session.user.id}>
       <aside className="desktop-sidebar" aria-label="Główna nawigacja">
         <BrandLockup />
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
@@ -319,6 +354,7 @@ function App() {
             <p className="eyebrow">{session.household.name}</p>
           </div>
           <div className="top-actions">
+            <button type="button" className="primary-button" onClick={() => setAdding(true)}>Dodaj wykonanie</button>
             <div className="account-pill">
               <strong>{session.user.name || session.user.email}</strong>
             </div>
@@ -331,8 +367,7 @@ function App() {
                 setSessionError('')
                 try {
                   await logout()
-                  queryClient.clear()
-                  setState({ needsSetup: false })
+                  await accountChanged()
                 } catch {
                   setSessionError('Nie udało się wylogować. Spróbuj ponownie.')
                 }
@@ -343,6 +378,7 @@ function App() {
           </div>
         </header>
 
+        {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
         <main className="view-panel">
           {sessionError && <p className="form-error" role="alert">{sessionError}</p>}
           <section className={`hero-card accent-${activeRoute.accent}`}>
@@ -380,6 +416,7 @@ function App() {
       <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="mobile" />
     </div>
   )
+  return <ApiUserContext.Provider value={session.user.id}>{shell}</ApiUserContext.Provider>
 }
 
 function Navigation({

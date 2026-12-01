@@ -1,0 +1,56 @@
+package database
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func TestUpgradeCompletionSnapshots(t *testing.T) {
+	ctx := t.Context()
+	file := filepath.Join(t.TempDir(), "homescore.sqlite")
+	db, err := connect(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial, err := migrations.ReadFile("migrations/001_initial.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, string(initial)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(ctx, `
+ CREATE TABLE schema_migrations(name TEXT PRIMARY KEY);
+ INSERT INTO schema_migrations VALUES('001_initial.sql');
+ INSERT INTO households VALUES('home','Dom');
+ INSERT INTO users (id,household,role,email,name,password_hash) VALUES ('u','home','owner','u@example.com','U','fixture');
+ INSERT INTO rooms (id,name) VALUES ('r','Kuchnia');
+ INSERT INTO tasks (id,room,category,name,points,task_type,cadence_type,interval_days,counts_toward_weekly_goal,created_by)
+ VALUES ('t','r','cleaning','Nowa nazwa',20,'quick','interval',7,0,'u');
+ INSERT INTO completions (id,task,user_id,completed_at,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note)
+ VALUES('old','t','u','2024-12-29',1.25,'Stara nazwa','r','Stary pokój','','pets','Zwierzęta','pets','Zachowana');
+ INSERT INTO weekly_goals(week_start,target_points) VALUES ('2024-12-23',18);
+ `)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(ctx, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var week, name, category, note string
+	var points, target float64
+	var eligible bool
+	err = db.QueryRowContext(ctx, `SELECT week_start,task_name,category_kind,note,points,counts_toward_goal,
+ (SELECT target_points FROM weekly_goals WHERE week_start=completions.week_start) FROM completions WHERE id='old'`).Scan(&week, &name, &category, &note, &points, &eligible, &target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if week != "2024-12-23" || name != "Stara nazwa" || category != "pets" || note != "Zachowana" || points != 1.25 || !eligible || target != 18 {
+		t.Fatalf("historical data changed: %s %s %s %s %v %v %v", week, name, category, note, points, eligible, target)
+	}
+}

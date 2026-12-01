@@ -82,7 +82,7 @@ const selectTask = `
 	SELECT t.id,t.room,t.category,t.name,t.description,t.points,t.task_type,t.cadence_type,t.interval_days,
 		t.counts_toward_weekly_goal,t.priority,t.is_active,t.archived_at,t.created_by,
 		r.name,r.icon,r.sort_order,r.is_active,c.name,c.kind,c.sort_order,c.is_active,c.builtin,
-		(SELECT max(completed_at) FROM completions WHERE task=t.id),
+		(SELECT max(completed_at) FROM completions WHERE task=t.id AND completed_at<=?),
 		EXISTS(SELECT 1 FROM completions WHERE task=t.id AND completed_at=?)
 	FROM tasks t JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category`
 
@@ -103,7 +103,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s Service) List(ctx context.Context, all bool, today time.Time) ([]Task, error) {
-	rows, err := s.DB.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), all)
+	rows, err := s.DB.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), today.Format(time.DateOnly), all)
 	if err != nil {
 		return nil, err
 	}
@@ -169,5 +169,5 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), id), now)
+	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), now.Format(time.DateOnly), id), now)
 }

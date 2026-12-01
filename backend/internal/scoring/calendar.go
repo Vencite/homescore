@@ -38,7 +38,7 @@ func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Han
 	mux.Handle("PUT /api/weekly-goals/{week}", require(s.saveGoal))
 }
 
-func validWeek(value string) bool {
+func ValidWeek(value string) bool {
 	date, err := time.Parse(time.DateOnly, value)
 	return err == nil && date.Year() >= 1 && date.Weekday() == time.Monday
 }
@@ -50,7 +50,7 @@ const selectGoal = `SELECT COALESCE((
 
 func (s Service) goal(_ http.ResponseWriter, r *http.Request) (any, error) {
 	week := r.PathValue("week")
-	if !validWeek(week) {
+	if !ValidWeek(week) {
 		return nil, web.BadRequest("Wybierz poniedziałek jako początek tygodnia.")
 	}
 	return web.One(s.DB.QueryRowContext(r.Context(), selectGoal, week))
@@ -58,7 +58,7 @@ func (s Service) goal(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s Service) saveGoal(w http.ResponseWriter, r *http.Request) (any, error) {
 	week := r.PathValue("week")
-	if !validWeek(week) {
+	if !ValidWeek(week) {
 		return nil, web.BadRequest("Wybierz poniedziałek jako początek tygodnia.")
 	}
 	var input struct {
@@ -67,7 +67,7 @@ func (s Service) saveGoal(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	if input.Points == nil || *input.Points < 0 || *input.Points > 10000 {
+	if input.Points == nil || *input.Points < 0 {
 		return nil, web.BadRequest("Podaj poprawny cel punktowy.")
 	}
 	_, err := s.DB.ExecContext(r.Context(), `

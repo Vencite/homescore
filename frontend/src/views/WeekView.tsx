@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { format, parseISO } from 'date-fns'
+import { useMemo, useState } from 'react'
+import { addWeeks, format, parseISO } from 'date-fns'
 import { CalendarDays, ListTodo, Target, TrendingUp, Users } from 'lucide-react'
 import { categoryKindLabels, useTasks, type Room } from '../lib/tasks'
 import { useHouseholdMembers, useTaskLogs } from '../lib/taskLogs'
@@ -7,12 +7,10 @@ import type { AuthUser } from '../lib/homescore'
 import { UserAvatar } from '../components/UserAvatar'
 import { getMemberColor, getUserDisplayName } from '../lib/userDisplay'
 import { buildTaskStatusMap } from '../lib/taskStatus'
-import { getMonthChart, getWeekChart } from '../lib/statistics'
-import { WeekPointsChart } from '../components/charts/WeekPointsChart'
-import { CategoryChart } from '../components/charts/CategoryChart'
+import { getMonthChart } from '../lib/statistics'
 import { MonthPointsChart } from '../components/charts/MonthPointsChart'
 import { getRoomStatusSummary, ROOM_STATUS_LABELS } from '../lib/roomStatus'
-import { CATEGORY_KINDS, formatPoints, goalProgress, useScores } from '../lib/weekScore'
+import { CATEGORY_KINDS, formatPoints, useScores } from '../lib/weekScore'
 import { WeeklyGoalSection } from '../features/weekly/WeeklyGoalSection'
 import { WeekHistoryEntry } from '../features/weekly/WeekHistoryEntry'
 
@@ -23,11 +21,12 @@ type WeekViewProps = {
 }
 
 export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) {
-  const scores = useScores()
+  const [week, setWeek] = useState<string>()
+  const scores = useScores(week)
   const summary = scores.data
   const weekStart = summary?.weekStart ?? ''
   const weekEnd = summary?.weekEnd ?? ''
-  const logsQuery = useTaskLogs(householdId, { dateFrom: weekStart, dateTo: weekEnd }, {
+  const logsQuery = useTaskLogs(householdId, { week_start: weekStart }, {
     enabled: Boolean(summary),
   })
   const allLogsQuery = useTaskLogs(householdId)
@@ -35,13 +34,15 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
 
   const weekLogs = logsQuery.data ?? []
   const totalPoints = summary?.week.points ?? 0
-  const cleaningPoints = summary?.categories.cleaning?.points ?? 0
+  const withoutCooking = summary?.week.withoutCooking ?? 0
   const userScores = (membersQuery.data ?? []).map(({ user, expand }, index) => ({
     userId: user,
     userName: getUserDisplayName(expand?.user, 'Domownik'),
     color: getMemberColor(index),
     points: summary?.members[user]?.points ?? 0,
     tasksCount: summary?.members[user]?.tasksCount ?? 0,
+    goalPoints: summary?.members[user]?.goalPoints ?? 0,
+    withoutCooking: summary?.members[user]?.withoutCooking ?? 0,
   })).sort((a, b) => b.points - a.points || a.userName.localeCompare(b.userName, 'pl'))
   const memberUserById = useMemo(() => {
     const m = new Map<string, AuthUser>()
@@ -55,7 +56,7 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
     points: summary?.categories[kind]?.points ?? 0,
     tasksCount: summary?.categories[kind]?.tasksCount ?? 0,
   }))
-  const progress = goalProgress(totalPoints, summary?.target ?? 0)
+
 
   const tasksQuery = useTasks(householdId)
   const tasks = tasksQuery.data
@@ -83,27 +84,18 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
     return <p className="catalog-status">Ładowanie tygodnia…</p>
   }
 
-  const weekLabel = [weekStart, weekEnd].map((day) => format(parseISO(day), 'dd.MM')).join(' – ')
-  const weekMemberDaily = getWeekChart(summary, userScores)
+  const weekLabel = [weekStart, weekEnd].map((day) => format(parseISO(day), 'dd.MM.yyyy')).join(' – ')
   const monthChart = getMonthChart(summary)
   const topTasks = summary.topTasks
 
   return (
     <div className="week-view">
-      <p className="week-meta">Tydzień {weekLabel} · od poniedziałku do niedzieli</p>
-
-      <section className="week-summary" aria-label="Podsumowanie tygodnia">
-        <article className="summary-tile">
-          <ListTodo aria-hidden="true" />
-          <p className="summary-value">{formatPoints(totalPoints)} pkt</p>
-          <p className="summary-label">Wynik ogólny</p>
-        </article>
-        <article className="summary-tile is-muted">
-          <CalendarDays aria-hidden="true" />
-          <p className="summary-value">{summary.week.tasksCount}</p>
-          <p className="summary-label">Wykonane zadania</p>
-        </article>
-      </section>
+      <div className="completion-actions">
+        <button type="button" className="text-button" onClick={() => setWeek(format(addWeeks(parseISO(weekStart), -1), 'yyyy-MM-dd'))}>Poprzedni</button>
+        <span>{weekLabel}</span>
+        <button type="button" className="text-button" onClick={() => setWeek(format(addWeeks(parseISO(weekStart), 1), 'yyyy-MM-dd'))}>Następny</button>
+        {week && <button type="button" className="text-button" onClick={() => setWeek(undefined)}>Bieżący</button>}
+      </div>
 
       <section className="week-scores" aria-label="Wyniki tygodnia">
         <article className="score-tile">
@@ -111,21 +103,9 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
           <p className="score-label">Wynik ogólny</p>
         </article>
         <article className="score-tile is-cleaning">
-          <p className="score-value">{formatPoints(cleaningPoints)} pkt</p>
-          <p className="score-label">Wynik porządkowy</p>
+          <p className="score-value">{formatPoints(withoutCooking)} pkt</p>
+          <p className="score-label">Bez gotowania</p>
         </article>
-      </section>
-
-      <section className="week-section" aria-label="Punkty domowników dzień po dniu">
-        <header className="week-section-head">
-          <TrendingUp aria-hidden="true" />
-          <h2>Punkty domowników</h2>
-        </header>
-        {userScores.length === 0 ? (
-          <p className="catalog-status">Brak członków gospodarstwa.</p>
-        ) : (
-          <WeekPointsChart data={weekMemberDaily} members={userScores} />
-        )}
       </section>
 
       <section className="week-section" aria-label="Punkty per użytkownik">
@@ -149,7 +129,7 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
                   <span className="user-score-name">{score.userName}</span>
                 </span>
                 <span className="user-score-meta">
-                  {formatPoints(score.points)} pkt · {score.tasksCount} zadań
+                  {formatPoints(score.points)} pkt · {formatPoints(score.withoutCooking)} bez gotowania · {formatPoints(score.goalPoints)} / {summary.target} do celu
                 </span>
               </li>
             ))}
@@ -160,7 +140,6 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
       <WeeklyGoalSection
         weekStart={weekStart}
         target={summary.target}
-        progress={progress}
         isDesktop={isDesktop}
       />
 
@@ -201,14 +180,6 @@ export function WeekView({ householdId, isDesktop, onNavigate }: WeekViewProps) 
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="week-section" aria-label="Wykres kategorii">
-        <header className="week-section-head">
-          <TrendingUp aria-hidden="true" />
-          <h2>Wykres kategorii</h2>
-        </header>
-        <CategoryChart data={categoryScores} />
       </section>
 
       <section className="week-section" aria-label="Najczęściej wykonywane zadania">

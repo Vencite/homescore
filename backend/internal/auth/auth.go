@@ -73,8 +73,20 @@ func (s *Service) Require(handler web.Handler) http.Handler {
 		if err != nil {
 			return nil, err
 		}
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || r.Header.Get("X-HomeScore-User") != "" {
+			if err := checkActor(r, user); err != nil {
+				return nil, err
+			}
+		}
 		return handler(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
 	})
+}
+
+func checkActor(r *http.Request, user User) error {
+	if r.Header.Get("X-HomeScore-User") != user.ID {
+		return web.Error{Status: http.StatusPreconditionFailed, Message: "Sesja zmieniła się. Sprawdź konto i zapisz ponownie."}
+	}
+	return nil
 }
 
 func cookieHash(r *http.Request) ([]byte, bool) {
@@ -278,6 +290,14 @@ func (s *Service) allowLogin(now time.Time) bool {
 }
 
 func (s *Service) logout(w http.ResponseWriter, r *http.Request) (any, error) {
+	user, err := s.authenticate(r)
+	if err == nil {
+		if err := checkActor(r, user); err != nil {
+			return nil, err
+		}
+	} else if !errors.Is(err, unauthorized) {
+		return nil, err
+	}
 	if hash, ok := cookieHash(r); ok {
 		if _, err := s.DB.ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash=?", hash); err != nil {
 			return nil, err

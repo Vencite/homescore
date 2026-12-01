@@ -1,0 +1,198 @@
+package completions
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"homescore/internal/auth"
+	"homescore/internal/scoring"
+	"homescore/internal/web"
+)
+
+type details struct {
+	Date   string   `json:"completed_at"`
+	Week   string   `json:"week_start"`
+	Note   string   `json:"note"`
+	Name   string   `json:"name"`
+	Points *float64 `json:"points"`
+}
+
+func (d *details) validate(today string) error {
+	if d.Date == "" {
+		d.Date = today
+	}
+	if !validDate(d.Date) || len([]rune(d.Note)) > 2000 {
+		return web.BadRequest("Nieprawidłowa data lub notatka.")
+	}
+	if d.Week == "" {
+		date, _ := time.Parse(time.DateOnly, d.Date)
+		d.Week = scoring.Dates(date).WeekStart
+	}
+	if !scoring.ValidWeek(d.Week) {
+		return web.BadRequest("Wybierz poniedziałek tygodnia rozliczeniowego.")
+	}
+	d.Name = strings.TrimSpace(d.Name)
+	if (d.Name != "" && !web.Text(d.Name, 160)) || (d.Points != nil && (*d.Points <= 0 || d.Name == "")) {
+		return web.BadRequest("Podaj nazwę i dodatnią liczbę punktów.")
+	}
+	return nil
+}
+
+func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
+	var input struct {
+		details
+		Key      string `json:"idempotency_key"`
+		Task     string `json:"task"`
+		Category string `json:"category"`
+		Room     string `json:"room"`
+	}
+	if err := web.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	if !web.Text(input.Key, 128) {
+		return nil, web.BadRequest("Brak identyfikatora zapisu.")
+	}
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	// Anonymous fields are included in the hash before applying time-dependent defaults.
+	hash := sha256.Sum256(payload)
+	ctx, user := r.Context(), auth.Current(r).ID
+	today := time.Now().In(s.Location).Format(time.DateOnly)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var id string
+	var previous []byte
+	err = tx.QueryRowContext(ctx, "SELECT completion_id,payload_hash FROM completion_requests WHERE user_id=? AND request_key=?", user, input.Key).Scan(&id, &previous)
+	if err == nil {
+		if !bytes.Equal(previous, hash[:]) {
+			return nil, web.Error{Status: 409, Message: "Identyfikator został użyty do innego wpisu."}
+		}
+		return web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if err := input.details.validate(today); err != nil {
+		return nil, err
+	}
+	id = rand.Text()
+	const insert = `INSERT INTO completions (id,task,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note) `
+	var result sql.Result
+	if input.Task != "" {
+		if input.Points != nil || input.Name != "" || input.Category != "" || input.Room != "" {
+			return nil, web.BadRequest("Wybierz zadanie z katalogu lub wpis jednorazowy.")
+		}
+		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,r.name,r.icon,c.id,c.name,c.kind,?
+   FROM tasks t JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
+	} else {
+		if input.Points == nil {
+			return nil, web.BadRequest("Podaj punkty obowiązku.")
+		}
+		if input.Category == "" {
+			input.Category = "other"
+		}
+		result, err = tx.ExecContext(ctx, insert+`SELECT ?,NULL,?,?,?,1,?,?,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
+   FROM categories c LEFT JOIN rooms r ON r.id=? AND r.is_active WHERE c.id=? AND c.is_active AND (?='' OR r.id IS NOT NULL)`, id, user, input.Date, input.Week, *input.Points, input.Name, input.Note, input.Room, input.Category, input.Room)
+	}
+	if err != nil {
+		return nil, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, web.Error{Status: 409, Message: "Zadanie, kategoria lub pomieszczenie jest niedostępne."}
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO completion_requests VALUES (?,?,?,?)", user, input.Key, hash[:], id); err != nil {
+		return nil, err
+	}
+	saved, err := web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+	if err != nil {
+		return nil, err
+	}
+	return saved, tx.Commit()
+}
+
+func (s Service) correct(w http.ResponseWriter, r *http.Request) (any, error) {
+	var input struct {
+		details
+		Category *string `json:"category"`
+		Room     *string `json:"room"`
+	}
+	if err := web.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	today := time.Now().In(s.Location).Format(time.DateOnly)
+	if input.Date == "" {
+		return nil, web.BadRequest("Podaj datę wykonania.")
+	}
+	if err := input.validate(today); err != nil {
+		return nil, err
+	}
+	ctx, user, id := r.Context(), auth.Current(r).ID, r.PathValue("id")
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var task, room sql.NullString
+	var category, roomName, roomIcon, categoryName, kind string
+	err = tx.QueryRowContext(ctx, `SELECT task,room,category,room_name,room_icon,category_name,category_kind
+  FROM completions WHERE id=? AND user_id=?`, id, user).Scan(&task, &room, &category, &roomName, &roomIcon, &categoryName, &kind)
+	if err != nil {
+		return nil, err
+	}
+	if task.Valid && (input.Name != "" || input.Points != nil || input.Category != nil || input.Room != nil) {
+		return nil, web.BadRequest("Wpis katalogowy zachowuje dane zadania z dnia zapisu.")
+	}
+	if input.Category != nil && *input.Category != category {
+		category = *input.Category
+		if category == "" {
+			category = "other"
+		}
+		if err := tx.QueryRowContext(ctx, "SELECT name,kind FROM categories WHERE id=? AND is_active", category).Scan(&categoryName, &kind); err != nil {
+			return nil, err
+		}
+	}
+	if input.Room != nil && *input.Room != room.String {
+		room = sql.NullString{String: *input.Room, Valid: *input.Room != ""}
+		roomName, roomIcon = "", ""
+		if room.Valid {
+			if err := tx.QueryRowContext(ctx, "SELECT name,icon FROM rooms WHERE id=? AND is_active", room).Scan(&roomName, &roomIcon); err != nil {
+				return nil, err
+			}
+		}
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE completions SET completed_at=?,week_start=?,note=?,
+  task_name=COALESCE(NULLIF(?,''),task_name),points=COALESCE(?,points),
+  room=?,room_name=?,room_icon=?,category=?,category_name=?,category_kind=? WHERE id=? AND user_id=?`,
+		input.Date, input.Week, input.Note, input.Name, input.Points, room, roomName, roomIcon, category, categoryName, kind, id, user)
+	if err != nil {
+		return nil, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, sql.ErrNoRows
+	}
+	saved, err := web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+	if err != nil {
+		return nil, err
+	}
+	return saved, tx.Commit()
+}

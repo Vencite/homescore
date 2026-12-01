@@ -9,7 +9,7 @@ interface Props {
 }
 
 export function RecentActivityWidget({ logs, onMore }: Props) {
-  const recent = logs.slice(0, 5)
+  const recent = logs.filter((log) => !log.planned).slice(0, 5)
   return (
     <section className="dashboard-widget">
       <header className="widget-head">

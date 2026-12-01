@@ -7,16 +7,18 @@ export const CATEGORY_KINDS: TaskCategoryKind[] = ['cleaning', 'cooking', 'pets'
 
 export interface Score {
   points: number
+  goalPoints: number
+  withoutCooking: number
   tasksCount: number
 }
 
-export interface UserScore extends Score {
+export interface UserScore extends Pick<Score, 'points' | 'tasksCount'> {
   userId: string
   userName: string
   color: string
 }
 
-export interface CategoryScore extends Score {
+export interface CategoryScore extends Pick<Score, 'points' | 'tasksCount'> {
   kind: TaskCategoryKind
 }
 
@@ -35,10 +37,10 @@ export interface ScoreSummary {
   target: number | null
 }
 
-export function useScores() {
+export function useScores(week?: string) {
   return useQuery({
-    queryKey: ['scores'],
-    queryFn: () => api<ScoreSummary>('/scores'),
+    queryKey: ['scores', week],
+    queryFn: () => api<ScoreSummary>(week ? '/scores?week=' + encodeURIComponent(week) : '/scores'),
   })
 }
 

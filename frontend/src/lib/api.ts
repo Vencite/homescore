@@ -1,20 +1,43 @@
+import { createContext } from 'react'
+
+export const ApiUserContext = createContext<string | undefined>(undefined)
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
-  const request: RequestInit = { method }
+let displayedUser: string | undefined
+
+export function setApiUser(user: string | undefined) {
+  displayedUser = user
+}
+
+export function getApiUser() {
+  return displayedUser
+}
+
+export async function api<T>(path: string, method = 'GET', body?: object, actor = displayedUser): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (actor) headers['X-HomeScore-User'] = actor
+  const request: RequestInit = { method, headers }
   if (body instanceof FormData) {
     request.body = body
   } else if (body !== undefined) {
-    request.headers = { 'Content-Type': 'application/json' }
+    headers['Content-Type'] = 'application/json'
     request.body = JSON.stringify(body)
   }
-  const response = await fetch('/api' + path, request)
+  const send = () => fetch('/api' + path, request)
+  const response = await send().catch((error: unknown) => {
+    if (method === 'POST' && path === '/completions' && actor && actor === displayedUser) return send()
+    throw error
+  })
   const value = await response.json().catch(() => undefined)
   if (!response.ok) {
+    if (actor === displayedUser && path !== '/login' && (response.status === 401 || response.status === 412)) {
+      window.dispatchEvent(new Event('homescore-session'))
+    }
     throw new ApiError(response.status, value?.message ?? 'Nie udało się wykonać operacji.')
   }
   if (value === undefined) throw new Error('Nieprawidłowa odpowiedź serwera.')

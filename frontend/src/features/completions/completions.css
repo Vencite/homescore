@@ -1,0 +1,48 @@
+.completion-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.completion-sheet {
+  width: min(94vw, 560px);
+  max-height: 90dvh;
+  margin: auto;
+  color: var(--color-ink);
+}
+
+.completion-sheet::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.completion-details,
+.completion-choices {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.completion-choices button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.completion-actions [aria-pressed='true'] {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .top-actions {
+    width: 100%;
+  }
+
+  .top-actions .account-pill {
+    flex: 1;
+  }
+
+  .top-actions .account-pill strong {
+    min-width: 0;
+  }
+}

@@ -1,12 +1,12 @@
 package completions
 
 import (
-	"crypto/rand"
 	"database/sql"
 	"net/http"
 	"time"
 
 	"homescore/internal/auth"
+	"homescore/internal/scoring"
 	"homescore/internal/web"
 )
 
@@ -18,18 +18,21 @@ type Service struct {
 func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/completions", require(s.list))
 	mux.Handle("POST /api/completions", require(s.create))
+	mux.Handle("PATCH /api/completions/{id}", require(s.correct))
 	mux.Handle("DELETE /api/completions/{id}", require(s.remove))
 }
 
 const selectLog = `
 	SELECT json_object('id',l.id,'task',l.task,'user',l.user_id,'completed_at',l.completed_at,
+		'source',CASE WHEN l.task IS NULL THEN 'one_off' ELSE 'catalog' END,'week_start',l.week_start,'planned',json(CASE WHEN l.completed_at>? THEN 'true' ELSE 'false' END),
+		'counts_toward_goal',json(CASE WHEN l.counts_toward_goal THEN 'true' ELSE 'false' END),
 		'is_today',json(CASE WHEN l.completed_at=? THEN 'true' ELSE 'false' END),
 		'is_mine',json(CASE WHEN l.user_id=? THEN 'true' ELSE 'false' END),
 		'created',l.created,'points_snapshot',l.points,'task_name_snapshot',l.task_name,'note',l.note,
 		'expand',json_object(
 			'user',json_object('id',u.id,'name',u.name,'email',u.email,'avatar',u.avatar_version,'role',u.role),
 			'task',json_object('id',l.task,'room',l.room,'category',l.category,'name',l.task_name,
-				'expand',json_object('room',json_object('id',l.room,'name',l.room_name,'icon',l.room_icon),
+				'expand',json_object('room',CASE WHEN l.room IS NOT NULL THEN json_object('id',l.room,'name',l.room_name,'icon',l.room_icon) END,
 					'category',json_object('id',l.category,'name',l.category_name,'kind',l.category_kind)))))
 	FROM completions l JOIN users u ON u.id=l.user_id `
 
@@ -46,10 +49,14 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	// The columns in filters are fixed. Query parameter values are bound separately.
 	where := " WHERE 1=1"
-	args := []any{time.Now().In(s.Location).Format(time.DateOnly), auth.Current(r).ID}
+	today := time.Now().In(s.Location).Format(time.DateOnly)
+	args := []any{today, today, auth.Current(r).ID}
+	if week := query.Get("week_start"); week != "" && !scoring.ValidWeek(week) {
+		return nil, web.BadRequest("Wybierz poniedziałek.")
+	}
 	for _, filter := range []struct{ field, value string }{
 		{"l.user_id=", query.Get("user")}, {"l.task=", query.Get("task")}, {"l.room=", query.Get("room")},
-		{"l.completed_at>=", from}, {"l.completed_at<=", to},
+		{"l.week_start=", query.Get("week_start")}, {"l.completed_at>=", from}, {"l.completed_at<=", to},
 	} {
 		if filter.value != "" {
 			where += " AND " + filter.field + "?"
@@ -62,41 +69,6 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 func validDate(value string) bool {
 	day, err := time.Parse(time.DateOnly, value)
 	return err == nil && day.Year() >= 1
-}
-
-func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
-	var input struct {
-		Task string `json:"task"`
-		Date string `json:"completed_at"`
-		Note string `json:"note"`
-	}
-	if err := web.Decode(w, r, &input); err != nil {
-		return nil, err
-	}
-	if input.Date == "" {
-		input.Date = time.Now().In(s.Location).Format(time.DateOnly)
-	}
-	if !validDate(input.Date) || !web.Text(input.Task, 64) || len([]rune(input.Note)) > 2000 {
-		return nil, web.BadRequest("Nieprawidłowe zadanie, data lub notatka.")
-	}
-	ctx := r.Context()
-	id := rand.Text()
-	result, err := s.DB.ExecContext(ctx, `
-		INSERT INTO completions (id,task,user_id,completed_at,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note)
-		SELECT ?,t.id,?,?,t.points,t.name,r.id,r.name,r.icon,c.id,c.name,c.kind,?
-		FROM tasks t JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category
-		WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, auth.Current(r).ID, input.Date, input.Note, input.Task)
-	if err != nil {
-		return nil, err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	if count == 0 {
-		return nil, web.Error{Status: http.StatusConflict, Message: "Zadanie jest niedostępne."}
-	}
-	return web.One(s.DB.QueryRowContext(ctx, selectLog+" WHERE l.id=?", time.Now().In(s.Location).Format(time.DateOnly), auth.Current(r).ID, id))
 }
 
 func (s Service) remove(_ http.ResponseWriter, r *http.Request) (any, error) {

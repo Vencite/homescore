@@ -64,24 +64,72 @@ func TestHomeScore(t *testing.T) {
 	checkJSON(t, request(t, other, server.URL, "GET", "/api/tasks", "", 200), `"name":"Stół"`)
 	checkJSON(t, request(t, owner, server.URL, "GET", "/api/recommendations", "", 200), `"brak historii"`)
 	request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","user":"fake","points_snapshot":100}`, 400)
-	log := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`"}`, 200)
+	log := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"first"}`, 200)
 	checkJSON(t, log, `"points_snapshot":2.5`, `"is_today":true`, `"is_mine":true`)
 	logID := idOf(t, log)
 
-	request(t, owner, server.URL, "PATCH", "/api/tasks/"+task, `{"name":"Nowa nazwa","points":9}`, 200)
+	retry := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"first"}`, 200)
+	if idOf(t, retry) != logID {
+		t.Fatal("duplicate completion on retry")
+	}
+	for _, key := range []string{"repeat2", "repeat3"} {
+		saved := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"`+key+`"}`, 200)
+		if idOf(t, saved) == logID {
+			t.Fatal("intentional repeat reused an id")
+		}
+	}
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"tasksCount":3`)
+	for _, key := range []string{"repeat2", "repeat3"} {
+		saved := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"`+key+`"}`, 200)
+		request(t, other, server.URL, "DELETE", "/api/completions/"+idOf(t, saved), "", 200)
+		request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"`+key+`"}`, 404)
+	}
+	once := request(t, owner, server.URL, "POST", "/api/completions", `{"name":"Upieczenie tortu","points":1.5,"category":"cooking","completed_at":"2024-12-29","week_start":"2024-12-30","idempotency_key":"tort"}`, 200)
+	checkJSON(t, once, `"task":null`, `"completed_at":"2024-12-29"`, `"week_start":"2024-12-30"`)
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores?week=2024-12-30", "", 200), `"week":{"points":1.5,"goalPoints":1.5,"withoutCooking":0,"tasksCount":1}`)
+	request(t, other, server.URL, "PATCH", "/api/completions/"+idOf(t, once), `{"completed_at":"2024-12-30"}`, 404)
+	checkJSON(t, request(t, owner, server.URL, "PATCH", "/api/completions/"+idOf(t, once), `{"name":"Tort","points":2.25,"completed_at":"2024-12-30"}`, 200), `"points_snapshot":2.25`)
+	future := request(t, other, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"future","completed_at":"2099-12-31","week_start":"2024-12-30"}`, 200)
+	checkJSON(t, future, `"planned":true`)
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores?week=2024-12-30", "", 200), `"week":{"points":2.25,"goalPoints":2.25,"withoutCooking":0,"tasksCount":1}`)
+	catalog := request(t, owner, server.URL, "GET", "/api/tasks", "", 200)
+	if strings.Contains(catalog, "2099-12-31") {
+		t.Fatal("future entry changed actual task status")
+	}
+	request(t, other, server.URL, "DELETE", "/api/completions/"+idOf(t, future), "", 200)
+	stale, err := http.NewRequestWithContext(t.Context(), "DELETE", server.URL+"/api/completions/"+logID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale.Header.Set("X-HomeScore-User", "previous-account")
+	staleResponse, err := other.Do(stale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleResponse.Body.Close()
+	if staleResponse.StatusCode != 412 {
+		t.Fatalf("stale account response: %d", staleResponse.StatusCode)
+	}
+
+	request(t, owner, server.URL, "PATCH", "/api/tasks/"+task, `{"name":"Nowa nazwa","points":9,"category":"cooking","counts_toward_weekly_goal":false}`, 200)
 	checkJSON(t, request(t, owner, server.URL, "GET", "/api/completions?room="+room, "", 200),
-		`"task_name_snapshot":"Stół"`, `"points_snapshot":2.5`, `"is_mine":false`)
+		`"task_name_snapshot":"Stół"`, `"points_snapshot":2.5`, `"kind":"cleaning"`, `"counts_toward_goal":true`, `"is_mine":false`)
+	excluded := request(t, owner, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"excluded"}`, 200)
+	checkJSON(t, excluded, `"counts_toward_goal":false`, `"kind":"cooking"`)
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"week":{"points":11.5,"goalPoints":2.5,"withoutCooking":2.5,"tasksCount":2}`)
+	request(t, owner, server.URL, "DELETE", "/api/completions/"+idOf(t, excluded), "", 200)
+
 	request(t, owner, server.URL, "DELETE", "/api/completions/"+logID, "", 404)
 	request(t, owner, server.URL, "PATCH", "/api/tasks/"+task, `{"is_active":false}`, 200)
-	request(t, owner, server.URL, "POST", "/api/completions", `{"task":"`+task+`"}`, 409)
-	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"week":{"points":2.5,"tasksCount":1}`)
+	request(t, owner, server.URL, "POST", "/api/completions", `{"task":"`+task+`","idempotency_key":"archived"}`, 409)
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"week":{"points":2.5,"goalPoints":2.5,"withoutCooking":2.5,"tasksCount":1}`)
 
 	var calendar struct{ WeekStart string }
 	if err := json.Unmarshal([]byte(request(t, owner, server.URL, "GET", "/api/scores", "", 200)), &calendar); err != nil {
 		t.Fatal(err)
 	}
-	request(t, other, server.URL, "PUT", "/api/weekly-goals/"+calendar.WeekStart, `{"target_points":20}`, 200)
-	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"target":20`)
+	request(t, other, server.URL, "PUT", "/api/weekly-goals/"+calendar.WeekStart, `{"target_points":20000}`, 200)
+	checkJSON(t, request(t, owner, server.URL, "GET", "/api/scores", "", 200), `"target":20000`)
 
 	snapshot := filepath.Join(dir, "backup.sqlite")
 	if err := database.BackupFile(t.Context(), path, snapshot); err != nil {
@@ -128,6 +176,13 @@ func request(t *testing.T, client *http.Client, host, method, path, body string,
 	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if method != "GET" && path != "/api/setup" && path != "/api/login" {
+		var session struct{ User struct{ ID string } }
+		if err := json.Unmarshal([]byte(request(t, client, host, "GET", "/api/session", "", 200)), &session); err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-HomeScore-User", session.User.ID)
 	}
 	res, err := client.Do(req)
 	if err != nil {

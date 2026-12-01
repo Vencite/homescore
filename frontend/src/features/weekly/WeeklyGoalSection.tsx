@@ -1,20 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { Target, X } from 'lucide-react'
-import { formatPoints, type GoalProgress } from '../../lib/weekScore'
+import { formatPoints } from '../../lib/weekScore'
 import { errorMessage } from '../../lib/api'
 import { useUpsertWeeklyGoal } from '../../lib/weeklyGoals'
 
 type WeeklyGoalSectionProps = {
   weekStart: string
   target: number | null
-  progress: GoalProgress
   isDesktop: boolean
 }
 
 export function WeeklyGoalSection({
   weekStart,
   target,
-  progress,
   isDesktop,
 }: WeeklyGoalSectionProps) {
   const [isEditing, setIsEditing] = useState(false)
@@ -58,7 +56,7 @@ export function WeeklyGoalSection({
       </header>
       <article className="goal-card">
         <div className="goal-headline">
-          <p className="goal-target">Cel: {formatPoints(target)} pkt</p>
+          <p className="goal-target">Cel: {formatPoints(target)} pkt na osobę</p>
           <button
             className="text-button"
             type="button"
@@ -67,42 +65,6 @@ export function WeeklyGoalSection({
             Zmień cel
           </button>
         </div>
-        <div className="goal-progress">
-          <div
-            className="goal-progress-bar"
-            style={{ width: `${Math.min(100, progress.percent)}%` }}
-            aria-hidden="true"
-          />
-        </div>
-        <ul className="goal-stats">
-          <li>
-            <span className="goal-stat-label">Aktualnie</span>
-            <span className="goal-stat-value">
-              {formatPoints(progress.currentPoints)} pkt
-            </span>
-          </li>
-          <li>
-            <span className="goal-stat-label">Realizacja</span>
-            <span className="goal-stat-value">
-              {Math.round(progress.percent)}%
-            </span>
-          </li>
-          {progress.reached ? (
-            <li>
-              <span className="goal-stat-label">Ponad cel</span>
-              <span className="goal-stat-value">
-                +{formatPoints(progress.surplus)} pkt
-              </span>
-            </li>
-          ) : (
-            <li>
-              <span className="goal-stat-label">Brakuje</span>
-              <span className="goal-stat-value">
-                {formatPoints(progress.remaining)} pkt
-              </span>
-            </li>
-          )}
-        </ul>
       </article>
       {isEditing ? (
         <GoalEditor
@@ -137,8 +99,8 @@ function GoalEditor({
     event.preventDefault()
     const trimmed = value.trim().replace(',', '.')
     const parsed = Number(trimmed)
-    if (!trimmed || !Number.isFinite(parsed) || parsed <= 0) {
-      setError('Podaj liczbę punktów większą niż 0.')
+    if (!trimmed || !Number.isFinite(parsed) || parsed < 0) {
+      setError('Podaj liczbę punktów nieujemną.')
       return
     }
     try {

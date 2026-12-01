@@ -36,7 +36,7 @@ export function DashboardView({ householdId, userId, onNavigate }: DashboardView
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data])
   const logs = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
   const statusMap = useMemo(() => buildTaskStatusMap(tasks), [tasks])
-  const progress = goalProgress(scores.data?.week.points ?? 0, scores.data?.target ?? 0)
+  const progress = goalProgress(scores.data?.members[userId]?.goalPoints ?? 0, scores.data?.target ?? 0)
 
   const rooms = useMemo(() => {
     const seen = new Map<string, Room>()

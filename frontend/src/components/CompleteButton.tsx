@@ -25,51 +25,43 @@ export function CompleteButton({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const iconSize = variant === 'icon' ? 16 : undefined
 
-  if (done) {
-    return (
-      <>
+  return (
+    <div className="completion-actions">
+      <button
+        className={`primary-button today-done${variant === 'icon' ? ' widget-done' : ''}`}
+        type="button"
+        onClick={() => onDone(task)}
+        disabled={pending}
+        aria-label={`Dodaj wykonanie: ${task.name}`}
+      >
+        <Check aria-hidden="true" size={iconSize} />
+        {variant === 'full' && <span>{pending ? 'Zapisywanie…' : 'Dodaj'}</span>}
+      </button>
+      {done && onUndo && (
         <button
+          className="text-button"
           type="button"
-          className={`primary-button today-done complete-done${variant === 'icon' ? ' widget-done' : ''}`}
-          disabled={!onUndo}
           onClick={() => setConfirmOpen(true)}
-          aria-label={onUndo ? `Cofnij wykonanie: ${task.name}` : `Wykonane przez domownika: ${task.name}`}
+          aria-label={`Cofnij wykonanie: ${task.name}`}
         >
           <BadgeCheck aria-hidden="true" size={iconSize} />
-          {variant === 'full' ? <span>Gotowe</span> : null}
         </button>
-        {confirmOpen && onUndo ? (
-          <ConfirmDialog
-            title="Cofnąć wykonanie?"
-            confirmLabel="Cofnij wykonanie"
-            danger
-            pending={undoPending}
-            onConfirm={() => {
-              setConfirmOpen(false)
-              onUndo(task)
-            }}
-            onCancel={() => setConfirmOpen(false)}
-          >
-            <p>
-              Zadanie <strong>{task.name}</strong> zostało dziś odznaczone. Cofnąć to wykonanie?
-              Zniknie ono z historii.
-            </p>
-          </ConfirmDialog>
-        ) : null}
-      </>
-    )
-  }
-
-  return (
-    <button
-      className={`primary-button today-done${variant === 'icon' ? ' widget-done' : ''}`}
-      type="button"
-      onClick={() => onDone(task)}
-      disabled={pending}
-      aria-label={`Odznacz: ${task.name}`}
-    >
-      <Check aria-hidden="true" size={iconSize} />
-      {variant === 'full' ? <span>{pending ? 'Zapisywanie…' : 'Zrobione'}</span> : null}
-    </button>
+      )}
+      {confirmOpen && onUndo && (
+        <ConfirmDialog
+          title="Cofnąć wykonanie?"
+          confirmLabel="Cofnij wykonanie"
+          danger
+          pending={undoPending}
+          onConfirm={() => {
+            setConfirmOpen(false)
+            onUndo(task)
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        >
+          <p>Ostatnie własne wykonanie zadania <strong>{task.name}</strong> zniknie z historii.</p>
+        </ConfirmDialog>
+      )}
+    </div>
   )
 }

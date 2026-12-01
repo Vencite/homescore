@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"homescore/internal/auth"
 	"homescore/internal/scoring"
 	"homescore/internal/tasks"
 	"homescore/internal/web"
@@ -71,7 +72,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 		if summary.Target != nil {
-			missing = max(0, *summary.Target-summary.Week.Points)
+			missing = max(0, *summary.Target-summary.Members[auth.Current(r).ID].Goal)
 		}
 	}
 	suggestions := rank(active, mode, missing, query.Get("includeDone") == "true")

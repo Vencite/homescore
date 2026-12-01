@@ -38,6 +38,7 @@ export function WeekHistoryEntry({ log }: { log: TaskLog }) {
               </>
             ) : null}
           </ul>
+          {log.planned && <p className="history-note">Planowane</p>}
           {log.note ? <p className="history-note">{log.note}</p> : null}
         </div>
       </div>

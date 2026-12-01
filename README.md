@@ -16,6 +16,14 @@ Serwer obsługuje API i interfejs pod jednym adresem. Baza `homescore.sqlite` zn
 
 Opcjonalne ustawienia są w [.env.example](.env.example). Domyślne wartości to `127.0.0.1:8080` i `Europe/Warsaw`. Przy dostępie z innych urządzeń udostępnij aplikację przez HTTPS i ustaw `HOMESCORE_SECURE_COOKIES=true`. Dokończ pierwszą konfigurację lokalnie przed udostępnieniem adresu innym urządzeniom.
 
+## Wykonania i tygodnie
+
+„Dodaj wykonanie” zapisuje zadanie z katalogu lub jednorazowy obowiązek. Domyślna data pochodzi z zegara serwera. Tydzień rozliczeniowy domyślnie obejmuje datę wykonania i można wskazać inny poniedziałek. Wpisy z przyszłą datą są planowane i zaczynają się liczyć w dniu wykonania. Cel tygodnia wynosi domyślnie 20 pkt na osobę. Do celu wchodzą tylko kwalifikowane punkty, a wynik bez gotowania obejmuje pozostałe kategorie.
+
+`POST /api/completions` wymaga pola `idempotency_key` unikatowego dla świadomego zapisu danego użytkownika. Powtórzenie z tym samym kluczem i treścią używa istniejącego wpisu. Klucz zachowuje ważność po usunięciu wpisu. W uwierzytelnionych żądaniach zapisu nagłówek `X-HomeScore-User` musi odpowiadać identyfikatorowi otrzymanemu z `GET /api/session`.
+
+Migracja 002 zachowuje wcześniejsze punkty i kategorię. Przypisuje zapisane wykonania do tygodnia obejmującego ich datę oraz zalicza je do celu, ponieważ poprzedni model nie przechowywał historycznej flagi i zaliczał wszystkie punkty.
+
 ## Kopia i odtworzenie
 
 Kopię można wykonać w trakcie pracy. Polecenie tworzy samodzielny, spójny plik SQLite z bieżącymi danymi. Kopia zawiera prywatne dane i skróty haseł domowników.

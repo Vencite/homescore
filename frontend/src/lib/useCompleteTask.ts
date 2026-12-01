@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from './api'
 import { useCreateTaskLog, useDeleteTaskLog } from './taskLogs'
 import type { Task } from './tasks'
@@ -15,6 +15,7 @@ export interface UseCompleteTaskResult {
 }
 
 export function useCompleteTask(): UseCompleteTaskResult {
+  const saving = useRef(false)
   const createLog = useCreateTaskLog()
   const deleteLog = useDeleteTaskLog()
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -36,6 +37,8 @@ export function useCompleteTask(): UseCompleteTaskResult {
 
   const complete = useCallback(
     async (task: Task): Promise<boolean> => {
+      if (saving.current) return false
+      saving.current = true
       setPendingId(task.id)
       setErrorMsg('')
       try {
@@ -46,6 +49,7 @@ export function useCompleteTask(): UseCompleteTaskResult {
         setErrorMsg(errorMessage(error, 'Nie udało się zapisać wykonania.'))
         return false
       } finally {
+        saving.current = false
         setPendingId(null)
       }
     },

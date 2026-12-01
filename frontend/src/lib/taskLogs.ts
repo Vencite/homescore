@@ -1,11 +1,15 @@
+import { useContext } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
-import { api } from './api'
+import { api, ApiUserContext, getApiUser } from './api'
 import type { Task, Room, TaskCategory } from './tasks'
 import type { AuthUser } from './homescore'
 
 export type TaskLog = {
   id: string
-  task: string
+  task: string | null
+  week_start: string
+  planned: boolean
+  counts_toward_goal: boolean
   user: string
   completed_at: string
   is_today: boolean
@@ -14,9 +18,9 @@ export type TaskLog = {
   task_name_snapshot: string
   note?: string
   expand?: {
-    task?: Pick<Task, 'id' | 'name' | 'room' | 'category'> & {
+    task?: Pick<Task, 'name' | 'category'> & { id: string | null; room: string | null } & {
       expand?: {
-        room?: Pick<Room, 'id' | 'name' | 'icon'>
+        room?: Pick<Room, 'id' | 'name' | 'icon'> | null
         category?: Pick<TaskCategory, 'id' | 'name' | 'kind'>
       }
     }
@@ -25,7 +29,12 @@ export type TaskLog = {
 }
 
 export type TaskLogInput = {
-  task: string
+  task?: string
+  name?: string
+  points?: number
+  category?: string
+  room?: string
+  week_start?: string
   completed_at?: string
   note?: string
 }
@@ -34,6 +43,7 @@ export type TaskLogFilters = {
   user?: string
   task?: string
   room?: string
+  week_start?: string
   dateFrom?: string
   dateTo?: string
 }
@@ -57,12 +67,12 @@ export function listTaskLogs(filters: TaskLogFilters = {}) {
   return api<TaskLog[]>('/completions?' + query)
 }
 
-export function createTaskLog(input: TaskLogInput) {
-  return api<TaskLog>('/completions', 'POST', input)
+export function createTaskLog(input: TaskLogInput, actor = getApiUser()) {
+  return api<TaskLog>('/completions', 'POST', { ...input, idempotency_key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('') }, actor)
 }
 
-export function deleteTaskLog(id: string) {
-  return api('/completions/' + encodeURIComponent(id), 'DELETE')
+export function deleteTaskLog(id: string, actor = getApiUser()) {
+  return api('/completions/' + encodeURIComponent(id), 'DELETE', undefined, actor)
 }
 
 function listHouseholdMembers() {
@@ -89,30 +99,30 @@ export function useTaskLogs(
   })
 }
 
-export function useCreateTaskLog() {
-  const queryClient = useQueryClient()
+function useCompletionMutation<Input, Output>(mutationFn: (input: Input, actor?: string) => Promise<Output>) {
+  const cache = useQueryClient()
+  const actor = useContext(ApiUserContext)
   return useMutation({
-    mutationFn: (input: TaskLogInput) => createTaskLog(input),
+    mutationFn: (input: Input) => mutationFn(input, actor),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: taskLogsKeys.all })
-      void queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] })
-      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
-      void queryClient.invalidateQueries({ queryKey: ['scores'] })
+      for (const key of [taskLogsKeys.all, ['tasks', 'list'], ['recommendations'], ['scores']]) {
+        void cache.invalidateQueries({ queryKey: key })
+      }
     },
   })
 }
 
+export function useCreateTaskLog() {
+  return useCompletionMutation(createTaskLog)
+}
+
 export function useDeleteTaskLog() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => deleteTaskLog(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: taskLogsKeys.all })
-      void queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] })
-      void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
-      void queryClient.invalidateQueries({ queryKey: ['scores'] })
-    },
-  })
+  return useCompletionMutation(deleteTaskLog)
+}
+
+export function useCorrectTaskLog() {
+  return useCompletionMutation(({ id, input }: { id: string; input: TaskLogInput }, actor) =>
+    api<TaskLog>('/completions/' + encodeURIComponent(id), 'PATCH', input, actor))
 }
 
 export function useHouseholdMembers(householdId: string) {

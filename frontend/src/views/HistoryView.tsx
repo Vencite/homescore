@@ -1,3 +1,4 @@
+import { CompletionSheet } from '../features/completions/CompletionSheet'
 import { useMemo, useState } from 'react'
 import { format, parseISO, subDays } from 'date-fns'
 import { History, Trash2, X } from 'lucide-react'
@@ -38,6 +39,7 @@ const emptyFilters: Filters = {
 
 export function HistoryView({ householdId, userId, isDesktop, onNavigate }: HistoryViewProps) {
   const [filters, setFilters] = useState<Filters>(emptyFilters)
+  const [editing, setEditing] = useState<TaskLog | null>(null)
   const [pendingDelete, setPendingDelete] = useState<TaskLog | null>(null)
 
   const today = useScores().data?.today
@@ -208,11 +210,14 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
                       </>
                     ) : null}
                   </ul>
+                  {log.planned && <p className="history-note">Planowane</p>}
+                  <p className="history-note">Tydzień od {format(parseISO(log.week_start), 'dd.MM.yyyy')}</p>
                   {log.note ? <p className="history-note">{log.note}</p> : null}
                   </div>
                 </div>
                 {isOwn ? (
                   <div className="history-entry-actions">
+                    <button className="text-button" type="button" onClick={() => setEditing(log)}>Popraw</button>
                     <button
                       className="icon-button"
                       type="button"
@@ -233,6 +238,7 @@ export function HistoryView({ householdId, userId, isDesktop, onNavigate }: Hist
         </ul>
       )}
 
+      {editing && <CompletionSheet householdId={householdId} entry={editing} onClose={() => setEditing(null)} />}
       {pendingDelete ? (
         <div className="sheet-overlay" role="dialog" aria-modal="true" onClick={() => setPendingDelete(null)}>
           <div

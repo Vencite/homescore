@@ -37,7 +37,7 @@ export function getDaysSinceRoomActivity(
 ): { days: number | null; lastActivityAt: string | null } {
   let latest: string | null = null;
   for (const log of logs) {
-    if (log.expand?.task?.room !== roomId) continue;
+    if (log.planned || log.expand?.task?.room !== roomId) continue;
     if (!log.completed_at) continue;
     if (!latest || log.completed_at > latest) latest = log.completed_at;
   }

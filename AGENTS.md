@@ -38,6 +38,11 @@
 
 ## Documentation and localization
 
+- Store editable UX/UI mockups as SVGs in `/design/issue-<number>-<topic>/`
+  on `main` and link to them from the corresponding GitHub issue. Do not
+  maintain separate design-only branches. Keep mockups synthetic and excluded
+  from the production Docker build context and image.
+
 - Keep README to the product overview and quick start. Edit it only for material
   changes to the product proposition, major capabilities, supported startup,
   important compatibility or safety notices, or documentation navigation.

@@ -26,6 +26,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [dirty, setDirty] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>, test: boolean) {
     event.preventDefault()
@@ -49,6 +50,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
         const remove = form.elements.namedItem('removePassword')
         if (remove instanceof HTMLInputElement) remove.checked = false
         setSaved(true)
+        setDirty(false)
       }
       await settings.refetch()
     } catch (failure) {
@@ -63,7 +65,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
   return (
     <section className="card settings-page">
       <p role="status">{t(config.configured ? 'mail.configured' : 'mail.disabled')}</p>
-      <form className="profile-form" onSubmit={(event) => void submit(event, false)}>
+      <form className="profile-form" onChange={() => { setDirty(true); setSaved(false) }} onSubmit={(event) => void submit(event, false)}>
         <label className="checkbox-field"><input type="checkbox" name="enabled" defaultChecked={config.enabled} />{t('mail.enabled')}</label>
         <label className="field">{t('mail.host')}<input name="host" defaultValue={config.host} maxLength={253} /></label>
         <label className="field">{t('mail.port')}<input name="port" type="number" min={1} max={65535} defaultValue={config.port} required /></label>
@@ -77,9 +79,10 @@ export function MailSettings({ user }: { user: AuthUser }) {
         <button type="submit" className="primary-button" disabled={pending}>{t('mail.save')}</button>
       </form>
       <h2>{t('mail.test')}</h2>
+      {dirty && <p role="status">{t('mail.unsaved')}</p>}
       <form className="profile-form" onSubmit={(event) => void submit(event, true)}>
         <label className="field">{t('common.email')}<input name="email" type="email" defaultValue={user.email} maxLength={254} required /></label>
-        <button type="submit" className="primary-button" disabled={pending || !config.configured}>{t('mail.sendTest')}</button>
+        <button type="submit" className="primary-button" disabled={pending || !config.configured || dirty}>{t('mail.sendTest')}</button>
       </form>
       {pending && <p role="status">{t('common.loading')}</p>}
       {saved && <p role="status">{t('mail.saved')}</p>}

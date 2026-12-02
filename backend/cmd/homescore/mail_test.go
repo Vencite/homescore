@@ -147,6 +147,39 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 	hit(owner, "GET", mailPath, "", 200)
 	hit(member, "POST", "/login", `{"email":"member@example.test","password":"new-member-password"}`, 200)
 
+	// Credential binding: the saved secret may not silently follow a new transport identity.
+	base := strings.Replace(config, "fixture-secret", "", 1)
+	checkJSON(t, hit(owner, "PUT", mailPath, strings.Replace(base, `"host":"127.0.0.1"`, `"host":"localhost"`, 1), 400), `"reason":"mail_password_binding"`)
+	named := strings.Replace(base, `"from"`, `"name":"Fixture sender","from"`, 1)
+	hit(owner, "PUT", mailPath, named, 200)
+	cleared := hit(owner, "GET", mailPath, "", 200)
+	checkJSON(t, cleared, `"lastTest":""`, `"testResult":""`, `"hasPassword":true`, `"name":"Fixture sender"`)
+	if err := db.QueryRow("SELECT secret FROM mail_settings").Scan(&retained); err != nil || string(retained) != string(secret) {
+		t.Fatal("an edit that preserved the transport identity lost the stored secret")
+	}
+	hit(owner, "PUT", mailPath, named, 200)
+	checkJSON(t, hit(owner, "GET", mailPath, "", 200), `"lastTest":""`)
+
+	// A definitely undelivered replacement link must not stay valid.
+	hit(owner, "PUT", mailPath, strings.Replace(config, "fixture-secret", "wrong-secret", 1), 200)
+	server.Close()
+	server = httptest.NewServer(handler(db, time.UTC, false, "", ops))
+	defer server.Close()
+	hit(guest, "POST", requestPath, `{"email":"member@example.test"}`, 200)
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		var pending int
+		if err := db.QueryRow("SELECT count(*) FROM password_resets").Scan(&pending); err != nil {
+			t.Fatal(err)
+		}
+		if pending == 0 {
+			break
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatal("a failed reset delivery left a valid link")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+
 	snapshot := filepath.Join(dir, "snapshot.sqlite")
 	if _, err := db.Exec("INSERT INTO password_resets VALUES (?,zeroblob(32),?)", memberID, time.Now().Add(time.Hour).Unix()); err != nil {
 		t.Fatal(err)

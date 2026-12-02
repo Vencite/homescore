@@ -436,6 +436,7 @@
   "mail.baseUrl": "HomeScore base URL",
   "mail.save": "Save settings",
   "mail.saved": "Settings saved.",
+  "mail.unsaved": "Unsaved changes. Save the settings to test the current configuration.",
   "mail.test": "Test email",
   "mail.sendTest": "Send test email",
   "mail.result.accepted": "Accepted by the SMTP server",
@@ -447,6 +448,7 @@
   "mail.result.timeout": "SMTP operation timed out",
   "errors.mail_unavailable": "Email recovery is unavailable. Contact your administrator.",
   "errors.mail_key_unavailable": "The SMTP encryption key is unavailable.",
+  "errors.mail_password_binding": "Update or remove the SMTP password after changing the server.",
   "errors.invalid_reset_token": "The link is invalid or has expired.",
   "errors.invalid_mail_settings": "Check the SMTP settings and base URL.",
   "errors.invalid_reset_password": "Use at least 12 characters and no more than 72 bytes."

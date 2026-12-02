@@ -40,8 +40,7 @@ func (s *Service) requestReset(w http.ResponseWriter, r *http.Request) (any, err
 	if err != nil {
 		return nil, err
 	}
-	password, keyErr := mailer.Decrypt(s.MailKey, secret)
-	if !settings.Enabled || !validMail(settings.Config) || keyErr != nil {
+	if _, keyErr := mailer.Decrypt(s.MailKey, secret); !settings.Enabled || !validMail(settings.Config) || keyErr != nil {
 		return nil, mailUnavailable
 	}
 	select {
@@ -58,7 +57,16 @@ func (s *Service) requestReset(w http.ResponseWriter, r *http.Request) (any, err
 		defer func() { <-s.resetJobs }()
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		if result := s.sendReset(ctx, settings.Config, password, email); result != "" && result != "accepted" && s.MailLog != nil {
+		// re-check the queue against a newer saved configuration before delivering anything
+		current, secret, err := readMail(ctx, s.DB)
+		if err != nil || current.Revision != settings.Revision || !current.Enabled || !validMail(current.Config) {
+			return
+		}
+		password, keyErr := mailer.Decrypt(s.MailKey, secret)
+		if keyErr != nil {
+			return
+		}
+		if result := s.sendReset(ctx, current.Config, password, email); result != "" && result != "accepted" && s.MailLog != nil {
 			s.MailLog("error", "mail", rand.Text(), result)
 		}
 	}()
@@ -93,7 +101,15 @@ func (s *Service) sendReset(ctx context.Context, config mailer.Config, password,
 	link, _ := url.Parse(config.BaseURL)
 	link = link.JoinPath("password-reset")
 	link.Fragment = "token=" + base64.RawURLEncoding.EncodeToString(token[:])
-	return mailer.Send(ctx, config, password, email, mailer.Message(config, email, locale, link.String()))
+	result := mailer.Send(ctx, config, password, email, mailer.Message(config, email, locale, link.String()))
+	switch result {
+	case "dns", "tls", "auth", "smtp":
+		// the replacement link was never delivered, so it must not stay valid
+		if _, err := s.DB.ExecContext(ctx, "DELETE FROM password_resets WHERE user_id=? AND digest=?", id, digest[:]); err != nil {
+			return "storage"
+		}
+	}
+	return result
 }
 
 func (s *Service) confirmReset(w http.ResponseWriter, r *http.Request) (any, error) {

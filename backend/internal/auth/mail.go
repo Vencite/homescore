@@ -58,6 +58,7 @@ type mailSettings struct {
 	Configured  bool   `json:"configured"`
 	LastTest    string `json:"lastTest"`
 	TestResult  string `json:"testResult"`
+	Revision    int    `json:"-"`
 }
 
 func readMail(ctx context.Context, db interface {
@@ -66,7 +67,7 @@ func readMail(ctx context.Context, db interface {
 	settings := mailSettings{Config: mailer.Config{Port: 587, TLS: "starttls", Name: "HomeScore"}}
 	var raw string
 	var secret []byte
-	err := db.QueryRowContext(ctx, "SELECT settings,secret,last_test,test_result FROM mail_settings WHERE id=1").Scan(&raw, &secret, &settings.LastTest, &settings.TestResult)
+	err := db.QueryRowContext(ctx, "SELECT settings,secret,last_test,test_result,revision FROM mail_settings WHERE id=1").Scan(&raw, &secret, &settings.LastTest, &settings.TestResult, &settings.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return settings, nil, nil
 	}
@@ -130,9 +131,14 @@ func (s *Service) mailSettings(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	defer tx.Rollback()
-	_, secret, err := readMail(ctx, tx)
+	stored, secret, err := readMail(ctx, tx)
 	if err != nil {
 		return nil, err
+	}
+	// shortcut: the saved password belongs to one server identity; never reuse it against another
+	if input.Password == "" && !input.RemovePassword && len(secret) > 0 &&
+		(stored.Host != input.Host || stored.Port != input.Port || stored.TLS != input.TLS || stored.Username != input.Username) {
+		return nil, web.Error{Status: 400, Code: "invalid_request", Reason: "mail_password_binding", Message: "Zaktualizuj lub usuń hasło SMTP po zmianie serwera."}
 	}
 	switch {
 	case input.RemovePassword:
@@ -147,7 +153,17 @@ func (s *Service) mailSettings(w http.ResponseWriter, r *http.Request) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO mail_settings(id,settings,secret) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,secret=excluded.secret", string(raw), secret); err != nil {
+	previous, err := json.Marshal(stored.Config)
+	if err != nil {
+		return nil, err
+	}
+	changed := string(raw) != string(previous) || input.Password != "" || input.RemovePassword
+	if _, err = tx.ExecContext(ctx, `INSERT INTO mail_settings(id,settings,secret,last_test,test_result,revision) VALUES(1,?,?, '', '',1)
+		ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,secret=excluded.secret,
+		last_test=CASE WHEN ? THEN '' ELSE mail_settings.last_test END,
+		test_result=CASE WHEN ? THEN '' ELSE mail_settings.test_result END,
+		revision=CASE WHEN ? THEN mail_settings.revision+1 ELSE mail_settings.revision END`,
+		string(raw), secret, changed, changed, changed); err != nil {
 		return nil, err
 	}
 	return nil, tx.Commit()
@@ -186,6 +202,7 @@ func (s *Service) testMail(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	result := mailer.Send(ctx, settings.Config, password, input.Email, mailer.Message(settings.Config, input.Email, locale, ""))
 	now := time.Now().UTC().Format(time.RFC3339)
-	_, err = s.DB.ExecContext(ctx, "UPDATE mail_settings SET last_test=?, test_result=? WHERE id=1", now, result)
+	// shortcut: an in-flight test must not mark differently saved settings as tested
+	_, err = s.DB.ExecContext(ctx, "UPDATE mail_settings SET last_test=?, test_result=? WHERE id=1 AND revision=?", now, result, settings.Revision)
 	return map[string]string{"result": result, "lastTest": now}, err
 }

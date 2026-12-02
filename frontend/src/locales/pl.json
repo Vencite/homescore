@@ -442,6 +442,7 @@
   "mail.baseUrl": "Bazowy URL HomeScore",
   "mail.save": "Zapisz ustawienia",
   "mail.saved": "Ustawienia zapisane.",
+  "mail.unsaved": "Niezapisane zmiany. Zapisz ustawienia, aby przetestować aktualną konfigurację.",
   "mail.test": "Wiadomość testowa",
   "mail.sendTest": "Wyślij wiadomość testową",
   "mail.result.accepted": "Serwer SMTP przyjął wiadomość",
@@ -453,6 +454,7 @@
   "mail.result.timeout": "Przekroczono czas operacji SMTP",
   "errors.mail_unavailable": "Odzyskiwanie przez e-mail jest niedostępne. Skontaktuj się z administratorem.",
   "errors.mail_key_unavailable": "Klucz szyfrowania SMTP jest niedostępny.",
+  "errors.mail_password_binding": "Zaktualizuj lub usuń hasło SMTP po zmianie serwera.",
   "errors.invalid_reset_token": "Link jest nieprawidłowy lub wygasł.",
   "errors.invalid_mail_settings": "Sprawdź konfigurację SMTP i bazowy URL.",
   "errors.invalid_reset_password": "Podaj od 12 znaków do 72 bajtów."

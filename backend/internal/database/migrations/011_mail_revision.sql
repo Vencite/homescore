@@ -1,0 +1,1 @@
+ALTER TABLE mail_settings ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;

@@ -25,6 +25,10 @@ const passwordCost = 12
 type Service struct {
 	DB            *sql.DB
 	SecureCookies bool
+	MailKey       string
+	MailLog       func(string, string, string, string)
+	mailLimits    mailLimits
+	resetJobs     chan struct{}
 
 	loginMutex sync.Mutex
 	loginAfter time.Time
@@ -53,6 +57,12 @@ type accountInput struct {
 }
 
 func (s *Service) Register(mux web.Router) {
+	s.resetJobs = make(chan struct{}, 4)
+	mux.Handle("GET /api/settings/mail", s.RequireOwner(s.mailSettings))
+	mux.Handle("PUT /api/settings/mail", s.RequireOwner(s.mailSettings))
+	mux.Handle("POST /api/settings/mail/test", s.RequireOwner(s.testMail))
+	mux.Handle("POST /api/password-reset/request", web.Handler(sessionOnly(s.requestReset)))
+	mux.Handle("POST /api/password-reset/confirm", web.Handler(sessionOnly(s.confirmReset)))
 	mux.Handle("GET /api/session", web.Handler(s.session))
 	mux.Handle("POST /api/setup", web.Handler(sessionOnly(s.setup)))
 	mux.Handle("POST /api/login", web.Handler(sessionOnly(s.login)))

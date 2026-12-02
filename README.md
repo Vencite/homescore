@@ -41,6 +41,7 @@ create the owner account.
 
 After setup, add accounts under **Settings → Members**. Each member
 signs in with their own account.
+The owner can enable [password recovery by email](docs/OPERATIONS.md#email-and-account-recovery).
 
 This command builds the app from the checkout. By default HomeScore
 listens on localhost and saves the database in a Docker volume.

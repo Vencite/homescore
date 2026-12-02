@@ -204,6 +204,7 @@ function App() {
 
   const subview = renderMainView()
 
+
   if (!state) {
     return sessionError ? (
       <AuthShell title={t('auth.connectionError')} summary={t(sessionError)}>
@@ -239,6 +240,8 @@ function App() {
     '/ustawienia/pomieszczenia': t('common.rooms'),
     '/ustawienia/punktacja': t('common.scoring'),
     '/ustawienia/api': t('common.integrations'),
+    '/ustawienia/poczta': t('mail.title'),
+    '/ustawienia/jezyk': t('common.language'),
     '/ustawienia/uzytkownicy': t('common.members'),
     ...(session.user.role === 'owner' ? Object.fromEntries(maintenanceTabs.map(({ path, label }) => [path, t(label)])) : {}),
   }

@@ -193,3 +193,21 @@ gh release edit "$version" --draft=false --latest
 After a workflow failure, inspect the actual resources. If the image, tag and draft already point to the same verified digest and commit, resume from the missing step. Use another unused version if publication needs a fresh start. Before removing a failed artifact, confirm that the release is still a draft, compare the tag SHA and package version ID to the run, and remove only its unpublished artifacts in GitHub settings. Retain working releases and deployed digests.
 
 **Trust boundary.** A digest identifies an immutable image. The owner establishes trust through review of source, Actions, dependencies and the release. Limit repository and package write access and use 2FA. If an account or release is compromised, stop the updater and revoke affected tokens.
+
+## Email and account recovery
+
+In **Settings → Email**, configure an SMTP relay over verified TLS. Use mandatory STARTTLS (typically port 587) or implicit TLS (typically port 465). Authentication is optional. SMTP authentication uses PLAIN within verified TLS. An SMTP test sends a fixed message to the selected address. An accepted test records acceptance by the relay. Confirm receipt in the test mailbox.
+
+Set the base URL to the origin users actually open, for example `https://home.example.test`. LAN and Tailscale installations can use a private HTTPS name reachable by the recipient. HTTP is accepted for loopback development only.
+
+The application creates `smtp.key` with mode 0600 beside the SQLite database in the existing data volume when the first SMTP password is saved. The Compose data volume preserves it across container updates. Back up the key separately in protected storage with access restricted to the operator. SQLite snapshots and portable ZIP exports contain the encrypted password and omit the key. To recover it on a fresh volume, place the matching key beside the restored database with mode 0600 and ownership matching the database before enabling mail. If the key is lost, the app continues running with email unavailable for settings that include an encrypted password. Enter a replacement SMTP password or explicitly remove the old one if the relay requires no authentication. Restore invalidates pending password reset links.
+
+When email recovery is unavailable, an operator with access to the data volume can reset the active owner's password during downtime. Stop the application and run the local command in an interactive terminal:
+
+```sh
+docker compose stop homescore
+docker compose run --rm --entrypoint homescore homescore recover-owner
+docker compose up -d homescore
+```
+
+The command reads the new password with terminal echo disabled and revokes the owner's sessions, API tokens and pending reset links.

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -28,11 +29,8 @@ func (s *Service) manageMember(w http.ResponseWriter, r *http.Request) (any, err
 		if err := web.Decode(w, r, &input); err != nil {
 			return nil, err
 		}
-		if len([]rune(input.Password)) < 12 || len(input.Password) > 72 {
-			return nil, web.BadRequest("Podaj hasło o długości co najmniej 12 znaków i maksymalnie 72 bajtów.")
-		}
 		var err error
-		hash, err = bcrypt.GenerateFromPassword([]byte(input.Password), passwordCost)
+		hash, err = passwordHash(input.Password)
 		if err != nil {
 			return nil, err
 		}
@@ -42,29 +40,44 @@ func (s *Service) manageMember(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	defer tx.Rollback()
-	var res sql.Result
-	if deleting {
-		res, err = tx.ExecContext(r.Context(), "UPDATE users SET active=0,email='',password_hash=X'',avatar=NULL,avatar_type=NULL,avatar_version=NULL WHERE active AND role='member' AND id=?", id)
-	} else {
-		res, err = tx.ExecContext(r.Context(), "UPDATE users SET password_hash=? WHERE active AND id=?", hash, id)
-	}
-	if err != nil {
-		return nil, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	if n != 1 {
-		return nil, sql.ErrNoRows
-	}
-	if _, err = tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE user_id=?", id); err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(r.Context(), "DELETE FROM api_tokens WHERE user_id=?", id); err != nil {
+	if err := changeAccess(r.Context(), tx, id, hash, deleting); err != nil {
 		return nil, err
 	}
 	return nil, tx.Commit()
+}
+
+func passwordHash(password string) ([]byte, error) {
+	if len([]rune(password)) < 12 || len(password) > 72 {
+		return nil, web.BadRequest("Podaj hasło o długości co najmniej 12 znaków i maksymalnie 72 bajtów.")
+	}
+	return bcrypt.GenerateFromPassword([]byte(password), passwordCost)
+}
+
+func changeAccess(ctx context.Context, tx *sql.Tx, id string, hash []byte, deleting bool) error {
+	var res sql.Result
+	var err error
+	if deleting {
+		res, err = tx.ExecContext(ctx, "UPDATE users SET active=0,email='',password_hash=X'',avatar=NULL,avatar_type=NULL,avatar_version=NULL WHERE active AND role='member' AND id=?", id)
+	} else {
+		res, err = tx.ExecContext(ctx, "UPDATE users SET password_hash=? WHERE active AND id=?", hash, id)
+	}
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return sql.ErrNoRows
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=?", id); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM api_tokens WHERE user_id=?", id); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *Service) preferences(w http.ResponseWriter, r *http.Request) (any, error) {

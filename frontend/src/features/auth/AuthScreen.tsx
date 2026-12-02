@@ -70,6 +70,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
         <button className="primary-button" disabled={isSubmitting} type="submit">
           {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
         </button>
+        <a href="/password-reset?request">{t('mail.forgot')}</a>
       </form>
     </AuthShell>
   )

@@ -66,6 +66,20 @@ Account fields `name`, `email` and `password` are required strings. Names have u
 
 Multipart requires the name. The optional image must be PNG, JPEG or WebP and at most 5 MiB. Omitting it retains the current avatar.
 
+## Email and password recovery
+
+| Request | Access and input | Response and effect |
+| --- | --- | --- |
+| `GET /api/settings/mail` | Owner session | SMTP configuration, `configured`, `hasPassword`, `lastTest` and `testResult` |
+| `PUT /api/settings/mail` | Owner session and matching actor. SMTP configuration as JSON | `null`. Omit `password` or send an empty string to retain it. Send `removePassword: true` to remove it |
+| `POST /api/settings/mail/test` | Owner session and matching actor. Optional `email` defaults to the owner | `{ "result": "accepted", "lastTest": "2026-12-01T10:00:00Z" }`. Accepted means the SMTP server accepted the message. Failure results use fixed codes |
+| `POST /api/password-reset/request` | Public. `{"email":"ada@example.test"}` | `null` for all valid addresses when mail is available. SMTP runs asynchronously |
+| `POST /api/password-reset/confirm` | Public. JSON with `token` and `password` | `null`, clears the browser session cookie, changes the account password and revokes that account's sessions, integration tokens and reset links atomically |
+
+SMTP uses `enabled`, `host`, `port`, `tls` (`starttls` or `implicit`), optional `username`, `from`, `name` (defaults to HomeScore) and `baseUrl`. The mail routes reject Bearer even for the owner. Reset routes reject Authorization and disregard cookies for identity. All POST and PUT operations use the existing cross-origin protection.
+
+Unavailable mail returns 503 `mail_unavailable`. An unusable encryption key on save returns 503 `mail_key_unavailable`. Test requests allow one send per 30 seconds. Reset requests allow one per minute per connecting IP and normalized address, with a global gate of one per second and at most four concurrent jobs. Throttled or saturated requests return the same response as accepted requests. Confirmation attempts are limited globally and per IP. Test and confirmation throttles return 429 `rate_limited` with `Retry-After`. An expired, replaced, consumed or invalid token returns 400 `invalid_reset_token`. Restore revokes pending reset links. See [Operations](OPERATIONS.md) for mail setup and local owner recovery.
+
 ## Tokens
 
 | Request | Access and input | Response and effect |
@@ -205,4 +219,4 @@ HTTP 200 on a write means queued. Read `operation.id` and `phase` for the outcom
 
 Before setup and sign-in, the browser uses its locally chosen language, then the first supported browser preference, then Polish. After sign-in the account override takes precedence over the household default, with Polish as the fallback. Signing out restores the anonymous selection. Server messages remain available to existing API clients, and clients can use machine-readable codes and reasons.
 
-Password-reset email should use the recipient's effective account language. An SMTP test should use the explicit supported language or the initiating administrator's effective language. Use the same locale for subject, plain text and HTML. The reset endpoint must keep a uniform public response and never disclose the recipient's locale.
+Password-reset email uses the recipient’s effective account language. The SMTP test uses the initiating administrator’s effective language. Use the same locale for subject, plain text and HTML. The reset endpoint must keep a uniform public response and never disclose the recipient's locale.

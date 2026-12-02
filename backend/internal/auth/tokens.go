@@ -67,10 +67,12 @@ func (s *Service) apiToken(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	sessionHash, _ := cookieHash(r)
 	raw, id := hex.EncodeToString(randBytes()), rand.Text()
 	digest := sha256.Sum256([]byte(raw))
 	result, err := s.DB.ExecContext(ctx, `INSERT INTO api_tokens(id,user_id,name,digest,scopes,expires)
- SELECT ?,id,?,?,?,? FROM users WHERE id=? AND active`, id, strings.TrimSpace(input.Name), digest[:], string(packed), expiry, user)
+ SELECT ?,id,?,?,?,? FROM users WHERE id=? AND active
+ AND EXISTS(SELECT 1 FROM sessions WHERE user_id=users.id AND token_hash=? AND expires>?)`, id, strings.TrimSpace(input.Name), digest[:], string(packed), expiry, user, sessionHash, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}

@@ -42,7 +42,8 @@ func writeZIP(output io.Writer, directory string, file *os.File) error {
 		{restoreInstructions, func(dst io.Writer) error {
 			_, err := io.WriteString(dst, "HomeScore: zatrzymaj zapisy i użyj pustego wolumenu.\n"+
 				"Uruchom homescore restore PLIK.zip lub homescore restore - z ZIP-em na stdin.\n"+
-				"Polecenie weryfikuje manifest i SHA-256 oraz unieważnia sesje i tokeny API.\n"+
+				"Polecenie weryfikuje manifest i SHA-256 oraz unieważnia sesje, tokeny API i linki do resetu hasła.\n"+
+				"Archiwum pomija lokalny klucz SMTP. Zachowaj go oddzielnie.\n"+
 				"Archiwum zawiera prywatne dane i nie jest szyfrowane.\n")
 			return err
 		}},

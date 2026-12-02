@@ -51,6 +51,9 @@ func (s *Service) replaceSnapshot(ctx context.Context, backup Backup) error {
 	if schema, err := database.SnapshotSchema(ctx, stage); err != nil || schema != backup.Schema {
 		return errors.New("niezgodny schemat przypiętej kopii")
 	}
+	if err := database.ClearSnapshotResets(ctx, stage); err != nil {
+		return err
+	}
 	file, err := os.Open(stage)
 	if err != nil {
 		return err

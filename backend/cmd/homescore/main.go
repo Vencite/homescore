@@ -148,6 +148,10 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string, op
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
+		if r.URL.Path == "/password-reset" {
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if r.URL.Path == "/internal/ready" || r.URL.Path == "/internal/frontend" {
 			host, _, err := net.SplitHostPort(r.RemoteAddr)
 			if err != nil || !net.ParseIP(host).IsLoopback() || r.Method != http.MethodGet {
@@ -194,10 +198,12 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string, op
 
 func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure bool, operations ...*maintenance.Service) {
 	session := &auth.Service{DB: db, SecureCookies: secure}
-	session.Register(mux)
 	if len(operations) > 0 {
+		session.MailKey = filepath.Join(filepath.Dir(operations[0].Database), "smtp.key")
+		session.MailLog = operations[0].Record
 		operations[0].Register(mux, session)
 	}
+	session.Register(mux)
 	updater.API{Directory: updater.Mount, Version: version, Commit: buildCommit}.Register(mux, session)
 	catalog := tasks.Service{DB: db, Location: location}
 	catalog.Register(mux, session.Require)
@@ -229,7 +235,9 @@ func spa(directory string) http.Handler {
 				return
 			}
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		if r.URL.Path != "/password-reset" {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		http.ServeFile(w, r, filepath.Join(directory, "index.html"))
 	})
 }

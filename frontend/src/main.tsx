@@ -5,6 +5,7 @@ import './index.css'
 import { I18nextProvider } from 'react-i18next'
 import { guestLanguage, guestLanguageKey, i18n } from './locales/language'
 import App from './App'
+import { PasswordReset } from './features/auth/PasswordReset'
 
 const initialLanguage = guestLanguage(localStorage.getItem(guestLanguageKey), navigator.languages)
 document.documentElement.lang = initialLanguage
@@ -16,7 +17,7 @@ const queryClient = new QueryClient()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <I18nextProvider i18n={i18n}><App /></I18nextProvider>
+      <I18nextProvider i18n={i18n}>{location.pathname === '/password-reset' ? <PasswordReset /> : <App />}</I18nextProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

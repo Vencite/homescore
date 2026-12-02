@@ -71,7 +71,7 @@ func RestoreInput(ctx context.Context, destination string, unpack func(string, s
 	if err := migrate(ctx, db); err != nil {
 		return err
 	}
-	if _, err := db.ExecContext(ctx, "DELETE FROM api_tokens"); err != nil {
+	if _, err := db.ExecContext(ctx, "DELETE FROM api_tokens; DELETE FROM password_resets"); err != nil {
 		return err
 	}
 	return Backup(ctx, db, destination)
@@ -165,4 +165,22 @@ func snapshotSchema(ctx context.Context, db *sql.DB) (string, error) {
 		index++
 	}
 	return schema, rows.Err()
+}
+
+// ClearSnapshotResets revokes reset links on rollback without migrating the snapshot.
+func ClearSnapshotResets(ctx context.Context, path string) error {
+	db, err := connect(path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var exists bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='password_resets')").Scan(&exists); err != nil || !exists {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, "DELETE FROM password_resets"); err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+	return err
 }

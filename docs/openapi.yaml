@@ -4,6 +4,136 @@ info:
   version: 0.2.0
   description: See API.md for permissions and examples. Any route can return 503 service_updating during maintenance.
 paths:
+  /api/settings/mail:
+    get:
+      summary: Read SMTP settings
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSettings'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    put:
+      summary: Save SMTP settings
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: string, nullable: true, enum: [null]}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Mail configuration or encryption key unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/settings/mail/test:
+    post:
+      summary: Send a fixed SMTP test email
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailTestInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTestResult'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Mail configuration or encryption key unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/password-reset/request:
+    post:
+      summary: Request a password reset for either account role
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetRequest'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: string, nullable: true, enum: [null]}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Mail configuration or encryption key unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/password-reset/confirm:
+    post:
+      summary: Consume a password reset link and revoke account access credentials
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetConfirm'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: string, nullable: true, enum: [null]}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/backup-settings:
     put:
       summary: Update the schedule and retention
@@ -1279,6 +1409,57 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    MailConfig:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        host: {type: string, maxLength: 253}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        tls: {type: string, enum: [starttls, implicit]}
+        username: {type: string, maxLength: 254}
+        from: {type: string, maxLength: 254}
+        name: {type: string, maxLength: 120, default: HomeScore}
+        baseUrl: {type: string, maxLength: 2048}
+    MailInput:
+      allOf:
+      - {$ref: '#/components/schemas/MailConfig'}
+      - type: object
+        properties:
+          password: {type: string, writeOnly: true, maxLength: 1024, description: Empty keeps the saved secret}
+          removePassword: {type: boolean, description: Explicitly remove the secret. Cannot be combined with a nonempty password.}
+    MailSettings:
+      allOf:
+      - {$ref: '#/components/schemas/MailConfig'}
+      - type: object
+        properties:
+          configured: {type: boolean}
+          hasPassword: {type: boolean}
+          lastTest: {type: string}
+          testResult: {type: string}
+    MailTestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        email: {type: string, format: email, maxLength: 254, description: Defaults to the owner's address}
+    MailTestResult:
+      type: object
+      required: [result, lastTest]
+      properties:
+        result: {type: string, enum: [accepted, dns, tls, auth, smtp, connection, timeout]}
+        lastTest: {type: string, format: date-time}
+    ResetRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+    ResetConfirm:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: {type: string, writeOnly: true, pattern: '^[A-Za-z0-9_-]{43}$'}
+        password: {type: string, writeOnly: true, minLength: 12, description: Maximum 72 UTF-8 bytes}
     Locale: {type: string, enum: [pl, en]}
     Error: {type: object, properties: {code: {type: string}, message: {type: string}, reason: {type: string}}, required: [code, message]}
     'Null': {type: object, enum: [null], nullable: true}

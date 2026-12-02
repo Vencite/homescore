@@ -3,10 +3,11 @@ import { LanguageSelect } from '../../locales/LanguageSelect'
 import type { Language } from '../../locales/language'
 import { api } from '../../lib/api'
 import { Maintenance } from './Maintenance'
+import { MailSettings } from './MailSettings'
 import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
-import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, ChevronRight } from 'lucide-react'
+import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, Mail, Languages, ChevronRight } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
@@ -43,6 +44,17 @@ export function SettingsTiles({
     )
   if (path === '/ustawienia/api') return <IntegrationTokens />
   const isOwner = user.role === 'owner'
+  if (path === '/ustawienia/poczta') return isOwner ? <MailSettings user={user} /> : <p role="alert">{t('settings.ownerRequired')}</p>
+  if (path === '/ustawienia/jezyk') {
+    return (
+      <div className="settings-index">
+        <LanguagePreference label={t('settings.profileLanguage')} value={user.locale ?? ''} inherit
+          actor={user.id} path="/profile/locale" onSaved={onProfileSaved} />
+        {isOwner && <LanguagePreference label={t('settings.householdLanguage')} value={householdLocale}
+          actor={user.id} path="/household/preferences" onSaved={onProfileSaved} />}
+      </div>
+    )
+  }
   if (maintenanceTabs.some((tab) => tab.path === path)) {
     return isOwner ? <Maintenance path={path} onNavigate={onNavigate} /> : <p role="alert">{t('settings.ownerRequired')}</p>
   }
@@ -56,7 +68,14 @@ export function SettingsTiles({
         { label: 'common.integrations', icon: KeyRound, path: '/ustawienia/api' },
       ],
     },
-    ...(isOwner ? [{ id: 'admin', name: t('settings.administration'), rows: maintenanceTabs }] : []),
+    {
+      id: 'admin',
+      name: t('settings.administration'),
+      rows: [
+        ...(isOwner ? [...maintenanceTabs, { label: 'mail.title', icon: Mail, path: '/ustawienia/poczta' }] : []),
+        { label: 'common.language', icon: Languages, path: '/ustawienia/jezyk' },
+      ],
+    },
     {
       id: 'catalog',
       name: t('settings.catalog'),
@@ -69,11 +88,6 @@ export function SettingsTiles({
   ]
   return (
     <div className="settings-index">
-      <section>
-        <header className="section-head"><h2>{t('settings.profilePreferences')}</h2></header>
-        <LanguagePreference label={t('settings.profileLanguage')} value={user.locale ?? ''} inherit
-          actor={user.id} path="/profile/locale" onSaved={onProfileSaved} />
-      </section>
       {groups.map((group) => (
         <section key={group.id}>
           <header className="section-head">
@@ -98,10 +112,6 @@ export function SettingsTiles({
               </a>
             ))}
           </div>
-          {isOwner && group.id === 'household' && (
-            <LanguagePreference label={t('settings.householdLanguage')} value={householdLocale}
-              actor={user.id} path="/household/preferences" onSaved={onProfileSaved} />
-          )}
         </section>
       ))}
       <button className="logout" onClick={onLogout}>

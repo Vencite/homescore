@@ -255,7 +255,10 @@ func (h *host) install(ctx context.Context, id string, current activeImage, targ
 		if err := h.progress(tx.ID, "backup", ""); err != nil {
 			return err
 		}
-		return h.deploy.stop(ctx)
+		if err := h.deploy.stop(ctx); err != nil {
+			return fmt.Errorf("nie udało się zatrzymać poprzedniej wersji: %w", err)
+		}
+		return nil
 	}); err != nil {
 		return h.abort(ctx, &tx, err)
 	}
@@ -288,7 +291,7 @@ func (h *host) change(ctx context.Context, tx *transaction) error {
 	_, _ = h.deploy.tool(ctx, tx.Target.ref(), "maintenance", "update-event", "started")
 	backup, err := h.deploy.tool(ctx, tx.Previous.Ref, "maintenance", "backup", "pre-update")
 	if err != nil {
-		return err
+		return fmt.Errorf("nie udało się utworzyć kopii przed aktualizacją: %w", err)
 	}
 	if !idPattern.MatchString(backup) {
 		return errors.New("nie udało się potwierdzić przypiętej kopii")
@@ -301,7 +304,7 @@ func (h *host) change(ctx context.Context, tx *transaction) error {
 		return err
 	}
 	if err := h.deploy.start(ctx, tx.Target.ref()); err != nil {
-		return err
+		return fmt.Errorf("nie udało się uruchomić nowej wersji: %w", err)
 	}
 	if err := h.progress(tx.ID, "healthcheck", ""); err != nil {
 		return err

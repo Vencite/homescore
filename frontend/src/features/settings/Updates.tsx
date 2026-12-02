@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
-import { api, errorMessage } from '../../lib/api'
+import { ApiError, api, errorMessage } from '../../lib/api'
 import { maintenanceDate } from './maintenanceDate'
 
 type Candidate = { version: string; commit: string; digest: string }
@@ -78,8 +78,10 @@ export function Updates() {
             <div><dt>Następne sprawdzenie</dt><dd>{maintenanceDate(data.next)}</dd></div>
           </dl>
         )}
-        {status.isError ? <p role="status">HomeScore jest chwilowo niedostępny. Ponawiam połączenie…</p> :
-          data && !data.online && <p role="status">Updater na hoście jest niedostępny.</p>}
+        {status.error instanceof ApiError && ![502, 503, 504].includes(status.error.status) && (
+          <p className="form-error" role="alert">{status.error.message}</p>
+        )}
+        {!status.isError && data && !data.online && <p role="status">Updater na hoście jest niedostępny.</p>}
         {operation && (operation.message || stages[operation.phase]) && (
           <p role={['failed', 'recovery-required', 'rolled-back'].includes(operation.phase) ? 'alert' : 'status'}
             className={['failed', 'recovery-required', 'rolled-back'].includes(operation.phase) ? 'form-error' : undefined}>

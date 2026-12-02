@@ -36,7 +36,7 @@ export async function api<T>(path: string, method = 'GET', body?: object, actor 
   })
   const value = await response.json().catch(() => undefined)
   if (!response.ok) {
-    if (response.status === 503 && value?.code !== 'updater_unavailable') window.dispatchEvent(new Event('homescore-connection-lost'))
+    if ([502, 503, 504].includes(response.status) && value?.code !== 'updater_unavailable') window.dispatchEvent(new Event('homescore-connection-lost'))
     if (actor === displayedUser && path !== '/login' && (response.status === 401 || response.status === 412)) {
       window.dispatchEvent(new Event('homescore-session'))
     }

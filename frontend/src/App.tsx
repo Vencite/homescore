@@ -278,7 +278,7 @@ function App() {
               </button>
             )}
           </header>
-          {sessionError && (
+          {sessionError && !reconnecting && (
             <p className="form-error" role="alert">
               {sessionError}
             </p>

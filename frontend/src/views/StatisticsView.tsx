@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { addDays, differenceInCalendarDays, format, parseISO, startOfMonth } from 'date-fns'
@@ -8,11 +8,12 @@ import { api } from '../lib/api'
 import { displayDate, monday } from '../lib/calendar'
 import { useHouseholdMembers } from '../lib/taskLogs'
 import { categoryName, useCategoriesAll, useRoomsAll } from '../lib/tasks'
+import { getMemberColor, memberColorIndex } from '../lib/userDisplay'
 import { formattingLocale } from '../locales/language'
 import { formatPoints, useScores } from '../lib/weekScore'
 
 const StatisticsChart = lazy(() => import('../components/charts/StatisticsChart'))
-const emptyFilters = { user: '', category: '', room: '' }
+const emptyFilters = { user: '', category: '', room: '', excludeCategory: '' }
 const presets = ['week', '7', '30', '90', 'month', 'custom'] as const
 type Period = { dateFrom: string; dateTo: string }
 type Row = { kind: 'member' | 'category' | 'task'; id: string; label: string; day: string; count: number; points: number }
@@ -29,10 +30,10 @@ function periodFor(preset: string, today: string): Period {
   }
 }
 
-function useStatistics(householdId: string, period: Period, filters: typeof emptyFilters, enabled = true) {
+function useStatistics(householdId: string, period: Period, filters: typeof emptyFilters, rank: Metric, enabled = true) {
   return useQuery({
-    queryKey: ['statistics', householdId, period, filters],
-    queryFn: () => api<Row[]>('/statistics?' + new URLSearchParams({ ...period, ...filters })),
+    queryKey: ['statistics', householdId, period, filters, rank],
+    queryFn: () => api<Row[]>('/statistics?' + new URLSearchParams({ ...period, ...filters, rank })),
     enabled,
   })
 }
@@ -60,8 +61,8 @@ function Statistics({ householdId, today }: { householdId: string; today: string
   const period = custom ?? periodFor(preset === 'custom' ? '30' : preset, today)
   const days = differenceInCalendarDays(parseISO(period.dateTo), parseISO(period.dateFrom)) + 1
   const comparison = { dateFrom: shift(period.dateFrom, -days), dateTo: shift(period.dateFrom, -1) }
-  const query = useStatistics(householdId, period, filters)
-  const previous = useStatistics(householdId, comparison, filters, compare && validRange(comparison))
+  const query = useStatistics(householdId, period, filters, metric)
+  const previous = useStatistics(householdId, comparison, filters, metric, compare && validRange(comparison))
   const members = useHouseholdMembers(householdId)
   const categories = useCategoriesAll(householdId)
   const rooms = useRoomsAll(householdId)
@@ -127,12 +128,12 @@ function Statistics({ householdId, today }: { householdId: string; today: string
           title={t('common.filters')} value={{ ...filters, ...period }} defaults={{ ...emptyFilters, ...period }}
           onClose={() => setOpen(false)} applyLabel={t('history.show')}
           validate={(value) => validRange(value) ? undefined : t('errors.statistics_range')}
-          onApply={({ user, category, room, ...dates }) => {
+          onApply={({ user, category, room, excludeCategory, ...dates }) => {
             if (dates.dateFrom !== period.dateFrom || dates.dateTo !== period.dateTo) {
               setPreset('custom')
               setCustom(dates)
             }
-            setFilters({ user, category, room })
+            setFilters({ user, category, room, excludeCategory })
           }}
         >
           {(draft, update) => (
@@ -145,6 +146,10 @@ function Statistics({ householdId, today }: { householdId: string; today: string
               </select></label>
               <label>{t('common.category')}<select value={draft.category} onChange={(e) => update({ category: e.target.value })}>
                 <option value="">{t('common.all')}</option>
+                {categories.data?.map((category) => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
+              </select></label>
+              <label>{t('statistics.excludeCategory')}<select value={draft.excludeCategory} onChange={(e) => update({ excludeCategory: e.target.value })}>
+                <option value="">{t('statistics.excludeNone')}</option>
                 {categories.data?.map((category) => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
               </select></label>
               <label>{t('common.room')}<select value={draft.room} onChange={(e) => update({ room: e.target.value })}>
@@ -210,21 +215,25 @@ function Statistics({ householdId, today }: { householdId: string; today: string
                 <h2>{t('common.members')}</h2>
                 <ul>{labels.map(([id, name]) => {
                   const personal = daily.filter((row) => row.id === id)
-                  const totalPoints = total(daily, 'points')
+                  const denominator = total(daily, metric)
+                  const fraction = denominator ? total(personal, metric) / denominator : 0
                   return <StatisticItem key={id} name={name} count={total(personal, 'count')} points={total(personal, 'points')}
-                    share={totalPoints ? new Intl.NumberFormat(formattingLocale(), { style: 'percent' }).format(total(personal, 'points') / totalPoints) : undefined} />
+                    portion={fraction} color={getMemberColor(memberColorIndex(id))}
+                    share={new Intl.NumberFormat(formattingLocale(), { style: 'percent' }).format(fraction)} />
                 })}</ul>
               </section>
               {(['category', 'task'] as const).map((kind) => (
                 <section key={kind} className="card">
                   <h2>{t(kind === 'category' ? 'weekly.categoryBreakdown' : 'weekly.topTasks')}</h2>
-                  <ul>{rankedRows(kind).map((row) => <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points} />)}</ul>
+                  <ul>{rankedRows(kind).map((row) => <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
+                    portion={kind === 'category' && total(daily, metric) ? row[metric] / total(daily, metric) : undefined} />)}</ul>
                 </section>
               ))}
               <section className="card">
                 <h2>{t('statistics.weekDays')}</h2>
                 <ul>{weekDays.map((count, i) => <li key={i}>
                   {new Intl.DateTimeFormat(formattingLocale(), { weekday: 'long' }).format(new Date(2026, 0, 5 + i))} · {count}
+                  <progress aria-hidden="true" value={count} max={Math.max(1, ...weekDays)} />
                 </li>)}</ul>
               </section>
             </>
@@ -241,9 +250,9 @@ function validRange({ dateFrom, dateTo }: Period) {
   return days >= 0 && days < 366
 }
 
-function StatisticItem({ name, count, points, share }: { name: string; count: number; points: number; share?: string }) {
+function StatisticItem({ name, count, points, share, portion, color }: { name: string; count: number; points: number; share?: string; portion?: number; color?: string }) {
   const { t } = useTranslation()
-  return <li className="user-score-entry"><span className="user-score-name">{name}</span><span className="user-score-meta">
+  return <li><div className="user-score-entry"><span className="user-score-name">{name}</span><span className="user-score-meta">
     {t('weekly.completionCount', { count })} · {formatPoints(points)} {t('common.pointUnit')}{share ? ' · ' + share : ''}
-  </span></li>
+  </span></div>{portion !== undefined && <progress aria-hidden="true" style={{ '--progress-color': color } as CSSProperties} value={portion} max={1} />}</li>
 }

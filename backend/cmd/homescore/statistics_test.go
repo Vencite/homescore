@@ -50,6 +50,10 @@ func TestCompletionStatisticsAndHistoryPages(t *testing.T) {
 	if strings.Count(response, `"kind":"member"`) != 5 || strings.Contains(response, "Planned") || strings.Contains(response, "@example.test") {
 		t.Fatal("unexpected member aggregation or extra fields:", response)
 	}
+	if got := strings.TrimSpace(admin("GET", path+"&excludeCategory="+category+"&rank=points", "", 200)); got != "[]" {
+		t.Fatalf("excluded category remained in aggregates: %s", got)
+	}
+	admin("GET", path+"&rank=unknown", "", 400)
 	var token struct{ Token string }
 	if err := json.Unmarshal([]byte(admin("POST", "/api/tokens", `{"name":"Read"}`, 200)), &token); err != nil || token.Token == "" {
 		t.Fatal("expected read token", err)
@@ -83,4 +87,28 @@ func TestCompletionStatisticsAndHistoryPages(t *testing.T) {
 	}
 	admin("GET", "/api/completions?limit=101", "", 400)
 	admin("GET", "/api/completions?before="+first[1].ID, "", 400)
+	// Give more than a page of chores two completions each, but only one point
+	// total. The higher-point existing one-off must still rank before them.
+	_, err = db.ExecContext(t.Context(), `
+		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<202)
+		INSERT INTO completions (id,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room_name,room_icon,category,category_name,category_kind)
+		SELECT 'rank-'||i,user_id,completed_at,week_start,1,0.5,'rank fixture '||((i-1)/2),'','','other','Other','other'
+		FROM n CROSS JOIN (SELECT user_id,completed_at,week_start FROM completions WHERE completed_at=? LIMIT 1)`, date)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The larger set includes one-off names of a single hit worth more than
+	// every two-hit entry. A count-first cap must not exclude that group.
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO completions (id,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room_name,room_icon,category,category_name,category_kind)
+		SELECT 'rank-heavy',user_id,completed_at,week_start,1,90,'High value fixture','','','other','Other','other'
+		FROM completions WHERE completed_at=? LIMIT 1`, date)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(admin("GET", path, "", 200), "High value fixture") {
+		t.Fatal("default count ranking changed")
+	}
+	checkJSON(t, admin("GET", path+"&rank=points", "", 200), "High value fixture")
+
 }

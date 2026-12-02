@@ -1231,6 +1231,8 @@ paths:
       - {name: user, in: query, schema: {type: string, maxLength: 160}}
       - {name: category, in: query, schema: {type: string, maxLength: 160}}
       - {name: room, in: query, schema: {type: string, maxLength: 160}}
+      - {name: excludeCategory, in: query, schema: {type: string, maxLength: 160}}
+      - {name: rank, in: query, schema: {type: string, enum: [count, points], default: count}}
       responses:
         '200':
           description: Per-member daily, category and up to 100 task aggregates

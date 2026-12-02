@@ -26,6 +26,7 @@ const statisticsQuery = `
 			AND (? = '' OR l.user_id = ?)
 			AND (? = '' OR l.category = ?)
 			AND (? = '' OR l.room = ?)
+			AND (? = '' OR l.category <> ?)
 	)
 	SELECT 'member', user_id, max(member_name), completed_at, count(*), round(sum(points), 9)
 	FROM selected GROUP BY user_id, completed_at
@@ -57,12 +58,16 @@ func (s Service) statistics(_ http.ResponseWriter, r *http.Request) (any, error)
 	}
 
 	args := []any{from, to}
-	for _, key := range []string{"user", "category", "room"} {
+	for _, key := range []string{"user", "category", "room", "excludeCategory"} {
 		value := query.Get(key)
 		if len(value) > 160 {
 			return nil, web.BadRequest("Nieprawidłowy filtr.")
 		}
 		args = append(args, value, value)
+	}
+	rank := query.Get("rank")
+	if rank != "" && rank != "count" && rank != "points" {
+		return nil, web.BadRequest("Nieprawidłowa miara rankingu.")
 	}
 	rows, err := s.DB.QueryContext(r.Context(), statisticsQuery, args...)
 	if err != nil {
@@ -99,6 +104,12 @@ func (s Service) statistics(_ http.ResponseWriter, r *http.Request) (any, error)
 		ranked = append(ranked, row)
 	}
 	slices.SortFunc(ranked, func(a, b statisticRow) int {
+		if rank == "points" && a.Points != b.Points {
+			if b.Points > a.Points {
+				return 1
+			}
+			return -1
+		}
 		if a.Count != b.Count {
 			return b.Count - a.Count
 		}

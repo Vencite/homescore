@@ -367,3 +367,8 @@ details[open] > summary::before { transform: rotate(45deg) }
   .compact-dialog .reminder-form { padding: 12px; gap: 8px }
   .reminder-form .sheet-actions { margin-inline: -12px; padding-inline: 12px; bottom: -12px }
 }
+
+.statistics-view progress { margin-block: 4px 8px; }
+.statistics-view progress::-webkit-progress-value { background: var(--progress-color, var(--primary)); }
+.statistics-view progress::-moz-progress-bar { background: var(--progress-color, var(--primary)); }
+.room-view-compact .task-item { padding-block: 4px; }

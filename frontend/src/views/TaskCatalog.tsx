@@ -1,3 +1,5 @@
+import { ViewSettings } from '../components/ui/ViewSettings'
+import { useViewSettings } from '../lib/useViewSettings'
 import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
@@ -31,9 +33,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const { t, i18n } = useTranslation()
   const notify = useToast()
   const storageKey = 'homescore:catalog-view:v1:' + JSON.stringify([householdId, userId])
-  const [view, setView] = useState(() => {
-    try { return readCatalogView(localStorage.getItem(storageKey)) } catch { return standardView }
-  })
+  const [view, setView] = useViewSettings(storageKey, standardView, readCatalogView)
   const [collapsed, setCollapsed] = useState<string[]>([])
   function changeView(next: CatalogView) {
     if (next.group !== view.group && editing) {
@@ -41,7 +41,6 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
       setEditing(undefined)
     }
     setView(next)
-    try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* Preferences still work in this session. */ }
   }
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState(path === '/dzisiaj' || path === '/zalegle' ? 'todo' : 'all')
@@ -161,9 +160,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
         <button onClick={() => setFilters(true)}>
           <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
-        <AnchoredPopover trigger={t('catalog.view')} label={t('catalog.view')}>
-          {() => (
-            <>
+        <ViewSettings reset={() => changeView(standardView)}>
               <label>{t('catalog.groupBy')}
                 <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
                   {groupKeys.map((key) => <option key={key} value={key}>{t('catalog.group.' + key)}</option>)}
@@ -186,10 +183,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                   <option value="compact">{t('catalog.compact')}</option>
                 </select>
               </label>
-              <button onClick={() => changeView(standardView)}>{t('catalog.resetView')}</button>
-            </>
-          )}
-        </AnchoredPopover>
+        </ViewSettings>
       </div>
       <div className="segments">
         {Object.entries({ all: 'common.all', todo: 'catalog.todo', onDemand: 'catalog.onDemand' }).map(([id, label]) => (

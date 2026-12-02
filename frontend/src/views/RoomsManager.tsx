@@ -1,6 +1,9 @@
+import { ApiUserContext } from '../lib/api'
+import { ViewSettings } from '../components/ui/ViewSettings'
+import { useViewSettings } from '../lib/useViewSettings'
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { DoorOpen, ListChecks, MoreHorizontal, Pencil, Plus } from 'lucide-react'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { RoomIcon } from '../components/RoomIcon'
@@ -19,6 +22,8 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<Room | null>(null)
 
+  const actor = useContext(ApiUserContext)
+  const [compact, setCompact] = useViewSettings('homescore:room-view:v1:' + JSON.stringify([householdId, actor]), false, (stored) => stored === 'true')
   const rooms = roomsQuery.data ?? []
 
   const openCreate = () => {
@@ -44,12 +49,15 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
   }
 
   return (
-    <div className="task-catalog">
+    <div className={compact ? "task-catalog room-view-compact" : "task-catalog"}>
       {(rooms.length > 0 || !roomsQuery.isSuccess) && <div className="catalog-toolbar">
         <button className="primary-button catalog-add" type="button" onClick={openCreate}>
           <Plus aria-hidden="true" />
           <span>{t('catalog.addRoom')}</span>
         </button>
+        {rooms.length > 0 && <ViewSettings reset={() => setCompact(false)}>
+          <label><input type="checkbox" checked={compact} onChange={(event) => setCompact(event.target.checked)} />{t('catalog.compact')}</label>
+        </ViewSettings>}
       </div>}
 
       {roomsQuery.isLoading ? (

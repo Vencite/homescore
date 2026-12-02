@@ -50,6 +50,7 @@ func TestReleaseContract(t *testing.T) {
 		{name: "tag mismatch", edit: func(m *Manifest) { m.Commit = strings.Repeat("b", 40) }, want: "tagowi"},
 		{name: "new updater required", edit: func(m *Manifest) { m.MinUpdater = 2 }, want: "nowszego updatera"},
 		{name: "missing intermediate version", edit: func(m *Manifest) { m.MinAppVersion = "v1.9.0" }, want: "najpierw zainstaluj"},
+		{name: "dev build of the minimum", current: "v1.10.0-dev", edit: func(m *Manifest) { m.MinAppVersion = "v1.10.0" }, want: newer.Version},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			manifest := Manifest{newer, 1, Image, []string{"linux/amd64"}, 1, "sqlite-backup", "v1.0.0"}

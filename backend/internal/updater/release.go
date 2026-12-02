@@ -51,6 +51,11 @@ func compare(a, b string) int {
 	return 0
 }
 
+// baseVersion drops a prerelease suffix so a dev build of an eligible base version counts as compatible.
+func baseVersion(v string) string {
+	return strings.SplitN(v, "-", 2)[0]
+}
+
 type releases struct {
 	base       string
 	client     *http.Client
@@ -161,7 +166,7 @@ func (g *releases) selectRelease(ctx context.Context, current, platform string, 
 		if !slices.Contains(m.Platforms, platform) {
 			return nil, errors.New("wydanie nie obsługuje platformy hosta")
 		}
-		if compare(current, m.MinAppVersion) < 0 {
+		if compare(baseVersion(current), m.MinAppVersion) < 0 {
 			return nil, fmt.Errorf("najpierw zainstaluj wersję %s", m.MinAppVersion)
 		}
 		var ref struct{ Object struct{ Type, Sha string } }

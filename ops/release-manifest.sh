@@ -7,5 +7,5 @@ if [[ $# != 3 || ! $1 =~ $semver || ! $2 =~ ^[a-f0-9]{40}$ || ! $3 =~ ^sha256:[a
 fi
 jq -n --arg version "$1" --arg commit "$2" --arg digest "$3" '{
   format:1, $version, $commit, image:"ghcr.io/vencite/homescore", $digest,
-  platforms:["linux/amd64"], minUpdater:1, migration:"sqlite-backup", minAppVersion:"v0.1.0"
+  platforms:["linux/amd64"], minUpdater:1, migration:"sqlite-backup", minAppVersion:"v0.2.0"
 }'

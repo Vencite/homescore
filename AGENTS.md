@@ -47,6 +47,9 @@
   place, remove stale text and link to it from elsewhere. Use the index for
   ownership and size guidance. Keep permanent rules here and issue-specific
   plans and reports in GitHub.
+- Put operator procedures for deployment, backups, restore, updates and releases
+  in [Operations](docs/OPERATIONS.md). Put module boundaries, data ownership
+  and domain invariants in [Architecture](docs/ARCHITECTURE.md).
 - Update relevant docs, contracts and tests with behavior changes. For a refactor
   or visual fix with unchanged documented behavior, record the reason for
   leaving the docs as-is in the completion summary. Investigate discrepancies

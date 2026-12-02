@@ -50,7 +50,7 @@ bash ops/test-update-compose.sh
 
 The upgrade and rollback test uses synthetic volumes and runs the integration
 test with `sudo`. Keep release rehearsal separate from routine edits and
-follow the [release procedure](UPDATES.md#release-with-github-actions) for
+follow the [release procedure](OPERATIONS.md#release-with-github-actions) for
 GHCR verification of the exact release SHA.
 
 [GitHub Actions CI](../.github/workflows/ci.yml) runs the backend and frontend

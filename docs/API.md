@@ -2,7 +2,7 @@
 
 Use this guide to build integrations and check route access. See the [OpenAPI contract](openapi.yaml). Validate the schema, documented route tables and route registration with `cd backend && go test ./cmd/homescore -run TestAPIContract`.
 
-Use the instance address, such as `https://homescore.example.test`, with the `/api` prefix. Use private HTTPS over LAN or Tailscale. See the [deployment guide](DEPLOYMENT.md) for setup. Existing paths and field names form part of the contract. Clients should tolerate new response fields. Breaking changes require a separate versioned contract.
+Use the instance address, such as `https://homescore.example.test`, with the `/api` prefix. Use private HTTPS over LAN or Tailscale. See the [deployment guide](OPERATIONS.md#deployment) for setup. Existing paths and field names form part of the contract. Clients should tolerate new response fields. Breaking changes require a separate versioned contract.
 
 ## Authentication and permissions
 
@@ -182,7 +182,7 @@ Error responses contain JSON `{code, message}`.
 - `409 maintenance_busy` while a maintenance operation or download holds the lock. Retry after the operation finishes. Following an ambiguous network error on POST, refresh the list before retrying to avoid duplicate backups.
 - `409 backup_budget_exceeded` when the budget conflicts with protected copies, `507 insufficient_storage` for insufficient free space, and `500 internal_error` for another failure. If ZIP transfer fails after headers, the connection closes.
 
-Manual restore and export to a chosen path are CLI operations. See [backup and restore](BACKUPS.md).
+Manual restore and export to a chosen path are CLI operations. See [backup and restore](OPERATIONS.md#backups-and-restore).
 
 ## Updates
 
@@ -195,7 +195,7 @@ Operations require an active owner session. Bearer tokens are denied. Writes req
 | `POST /api/admin/updates/install` | The selected `{version,commit,digest}` candidate from the read | `{id,phase:"queued"}`. The host revalidates the release and compares every candidate field |
 | `PUT /api/admin/updates/settings` | `{"enabled":false}` | `{id,phase:"queued"}`. Controls scheduled installation. Checks and manual installation remain available when false |
 
-HTTP 200 on a write means queued. Read `operation.id` and `phase` for the outcome. An identical pending request returns its existing ID. A conflicting request returns `409 update_busy` and a changed candidate returns `409 update_changed`. After acceptance, `operation.message` describes a revalidation error. After an ambiguous transport failure, compare the operation state and the confirmed target before retrying. A stale host heartbeat yields `503 updater_unavailable` on writes. While switching images, the API can return `503 service_updating` or be temporarily unreachable. Existing paths and access rules still apply. See [host operations](UPDATES.md).
+HTTP 200 on a write means queued. Read `operation.id` and `phase` for the outcome. An identical pending request returns its existing ID. A conflicting request returns `409 update_busy` and a changed candidate returns `409 update_changed`. After acceptance, `operation.message` describes a revalidation error. After an ambiguous transport failure, compare the operation state and the confirmed target before retrying. A stale host heartbeat yields `503 updater_unavailable` on writes. While switching images, the API can return `503 service_updating` or be temporarily unreachable. Existing paths and access rules still apply. See [host operations](OPERATIONS.md#host-updates-and-releases).
 
 ## Language preferences
 

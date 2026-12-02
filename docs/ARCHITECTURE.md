@@ -61,5 +61,5 @@ See [language preferences](API.md#language-preferences) and the
 The server enforces session roles, ownership and explicitly allowed
 [Bearer scopes](API.md#authentication-and-permissions). Administrative
 backup and update routes require an owner session. The application queues
-update requests. The [privileged host updater](UPDATES.md) owns Docker and
+update requests. The [privileged host updater](OPERATIONS.md#host-updates-and-releases) owns Docker and
 revalidates each target before changing images.

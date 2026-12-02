@@ -48,14 +48,13 @@ Keep that volume when recreating the container.
 
 Finish setup locally before sharing the address. For access from
 other devices, configure private HTTPS and enable secure cookies.
-See [network access and phone setup](docs/DEPLOYMENT.md#give-household-members-access).
+See [network access and phone setup](docs/OPERATIONS.md#give-household-members-access).
 
 ## Documentation and development
 
 - [Documentation index](docs/README.md)
-- [Deployment and configuration](docs/DEPLOYMENT.md)
-- <a name="backup-and-restore"></a><a name="restore-to-a-fresh-instance"></a>[Backups and restore](docs/BACKUPS.md), including [restore to a fresh instance](docs/BACKUPS.md#restore-to-a-fresh-instance)
-- [Host updates](docs/UPDATES.md)
+- [Operations](docs/OPERATIONS.md) for deployment, backups and updates
+- <a name="backup-and-restore"></a><a name="restore-to-a-fresh-instance"></a>[Restore from a backup](docs/OPERATIONS.md#restore-to-a-fresh-instance)
 - <a name="local-development"></a>[Local development](docs/DEVELOPMENT.md)
 - [REST API](docs/API.md)
 

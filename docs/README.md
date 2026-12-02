@@ -4,9 +4,7 @@ Use this index to find the guide for your task and the page to update when behav
 
 | I want to… | Read or update |
 | --- | --- |
-| Install HomeScore, configure storage or set up phone access | [Deployment](DEPLOYMENT.md) |
-| Save, verify or restore household data, or retrieve diagnostics | [Backups and restore](BACKUPS.md) |
-| Install the host updater, prepare a release or recover an update | [Updates](UPDATES.md) |
+| Deploy HomeScore, manage backups or updates, recover data or prepare a release | [Operations](OPERATIONS.md) |
 | Connect an integration or change API access and scopes | [API guide](API.md) and [OpenAPI contract](openapi.yaml) |
 | Understand scoring, task status, data ownership or security boundaries | [Architecture](ARCHITECTURE.md) |
 | Develop locally, change the UI or run verification | [Development](DEVELOPMENT.md) |

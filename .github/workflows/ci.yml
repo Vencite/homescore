@@ -61,6 +61,12 @@ jobs:
           go test ./...
           go build ./...
 
+      - name: Verify installer and host activation fixtures
+        run: |
+          for script in ops/*.sh; do bash -n "$script"; done
+          bash ops/test-install.sh
+          bash ops/test-updater-upgrade.sh
+
       - name: Validate Docker Compose
         run: docker compose config
 

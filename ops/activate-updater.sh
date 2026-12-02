@@ -55,17 +55,33 @@ start_timer() {
 }
 rollback() {
   [[ -f $stage/previous && -f $pending ]] || fail 'The saved previous updater is missing. Restore it from trusted backup.'
+  local expected before started pid stable_pid='' legacy_previous=false verified=false
+  expected=$(jq -er .previous "$pending")
+  before=$(jq -ec '.deployment' "$pending")
+  [[ $(identity) == "$before" ]] || fail 'The application deployment has changed since activation began.'
   replace_binary "$stage/previous"
   flock -u 8
   rm -f -- "$root/worker-start.json" "$root/public/heartbeat.json"
+  started=$(date +%s)
   systemctl start "$unit" || fail "Rollback could not restart the previous updater. Keep $stage and inspect the journal."
+  if ! [[ $("$binary" --updater-version 2>/dev/null) == "$expected" ]]; then
+    [[ $expected == 0.2.0 ]] || fail 'Restored updater identity does not match the saved version.'
+    legacy_previous=true
+  fi
   for _ in {1..20}; do
-    if systemctl is-active --quiet "$unit" && [[ -s $root/public/heartbeat.json ]]; then
-      break
+    pid=$(systemctl show --property MainPID --value "$unit")
+    if systemctl is-active --quiet "$unit" && [[ $pid =~ ^[1-9][0-9]*$ && -s $root/public/heartbeat.json &&
+         $(stat -c '%Y' "$root/public/heartbeat.json") -ge $started ]] &&
+       { [[ $legacy_previous == true ]] || jq -e --arg version "$expected" --argjson pid "$pid" '.version==$version and .pid==$pid and .protocol==1' "$root/worker-start.json" >/dev/null 2>&1; } &&
+       [[ $(identity) == "$before" ]]; then
+      if [[ $stable_pid == "$pid" ]]; then verified=true; break; fi
+      stable_pid=$pid
+    else
+      stable_pid=''
     fi
     sleep 1
   done
-  [[ -s $root/public/heartbeat.json ]] || fail "The previous updater has no fresh heartbeat. Keep $stage and inspect the journal."
+  [[ $verified == true ]] || fail "Could not verify the previous updater after restart. Keep $stage and inspect the journal."
   rm -- "$pending"
   sync -f "$stage"
   printf '%s\n' 'Restored the previous updater binary.' >&2
@@ -101,7 +117,7 @@ minimum=$(jq -er .minAppVersion "$metadata")
   fail 'The running application is older than the supported host protocol.'
 
 install -o 0 -g 0 -m 0700 "$binary" "$stage/previous"
-jq -n --arg previous "$installed" --arg target "$next" '{previous:$previous,target:$target}' > "$stage/pending.tmp"
+jq -n --arg previous "$installed" --arg target "$next" --argjson deployment "$before" '{previous:$previous,target:$target,$deployment}' > "$stage/pending.tmp"
 sync -f "$stage"
 mv -T -- "$stage/pending.tmp" "$pending"
 sync -f "$stage"

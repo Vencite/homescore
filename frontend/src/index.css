@@ -356,3 +356,14 @@ details[open] > summary::before { transform: rotate(45deg) }
 .statistics-data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .88rem }
 .statistics-data th,.statistics-data td { border-bottom: 1px solid var(--border); padding: 6px; text-align: start; overflow-wrap: anywhere }
 .statistics-data th:last-child,.statistics-data td:last-child { text-align: end }
+
+.reminder-title { text-align: start; color: var(--text); overflow-wrap: anywhere; max-width: 100%; font-size: 1rem }
+.reminder-list .journal-row { align-items: flex-start }
+.reminder-overdue { color: #85464c }
+.reminder-form ul { display: grid; gap: 4px }
+.reminder-task-option { width: 100%; justify-content: flex-start; text-align: start; overflow-wrap: anywhere }
+.reminder-task-option[aria-pressed=true] { background: var(--selected) }
+@media (max-width: 767px) {
+  .compact-dialog .reminder-form { padding: 12px; gap: 8px }
+  .reminder-form .sheet-actions { margin-inline: -12px; padding-inline: 12px; bottom: -12px }
+}

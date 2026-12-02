@@ -1,3 +1,4 @@
+import { ReminderDashboard } from '../features/reminders/Reminders'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Search, ArrowRight } from 'lucide-react'
@@ -8,10 +9,14 @@ import { ActivityRow, QueryState, ScoreCards, TaskRow } from '../components/ui/J
 
 export function DashboardView({
   householdId,
+  actor,
+  onReminders,
   onSearch,
   onNavigate,
 }: {
   householdId: string
+  actor: string
+  onReminders: (id?: string) => void
   onSearch: () => void
   onNavigate: (path: string) => void
 }) {
@@ -47,6 +52,7 @@ export function DashboardView({
           />
         )}
       </section>
+      <ReminderDashboard householdId={householdId} actor={actor} onOpen={onReminders} />
       <div className="dashboard-columns">
         <section className="card">
           <h2>{t('dashboard.haveTime')}</h2>

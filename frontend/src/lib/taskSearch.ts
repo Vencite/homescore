@@ -26,3 +26,10 @@ export function rankTaskMatch(task: Pick<Task, 'name' | 'aliases' | 'description
 export function matchesTask(task: Task, query: string) {
   return rankTaskMatch(task, query) > 0
 }
+
+export function rankCatalog(tasks: Task[], search: string) {
+  return tasks.map((task) => ({ task, rank: rankTaskMatch(task, search) }))
+    .filter(({ rank }) => rank > 0)
+    .sort((a, b) => b.rank - a.rank || a.task.name.localeCompare(b.task.name) || a.task.id.localeCompare(b.task.id))
+    .map(({ task }) => task)
+}

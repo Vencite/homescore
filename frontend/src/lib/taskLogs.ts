@@ -29,6 +29,7 @@ export type TaskLog = {
 }
 
 export type TaskLogInput = {
+  reminder?: string
   task?: string
   name?: string
   points?: number
@@ -74,7 +75,7 @@ const pendingCompletions = new Map<string, { key: string; confirmed: boolean; in
 
 export async function createTaskLog(input: TaskLogInput, actor = getApiUser(), confirmEarly = false) {
   const identity = JSON.stringify([actor, input.task, input.name, input.points, input.category || '',
-    input.room || '', input.completed_at || '', input.week_start || '', input.note || ''])
+    input.room || '', input.completed_at || '', input.week_start || '', input.note || '', input.reminder || ''])
   const request = pendingCompletions.get(identity) ?? {
     key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     confirmed: false, input,
@@ -140,7 +141,7 @@ function useCompletionMutation<Input, Output>(mutationFn: (input: Input, actor?:
   return useMutation({
     mutationFn: (input: Input) => mutationFn(input, actor),
     onSuccess: () => {
-      for (const key of [taskLogsKeys.all, ['tasks', 'list'], ['recommendations'], ['scores'], ['statistics']]) {
+      for (const key of [taskLogsKeys.all, ['tasks', 'list'], ['recommendations'], ['scores'], ['statistics'], ['reminders']]) {
         void cache.invalidateQueries({ queryKey: key })
       }
     },

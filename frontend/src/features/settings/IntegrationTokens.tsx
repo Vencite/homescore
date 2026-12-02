@@ -11,6 +11,8 @@ type Token = { id: string; name: string; scopes: string[]; issued: string; expir
 const permissions = {
   'completions:write': 'tokens.completionScope',
   'catalog:write': 'tokens.catalogScope',
+  'reminders:read': 'reminders.readScope',
+  'reminders:write': 'reminders.writeScope',
   'goals:write': 'tokens.goalsScope',
 }
 

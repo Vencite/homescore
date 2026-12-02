@@ -45,8 +45,9 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
         },
       })
       return true
-    } catch {
-      notify({ text: t('completion.saveFailed'), variant: 'error' })
+    } catch (error) {
+      const key = error instanceof ApiError && error.reason?.startsWith('reminder_') ? 'errors.' + error.reason : 'completion.saveFailed'
+      notify({ text: t(key), variant: 'error' })
       return false
     } finally {
       lock.current = false

@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable tag in the form vMAJOR.MINOR.PATCH
+        required: true
+        type: string
+      publish:
+        description: Publish a stable release (off rehearses with an isolated private OCI tag)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homescore-stable-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Verify dispatch and unused tag
+        run: |
+          set -euo pipefail
+          [[ $GITHUB_REF == refs/heads/main && $GITHUB_REPOSITORY == Vencite/homescore ]]
+          [[ $VERSION =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ $GITHUB_SHA =~ ^[a-f0-9]{40}$ ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .private) == true ]]
+          if result=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" 2>&1) || [[ $result != *'HTTP 404'* ]]; then
+            echo "Tag exists or its absence could not be verified." >&2
+            exit 1
+          fi
+          [[ -z $(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\") | .id") ]]
+
+  ci:
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build, push and verify private OCI image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: bash ops/publish-image.sh
+
+  stable:
+    if: inputs.publish
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publish stable release with verified manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          bash ops/release-manifest.sh "$VERSION" "$GITHUB_SHA" "$DIGEST" > "$RUNNER_TEMP/homescore-release.json"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
+          gh release create "$VERSION" "$RUNNER_TEMP/homescore-release.json" --verify-tag --draft --title "$VERSION" --generate-notes
+          gh release view "$VERSION" --json assets --jq '.assets[].name' | grep -Fx homescore-release.json
+          gh release edit "$VERSION" --draft=false --latest

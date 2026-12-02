@@ -50,7 +50,7 @@ type accountInput struct {
 	Household string `json:"household"`
 }
 
-func (s *Service) Register(mux *http.ServeMux) {
+func (s *Service) Register(mux web.Router) {
 	mux.Handle("GET /api/session", web.Handler(s.session))
 	mux.Handle("POST /api/setup", web.Handler(sessionOnly(s.setup)))
 	mux.Handle("POST /api/login", web.Handler(sessionOnly(s.login)))

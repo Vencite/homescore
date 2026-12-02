@@ -21,7 +21,7 @@ type suggestion struct {
 	Reasons []string   `json:"reasons"`
 }
 
-func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
+func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/recommendations", require(s.list))
 }
 

@@ -17,7 +17,7 @@ type referenceInput struct {
 	Active    *bool   `json:"is_active"`
 }
 
-func (s Service) registerReferences(mux *http.ServeMux, require func(web.Handler) http.Handler) {
+func (s Service) registerReferences(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("DELETE /api/categories/{id}", require(s.deleteCategory))
 	for table, extra := range map[string]string{"rooms": "icon", "categories": "kind"} {
 		// Table and column names are selected here, independently of request data.

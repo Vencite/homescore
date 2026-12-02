@@ -84,13 +84,19 @@ docker compose exec -T homescore homescore maintenance unpin ID
 
 Zarządzana kopia wypisuje ID na standardowe wyjście, a szczegóły operacji kieruje na standardowe wyjście błędów. Kody wyjścia to `0` dla sukcesu, `1` dla błędu, `2` dla błędnego użycia i `3` dla pominięcia z powodu zajętej blokady. ID może pojawić się również przy kodzie `1`, jeśli zapisano zweryfikowaną kopię, a później zawiódł zapis statusu lub retencja. Wtedy updater powinien zatrzymać aktualizację i sprawdzić podaną kopię. Typ `pre-update` przypina kopię przy publikacji. Zwolnij ją poleceniem `maintenance unpin ID` po zakończeniu aktualizacji lub rollbacku. Identyfikator wskazuje pliki `ID/homescore.sqlite` i `ID/manifest.json` w katalogu kopii.
 
-`homescore maintenance lock COMMAND [ARGS...]` trzyma wyłączną blokadę `.homescore-maintenance.lock` na tym samym lokalnym wolumenie danych. Hostowy updater musi wskazać katalogi tych samych wolumenów przez `HOMESCORE_DATA_DIR` i `HOMESCORE_BACKUP_DIR` oraz mieć uprawnienia użytkownika instancji. Uruchamiaj zagnieżdżone polecenia kopii i odpięcia bezpośrednio jako procesy potomne, z zachowaniem deskryptora 3 i zmiennej `HOMESCORE_MAINTENANCE_FD`. Przejście przez `docker exec` nie przekazuje tego deskryptora. Przed uruchomieniem procesu, który otworzy bazę i wykona migracje, zwolnij blokadę. Istniejący serwer może nadal obsługiwać zapisy podczas tworzenia snapshotu. Przed podmianą plików lub rollbackiem updater musi zatrzymać serwer i utrzymać blokadę do końca operacji na danych. Polecenie `restore` służy do odtwarzania ręcznego. Ścieżka rollbacku aktualizacji ma użyć dokładnego snapshotu bez zmian sesji i bez uruchamiania migracji nowszym binarium.
+Updater hosta korzysta z blokady `.homescore-maintenance.lock`, zweryfikowanej kopii przed migracją i przypięcia obrazu po digescie. [Instalacja, wyłączenie, wydawanie i odzyskiwanie](docs/UPDATES.md).
 
 `maintenance update-event STAGE` zapisuje do wspólnego dziennika jeden ze statusów `started`, `succeeded`, `failed` i `rolled-back`. Hostowy updater powinien również ograniczać własne logi. HomeScore zapisuje redagowany dziennik w wolumenie danych, zachowując do 100 zdarzeń przez 30 dni. Administrator może go pobrać w **Ustawienia → Diagnostyka**. Pełne logi procesu są dostępne przez `docker compose logs homescore`, z rotacją do trzech plików po 10 MB.
 
 Starsze polecenie `homescore backup DESTINATION` nadal eksportuje spójny i sprawdzony plik SQLite do podanej ścieżki. Ten eksport pozostaje poza zarządzaną listą i retencją.
 
 Jeżeli masz dane starego prototypu w `pocketbase/pb_data/`, zachowaj cały katalog wraz z plikami PocketBase. Ten format wymaga osobnego importu do nowej bazy.
+
+## Aktualizacje produkcyjne
+
+Instalacja produkcyjna może korzystać z prywatnych obrazów GHCR i aktualizować się przez hostową usługę systemd. Właściciel znajdzie sterowanie w **Ustawienia → Aktualizacje**. Deweloperski workflow z lokalnym buildem pozostaje dostępny.
+
+[Przygotowanie release, instalacja updatera i procedury awaryjne](docs/UPDATES.md)
 
 ## Praca lokalna
 

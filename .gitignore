@@ -22,10 +22,18 @@ marketing_files/
 .omo/
 
 # Local AI coding instructions, design references and generated plans
-AGENTS.md
 AGENTS.local.md
 DESIGN-clay.md
 .superpowers/
 docs/superpowers/
 docs/plans/
 /.hermes/
+
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3*
+*.zip
+*.log

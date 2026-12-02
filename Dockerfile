@@ -11,7 +11,8 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ .
 ARG HOMESCORE_VERSION=0.2.0-dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${HOMESCORE_VERSION}" -o /homescore ./cmd/homescore
+ARG HOMESCORE_COMMIT=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${HOMESCORE_VERSION} -X main.buildCommit=${HOMESCORE_COMMIT}" -o /homescore ./cmd/homescore
 
 FROM alpine:3.23
 RUN install -d -m 700 -o 65532 -g 65532 /data /backups

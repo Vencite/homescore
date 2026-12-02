@@ -344,7 +344,7 @@ func TestScheduledBackupIncludesOnlyCommittedWrites(t *testing.T) {
 	schedulerDone := make(chan struct{})
 	go func() {
 		defer close(schedulerDone)
-		s.RunSchedule(ctx)
+		s.RunScheduleWhile(ctx, func() bool { return true })
 	}()
 	defer func() { cancel(); <-schedulerDone }()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -386,5 +386,52 @@ func TestScheduledBackupIncludesOnlyCommittedWrites(t *testing.T) {
 			t.Fatalf("snapshot did not isolate the pending write: count=%d, %v", count, err)
 		}
 		return
+	}
+}
+
+func TestPinnedRollbackPreservesSessionsAndRestoresOriginalSchema(t *testing.T) {
+	s := testService(t)
+	db := s.DB
+	ctx := t.Context()
+	_, err := db.Exec(`INSERT INTO households(id,name) VALUES ('home','Before update');
+		INSERT INTO users (id,household,role,email,name,password_hash) VALUES ('fixture','home','owner','fixture@example.test','Admin',x'00');
+		INSERT INTO sessions (token_hash,user_id,expires) VALUES (x'00','fixture',4102444800)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := s.Create(ctx, PreUpdate, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE households SET name='After migration'; CREATE TABLE failed_migration (id INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.Rollback(ctx, backup.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restored, err := database.BackupSource(s.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	var name string
+	if err := restored.QueryRow("SELECT name FROM households WHERE id='home'").Scan(&name); err != nil || name != "Before update" {
+		t.Fatal(name, err)
+	}
+	var sessions int
+	if err := restored.QueryRow("SELECT count(*) FROM sessions WHERE user_id='fixture'").Scan(&sessions); err != nil || sessions != 1 {
+		t.Fatal(sessions, err)
+	}
+	var tables int
+	if err := restored.QueryRow("SELECT count(*) FROM sqlite_master WHERE name='failed_migration'").Scan(&tables); err != nil || tables != 0 {
+		t.Fatal(tables, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(s.Database), ".homescore-failed-"+backup.ID, "failed.sqlite")); err != nil {
+		t.Fatal(err)
 	}
 }

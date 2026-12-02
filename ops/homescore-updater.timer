@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the HomeScore release updater
+After=docker.service
+
+[Timer]
+OnBootSec=15s
+Unit=homescore-updater.service
+
+[Install]
+WantedBy=timers.target

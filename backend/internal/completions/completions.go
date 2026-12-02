@@ -16,7 +16,7 @@ type Service struct {
 	Location *time.Location
 }
 
-func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
+func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/completions", require(s.list))
 	mux.Handle("GET /api/completions/{id}", require(s.detail))
 	mux.Handle("POST /api/completions", require(s.create))

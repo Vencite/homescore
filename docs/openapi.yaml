@@ -1,0 +1,1396 @@
+openapi: 3.0.3
+info:
+  title: HomeScore REST API
+  version: 0.2.0
+  description: Uprawnienia i przykłady w API.md. Podczas okna konserwacji każda trasa może zwrócić 503 service_updating.
+paths:
+  /api/admin/backup-settings:
+    put:
+      summary: Zapisz harmonogram i retencję
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BackupConfig'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupConfig'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · maintenance_busy lub backup_budget_exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/admin/backups:
+    get:
+      summary: Odczytaj kopie, harmonogram i stan
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupStatus'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · maintenance_busy
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Utwórz i zweryfikuj kopię oraz wykonaj retencję
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Backup'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · maintenance_busy lub backup_budget_exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '507': {$ref: '#/components/responses/HTTP507'}
+  /api/admin/backups/{id}/zip:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{24}$'}}
+    get:
+      summary: Zweryfikuj i pobierz prywatny ZIP
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '405':
+          description: Niedostępność · method_not_allowed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '409':
+          description: Konflikt · maintenance_busy
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/admin/diagnostics:
+    get:
+      summary: Pobierz 100 najnowszych zdarzeń z 30 dni
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/admin/diagnostics/download:
+    get:
+      summary: Pobierz pełny log diagnostyczny
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/admin/updates:
+    get:
+      summary: Odczytaj wersję, kandydata i trwały stan operacji
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdateStatus'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/admin/updates/check:
+    post:
+      summary: Zleć sprawdzenie GitHub bez instalacji
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Operation'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · update_busy lub update_changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Niedostępność · updater_unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/admin/updates/install:
+    post:
+      summary: Zleć wdrożenie wskazanego kandydata
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Candidate'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Operation'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · update_busy lub update_changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Niedostępność · updater_unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/admin/updates/settings:
+    put:
+      summary: Zleć zmianę ustawienia automatycznej instalacji
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSettings'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Operation'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409':
+          description: Konflikt · update_busy lub update_changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+        '503':
+          description: Niedostępność · updater_unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/avatars/{id}/{version}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    - {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
+    get:
+      summary: Pobierz wersję awatara
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/webp:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/categories:
+    get:
+      summary: Pobierz listę zasobów katalogu
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Category'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Dodaj kategorię
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CategoryInput'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Category'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/categories/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    get:
+      summary: Pobierz kategorię
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Category'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Zmień kategorię
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CategoryPatch'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Category'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Usuń kategorię i przesuń zadania do other
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/completions:
+    get:
+      summary: Pobierz historię wykonań
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: category, in: query, schema: {type: string, minLength: 1}}
+      - {name: room, in: query, schema: {type: string, minLength: 1}}
+      - {name: task, in: query, schema: {type: string, minLength: 1}}
+      - {name: user, in: query, schema: {type: string, minLength: 1}}
+      - {name: dateFrom, in: query, schema: {type: string, format: date}}
+      - {name: dateTo, in: query, schema: {type: string, format: date}}
+      - {name: week_start, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Completion'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Zapisz wykonanie z kluczem idempotencji
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: completions:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompletionInput'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Completion'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409':
+          description: Konflikt · idempotency_conflict lub conflict
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '422': {$ref: '#/components/responses/HTTP422'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/completions/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    get:
+      summary: Pobierz wykonanie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Completion'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Skoryguj własne wykonanie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: completions:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompletionPatch'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Completion'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Usuń własne wykonanie i zachowaj wykorzystany klucz
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: completions:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/household/preferences:
+    put:
+      summary: Ustaw kategorię dodatkowego wyniku
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {category: {type: string}}, required: [category], additionalProperties: false}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/login:
+    post:
+      summary: Utwórz sesję
+      x-session-role: public
+      security:
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Login'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '429': {$ref: '#/components/responses/HTTP429'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/logout:
+    post:
+      summary: Usuń bieżącą sesję i cookie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/members:
+    get:
+      summary: Pobierz aktywnych domowników
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Member'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Dodaj domownika
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Account'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/members/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    delete:
+      summary: Wyłącz konto i zachowaj historię
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/members/{id}/password:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    put:
+      summary: Zmień hasło domownika, odwołaj tokeny i sesje
+      x-session-role: owner
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}},
+              required: [password], additionalProperties: false}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/members/{id}/profile:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    patch:
+      summary: Zmień profil własny lub domownika, jeśli jesteś właścicielem
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/Profile'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+      x-resource-access: self-or-owner
+  /api/profile:
+    patch:
+      summary: Zmień imię oraz opcjonalny awatar
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/Profile'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/recommendations:
+    get:
+      summary: Pobierz ranking zadań
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: minutes, in: query, schema: {type: integer, enum: [5, 15, 30]}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Recommendation'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/rooms:
+    get:
+      summary: Pobierz listę zasobów katalogu
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Room'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Dodaj pomieszczenie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RoomInput'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/rooms/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    get:
+      summary: Pobierz pomieszczenie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Zmień pomieszczenie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RoomPatch'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/scores:
+    get:
+      summary: Pobierz punkty i sumy okresów
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: week, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Scores'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/session:
+    get:
+      summary: Odczytaj aktywną sesję lub stan konfiguracji
+      x-session-role: public
+      security:
+      - {}
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/setup:
+    post:
+      summary: Utwórz gospodarstwo i sesję właściciela
+      x-session-role: public
+      security:
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Setup'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tasks:
+    get:
+      summary: Pobierz listę zasobów katalogu
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Task'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Dodaj zadanie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskInput'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tasks/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    get:
+      summary: Pobierz zadanie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Zmień zadanie
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskPatch'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tokens:
+    get:
+      summary: Pobierz metadane swoich tokenów
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Token'}}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Utwórz token i jednorazowo zwróć jego sekret
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TokenInput'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssuedToken'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tokens/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
+    delete:
+      summary: Odwołaj własny token
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/weekly-goals/{week}:
+    parameters:
+    - {name: week, in: path, required: true, schema: {type: string, format: date}}
+    get:
+      summary: Pobierz cel zadanego tygodnia
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Null'}]}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    put:
+      summary: Ustaw cel wspólny dla domowników
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: goals:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {target_points: {type: number, minimum: 0, maximum: 10000}}, required: [target_points],
+              additionalProperties: false}
+      responses:
+        '200':
+          description: Sukces
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Goal'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      name: homescore_session
+      in: cookie
+    integrationBearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Actor:
+      name: X-HomeScore-User
+      in: header
+      description: Wymagany dla uwierzytelnionych zapisów sesyjnych, opcjonalny dla Bearer i odczytów chronionych. Wartość
+        musi zgadzać się z tożsamością.
+      schema: {type: string, minLength: 1}
+  responses:
+    HTTP400:
+      description: Nieprawidłowe żądanie · invalid_request
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP401:
+      description: Brak ważnego uwierzytelnienia · unauthenticated
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP403:
+      description: Brak dostępu lub cross-origin · forbidden
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP404:
+      description: Brak dostępnego zasobu · not_found
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP409:
+      description: Konflikt · conflict
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP412:
+      description: Niezgodny X-HomeScore-User · session_changed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP415:
+      description: Oczekiwano application/json · unsupported_media_type
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP422:
+      description: Wymagane potwierdzenie odstępu · early_confirmation_required
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP429:
+      description: Limit prób · rate_limited
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP500:
+      description: Błąd serwera · internal_error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    HTTP507:
+      description: Brak miejsca na kopię · insufficient_storage
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error: {type: object, properties: {code: {type: string}, message: {type: string}}, required: [code, message]}
+    'Null': {type: object, enum: [null], nullable: true}
+    Account: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, email: {type: string, format: email,
+          maxLength: 254}, password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}, household: {
+          type: string, minLength: 1, maxLength: 120}}, required: [name, email, password], additionalProperties: false}
+    Setup: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, email: {type: string, format: email,
+          maxLength: 254}, password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}, household: {
+          type: string, minLength: 1, maxLength: 120}}, required: [name, email, password, household], additionalProperties: false}
+    Login: {type: object, properties: {email: {type: string, format: email, maxLength: 254}, password: {type: string, minLength: 12,
+          maxLength: 72, writeOnly: true, format: password}, remember: {type: boolean}}, required: [email, password], additionalProperties: false}
+    User: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, role: {type: string, enum: [
+            member, owner]}, email: {type: string, format: email, maxLength: 254}, avatar: {type: string, nullable: true}},
+      required: [id, name, role]}
+    Profile: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, avatar: {type: string, format: binary}},
+      required: [name]}
+    Member: {type: object, properties: {id: {type: string, minLength: 1}, user: {type: string, minLength: 1}, role: {type: string,
+          enum: [member, owner]}, household: {type: string, minLength: 1}, active: {type: boolean}, expand: {type: object,
+          properties: {user: {$ref: '#/components/schemas/User'}}, required: [user]}}, required: [id, user, role, household,
+        active, expand]}
+    Session: {oneOf: [{type: object, properties: {needsSetup: {type: boolean}}, required: [needsSetup]}, {type: object, properties: {
+            user: {$ref: '#/components/schemas/User'}, household: {type: object, properties: {id: {type: string, minLength: 1},
+                name: {type: string}}, required: [id, name]}}, required: [user, household]}]}
+    TokenInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 80}, scopes: {type: array, items: {
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, expires: {type: string, format: date-time}},
+      required: [name], additionalProperties: false}
+    Token: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array, items: {
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, issued: {type: string}, expires: {
+          type: string, format: date-time, nullable: true}}, required: [id, name, scopes, issued, expires]}
+    IssuedToken: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array,
+          items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, issued: {type: string},
+        expires: {type: string, format: date-time, nullable: true}, token: {type: string, pattern: '^[a-f0-9]{64}$'}}, required: [
+        id, name, scopes, issued, expires, token]}
+    Room: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}, id: {type: string, minLength: 1}}, required: [name, icon,
+        sort_order, is_active, id]}
+    Category: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}, id: {type: string, minLength: 1}, kind: {type: string, enum: [
+            cleaning, cooking, pets, other]}, builtin: {type: boolean}}, required: [name, icon, sort_order, is_active, id,
+        kind, builtin]}
+    RoomInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}}, required: [name], additionalProperties: false}
+    RoomPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}}, additionalProperties: false}
+    CategoryInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}, kind: {type: string, enum: [cleaning, cooking, pets, other]}},
+      required: [name, kind], additionalProperties: false}
+    CategoryPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+        sort_order: {type: integer}, is_active: {type: boolean}, kind: {type: string, enum: [cleaning, cooking, pets, other]}},
+      additionalProperties: false}
+    TaskInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 160}, room: {type: string}, category: {
+          type: string, minLength: 1}, description: {type: string, maxLength: 2000}, aliases: {type: string, maxLength: 300},
+        points: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100}, task_type: {type: string, enum: [quick,
+            normal, big, seasonal]}, cadence_type: {type: string, enum: [interval, on_demand]}, interval_days: {type: integer,
+          minimum: 0, maximum: 36500}, min_gap_days: {type: integer, minimum: 0, maximum: 36500}, estimated_minutes: {type: integer,
+          minimum: 0, maximum: 1440}, priority: {type: integer, minimum: 0, maximum: 1000000}, counts_toward_weekly_goal: {
+          type: boolean}, is_active: {type: boolean}, needs_done: {type: boolean}}, required: [name, category, points], additionalProperties: false}
+    TaskPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 160}, room: {type: string}, category: {
+          type: string, minLength: 1}, description: {type: string, maxLength: 2000}, aliases: {type: string, maxLength: 300},
+        points: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100}, task_type: {type: string, enum: [quick,
+            normal, big, seasonal]}, cadence_type: {type: string, enum: [interval, on_demand]}, interval_days: {type: integer,
+          minimum: 0, maximum: 36500}, min_gap_days: {type: integer, minimum: 0, maximum: 36500}, estimated_minutes: {type: integer,
+          minimum: 0, maximum: 1440}, priority: {type: integer, minimum: 0, maximum: 1000000}, counts_toward_weekly_goal: {
+          type: boolean}, is_active: {type: boolean}, needs_done: {type: boolean}}, additionalProperties: false}
+    TaskStatus: {type: object, properties: {status: {type: string, enum: [no_history, ok, due, needed, on_demand]}, label: {
+          type: string}, lastCompletedAt: {type: string, format: date, nullable: true}, lastCompletedBy: {type: string, nullable: true},
+        daysSinceLastDone: {type: integer, nullable: true}, nextDue: {type: string, format: date, nullable: true}, daysOverdue: {
+          type: integer}}, required: [status, label, lastCompletedAt, lastCompletedBy, daysSinceLastDone, nextDue, daysOverdue]}
+    Task: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 160}, room: {type: string}, category: {
+          type: string, minLength: 1}, description: {type: string, maxLength: 2000}, aliases: {type: string, maxLength: 300},
+        points: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100}, task_type: {type: string, enum: [quick,
+            normal, big, seasonal]}, cadence_type: {type: string, enum: [interval, on_demand]}, interval_days: {type: integer,
+          minimum: 0, maximum: 36500}, min_gap_days: {type: integer, minimum: 0, maximum: 36500}, estimated_minutes: {type: integer,
+          minimum: 0, maximum: 1440}, priority: {type: integer, minimum: 0, maximum: 1000000}, counts_toward_weekly_goal: {
+          type: boolean}, is_active: {type: boolean}, needs_done: {type: boolean}, id: {type: string, minLength: 1}, archived_at: {
+          type: string}, created_by: {type: string}, expand: {type: object, properties: {room: {allOf: [{$ref: '#/components/schemas/Room'}],
+              nullable: true}, category: {$ref: '#/components/schemas/Category'}}, required: [room, category]}, statusInfo: {
+          $ref: '#/components/schemas/TaskStatus'}}, required: [name, room, category, description, aliases, points, task_type,
+        cadence_type, interval_days, min_gap_days, estimated_minutes, priority, counts_toward_weekly_goal, is_active, needs_done,
+        id, archived_at, created_by, expand, statusInfo]}
+    CompletionInput: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
+        note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,
+          minimum: 0, exclusiveMinimum: true, maximum: 100}, category: {type: string, minLength: 1}, room: {type: string},
+        task: {type: string, minLength: 1}, idempotency_key: {type: string, minLength: 1, maxLength: 128}, confirm_early: {
+          type: boolean}}, required: [idempotency_key], additionalProperties: false}
+    CompletionPatch: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
+        note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,
+          minimum: 0, exclusiveMinimum: true, maximum: 100}, category: {type: string, minLength: 1}, room: {type: string}},
+      required: [completed_at], additionalProperties: false}
+    Completion: {type: object, properties: {id: {type: string, minLength: 1}, task: {type: string, nullable: true}, user: {
+          type: string, minLength: 1}, completed_at: {type: string, format: date}, source: {type: string, enum: [catalog,
+            one_off]}, week_start: {type: string, format: date}, planned: {type: boolean}, counts_toward_goal: {type: boolean},
+        is_today: {type: boolean}, is_mine: {type: boolean}, created: {type: string}, points_snapshot: {type: number}, task_name_snapshot: {
+          type: string}, note: {type: string}, expand: {type: object, properties: {user: {$ref: '#/components/schemas/User'},
+            task: {type: object, properties: {id: {type: string, nullable: true}, room: {type: string, nullable: true}, category: {
+                  type: string}, name: {type: string}, expand: {type: object, properties: {room: {allOf: [{$ref: '#/components/schemas/Room'}],
+                      nullable: true}, category: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string},
+                        kind: {type: string, enum: [cleaning, cooking, pets, other]}}, required: [id, name, kind]}}, required: [
+                    room, category]}}, required: [id, room, category, name, expand]}}, required: [user, task]}}, required: [
+        id, task, user, completed_at, source, week_start, planned, counts_toward_goal, is_today, is_mine, created, points_snapshot,
+        task_name_snapshot, note, expand]}
+    Score: {type: object, properties: {points: {type: number}, goalPoints: {type: number}, withoutCooking: {type: number},
+        tasksCount: {type: integer}}, required: [points, goalPoints, withoutCooking, tasksCount]}
+    Scores: {type: object, properties: {today: {type: string, format: date}, weekStart: {type: string, format: date}, weekEnd: {
+          type: string, format: date}, month: {type: string, format: date}, monthEnd: {type: string, format: date}, week: {
+          $ref: '#/components/schemas/Score'}, monthly: {$ref: '#/components/schemas/Score'}, members: {type: object, additionalProperties: {
+            $ref: '#/components/schemas/Score'}}, categories: {type: object, additionalProperties: {$ref: '#/components/schemas/Score'}},
+        daily: {type: object, additionalProperties: {type: object, properties: {points: {type: number}, goalPoints: {type: number},
+              withoutCooking: {type: number}, tasksCount: {type: integer}, members: {type: object, additionalProperties: {
+                  type: number}}}, required: [points, goalPoints, withoutCooking, tasksCount, members]}}, topTasks: {type: array,
+          items: {type: object, properties: {taskId: {type: string}, name: {type: string}, count: {type: integer}, points: {
+                type: number}}, required: [taskId, name, count, points]}, nullable: true}, target: {type: number, nullable: true},
+        additionalPoints: {type: object, additionalProperties: {type: number}}, excludedCategory: {type: string}, excludedCategoryName: {
+          type: string}}, required: [today, weekStart, weekEnd, month, monthEnd, week, monthly, members, categories, daily,
+        topTasks, target, additionalPoints, excludedCategory, excludedCategoryName]}
+    Goal: {type: object, properties: {id: {type: string, minLength: 1}, week_start: {type: string, format: date}, target_points: {
+          type: number}, created: {type: string}, updated: {type: string}}, required: [id, week_start, target_points, created,
+        updated]}
+    Recommendation: {type: object, properties: {task: {$ref: '#/components/schemas/Task'}, reasons: {type: array, items: {
+            type: string}}}, required: [task, reasons]}
+    BackupConfig: {type: object, properties: {enabled: {type: boolean}, time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'},
+        daily: {type: integer, minimum: 1, maximum: 365}, manual: {type: integer, minimum: 1, maximum: 365}, preUpdate: {
+          type: integer, minimum: 1, maximum: 365}, budgetMiB: {type: integer, minimum: 1, maximum: 1048576}, reserveMiB: {
+          type: integer, minimum: 1, maximum: 1048576}}, required: [enabled, time, daily, manual, preUpdate, budgetMiB, reserveMiB],
+      additionalProperties: false}
+    Backup: {type: object, properties: {format: {type: integer, enum: [1]}, id: {type: string, pattern: '^[a-f0-9]{24}$'},
+        created: {type: string, format: date-time}, kind: {type: string, enum: [daily, manual, pre-update]}, appVersion: {
+          type: string}, schema: {type: string}, bytes: {type: integer}, sha256: {type: string, pattern: '^[a-f0-9]{64}$'},
+        verification: {type: string, enum: [ok]}, pinned: {type: boolean}}, required: [format, id, created, kind, appVersion,
+        schema, bytes, sha256, verification, pinned]}
+    Event: {type: object, properties: {time: {type: string, format: date-time}, level: {type: string, enum: [info, error]},
+        module: {type: string}, id: {type: string}, message: {type: string}}, required: [time, level, module, id, message]}
+    BackupStatus: {type: object, properties: {config: {$ref: '#/components/schemas/BackupConfig'}, backups: {type: array,
+          items: {$ref: '#/components/schemas/Backup'}}, bytes: {type: integer}, timezone: {type: string}, problem: {type: string},
+        last: {type: object, properties: {time: {type: string, format: date-time}, kind: {type: string, enum: [daily, manual,
+                pre-update]}, outcome: {type: string, enum: [ok, error]}, message: {type: string}}, required: [time, kind,
+            outcome, message], nullable: true}, lastSuccess: {type: string, format: date-time, nullable: true}, next: {type: string,
+          format: date-time, nullable: true}}, required: [config, backups, bytes, timezone, last, lastSuccess, next]}
+    Candidate: {type: object, properties: {version: {type: string, pattern: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'},
+        commit: {type: string, pattern: '^[a-f0-9]{40}$'}, digest: {type: string, pattern: '^sha256:[a-f0-9]{64}$'}}, required: [
+        version, commit, digest], additionalProperties: false}
+    Operation: {type: object, properties: {id: {type: string, pattern: '^[a-f0-9]{24}$'}, phase: {type: string, enum: [queued,
+            checking, pulling, backup, installing, healthcheck, rollback, succeeded, failed, rolled-back, recovery-required]},
+        message: {type: string}}, required: [id, phase]}
+    UpdateStatus: {type: object, properties: {protocol: {type: integer}, currentVersion: {type: string}, currentCommit: {
+          type: string}, online: {type: boolean}, auto: {type: boolean}, checked: {type: string, format: date-time, nullable: true},
+        next: {type: string, format: date-time, nullable: true}, available: {type: object, properties: {version: {type: string,
+              pattern: '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'}, commit: {type: string, pattern: '^[a-f0-9]{40}$'},
+            digest: {type: string, pattern: '^sha256:[a-f0-9]{64}$'}}, required: [version, commit, digest], nullable: true},
+        operation: {type: object, properties: {id: {type: string, pattern: '^[a-f0-9]{24}$'}, phase: {type: string, enum: [
+                queued, checking, pulling, backup, installing, healthcheck, rollback, succeeded, failed, rolled-back, recovery-required]},
+            message: {type: string}}, required: [id, phase], nullable: true}, checkError: {type: string}}, required: [protocol,
+        currentVersion, currentCommit, online, auto, checked, next, available, operation]}
+    UpdateSettings: {type: object, properties: {enabled: {type: boolean}}, required: [enabled], additionalProperties: false}

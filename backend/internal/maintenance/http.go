@@ -13,7 +13,7 @@ import (
 	"homescore/internal/web"
 )
 
-func (s *Service) Register(mux *http.ServeMux, session *auth.Service) {
+func (s *Service) Register(mux web.Router, session *auth.Service) {
 	mux.Handle("GET /api/admin/backups", session.RequireOwner(func(_ http.ResponseWriter, _ *http.Request) (any, error) {
 		status, err := s.Status()
 		return status, httpError(err)

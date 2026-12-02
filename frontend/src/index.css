@@ -250,3 +250,23 @@ button.settings-tile svg:last-child { margin-left: auto }
 .entry-details[open] { background:#f7f5fa; border-radius:10px; padding:0 12px 12px; margin-top:6px }
 .delete-entry { color:#913b49 }
 .card > .segments { grid-auto-flow:unset; grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr)) }
+
+.maintenance-heading { margin:0 }
+.maintenance-heading button { display:inline-flex; align-items:center; gap:7px }
+.maintenance-note { color:var(--muted); font-size:.88rem; margin:0 }
+.backup-retention { min-width:0; border:0; border-top:1px solid var(--border); padding:12px 0 0; margin:0 }
+.backup-retention legend { color:var(--muted); font-size:.88rem; padding-right:8px }
+.maintenance-tabs { display:flex; flex-wrap:wrap; width:fit-content; max-width:100% }
+.maintenance-tabs svg { flex:none }
+.maintenance-actions { justify-content:flex-start; flex-wrap:wrap }
+.maintenance-release { color:var(--primary); text-decoration:underline }
+.updates-toggle,.backup-schedule .updates-toggle { display:flex; gap:10px; align-items:center; font-weight:650; min-height:44px }
+.updates-toggle input { width:18px; height:18px; accent-color:var(--primary) }
+.backup-schedule { display:flex; align-items:end; flex-wrap:wrap; gap:12px 24px }
+.backup-schedule label:last-child { flex:0 1 152px }
+.diagnostics-pagination { display:flex; align-items:center; justify-content:center; gap:12px; color:var(--muted); font-size:.88rem }
+.diagnostics-pagination button { display:grid; place-items:center; min-width:44px; padding:0 }
+@media (max-width:520px) {
+  .maintenance-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100% }
+  .maintenance-tabs a { flex-direction:column; justify-content:center; gap:4px; padding:6px 3px; text-align:center; font-size:.8rem }
+}

@@ -39,6 +39,11 @@ type sentResponse struct{}
 
 var Sent sentResponse
 
+type Router interface {
+	Handle(string, http.Handler)
+	HandleFunc(string, func(http.ResponseWriter, *http.Request))
+}
+
 type Handler func(http.ResponseWriter, *http.Request) (any, error)
 
 func (handler Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {

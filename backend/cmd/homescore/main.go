@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,10 +25,12 @@ import (
 	"homescore/internal/recommendations"
 	"homescore/internal/scoring"
 	"homescore/internal/tasks"
+	"homescore/internal/updater"
 	"homescore/internal/web"
 )
 
 var version = "0.2.0-dev"
+var buildCommit = "dev"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
@@ -97,7 +101,7 @@ func run() error {
 	scheduleDone := make(chan struct{})
 	go func() {
 		defer close(scheduleDone)
-		ops.RunSchedule(scheduleCtx)
+		ops.RunScheduleWhile(scheduleCtx, func() bool { return !updater.Gated() })
 	}()
 	defer func() {
 		stopSchedule()
@@ -130,18 +134,11 @@ func run() error {
 
 func handler(db *sql.DB, location *time.Location, secure bool, assets string, operations ...*maintenance.Service) http.Handler {
 	mux := http.NewServeMux()
-	session := &auth.Service{DB: db, SecureCookies: secure}
-	session.Register(mux)
+	registerRoutes(mux, db, location, secure, operations...)
 	var record func(string, string, string, string)
 	if len(operations) > 0 {
-		operations[0].Register(mux, session)
 		record = operations[0].Record
 	}
-	catalog := tasks.Service{DB: db, Location: location}
-	catalog.Register(mux, session.Require)
-	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
-	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
-	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)
 	var frontend http.Handler = http.NotFoundHandler()
 	if assets != "" {
 		frontend = spa(assets)
@@ -151,7 +148,39 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string, op
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
-		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+		if r.URL.Path == "/internal/ready" || r.URL.Path == "/internal/frontend" {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil || !net.ParseIP(host).IsLoopback() || r.Method != http.MethodGet {
+				http.NotFound(w, r)
+				return
+			}
+			if r.URL.Path == "/internal/frontend" {
+				page := r.Clone(r.Context())
+				page.URL.Path = "/"
+				frontend.ServeHTTP(w, page)
+				return
+			}
+			var count int
+			if assets == "" || db.QueryRowContext(r.Context(), "SELECT count(*) FROM schema_migrations").Scan(&count) != nil || count == 0 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			if _, err := os.Stat(filepath.Join(assets, "index.html")); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{"version": version, "commit": buildCommit})
+			return
+		}
+		isAPI := r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/")
+		if updater.Gated() {
+
+			w.Header().Set("Retry-After", "5")
+			web.WriteError(w, web.Error{Status: 503, Code: "service_updating", Message: "HomeScore jest chwilowo niedostępny."})
+			return
+		}
+		if isAPI {
 			if protect.Check(r) != nil {
 				web.WriteError(w, web.Error{Status: 403, Message: "Żądanie pochodzi z innej witryny."})
 				return
@@ -161,6 +190,20 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string, op
 		}
 		frontend.ServeHTTP(w, r)
 	}), record)
+}
+
+func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure bool, operations ...*maintenance.Service) {
+	session := &auth.Service{DB: db, SecureCookies: secure}
+	session.Register(mux)
+	if len(operations) > 0 {
+		operations[0].Register(mux, session)
+	}
+	updater.API{Directory: updater.Mount, Version: version, Commit: buildCommit}.Register(mux, session)
+	catalog := tasks.Service{DB: db, Location: location}
+	catalog.Register(mux, session.Require)
+	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
+	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
+	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)
 }
 
 func spa(directory string) http.Handler {

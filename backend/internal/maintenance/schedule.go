@@ -107,7 +107,7 @@ func (s *Service) Configure(config Config) error {
 	})
 }
 
-func (s *Service) RunSchedule(ctx context.Context) {
+func (s *Service) RunScheduleWhile(ctx context.Context, allowed func() bool) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	var attempted, retained, lastError time.Time
@@ -115,6 +115,9 @@ func (s *Service) RunSchedule(ctx context.Context) {
 		now := time.Now().In(s.Location)
 		var stage string
 		err := s.WithLock(false, func() error {
+			if !allowed() {
+				return nil
+			}
 			stage = "retention"
 			if err := s.prepare(); err != nil {
 				return err

@@ -79,7 +79,7 @@ type taskInput struct {
 	Active      *bool    `json:"is_active"`
 }
 
-func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
+func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/tasks", require(s.list))
 	mux.Handle("GET /api/tasks/{id}", require(s.detail))
 	mux.Handle("POST /api/tasks", require(s.save))

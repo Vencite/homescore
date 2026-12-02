@@ -32,7 +32,7 @@ type Service struct {
 	Location *time.Location
 }
 
-func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
+func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/scores", require(s.summary))
 	mux.Handle("GET /api/weekly-goals/{week}", require(s.goal))
 	mux.Handle("PUT /api/weekly-goals/{week}", require(s.saveGoal))

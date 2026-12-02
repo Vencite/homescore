@@ -64,6 +64,7 @@ function App() {
   const queryClient = useQueryClient()
   const [state, setState] = useState<SessionState | { needsSetup: boolean } | null>(null)
   const [sessionError, setSessionError] = useState('')
+  const [reconnecting, setReconnecting] = useState(false)
   const session = state && 'user' in state ? state : null
   useEffect(() => {
     const handlePopState = () => setPath(getCurrentPath())
@@ -86,12 +87,16 @@ function App() {
       setAdding(false)
     }
     setSessionError('')
+    setReconnecting(false)
     setState(next)
   }, [queryClient])
 
   useEffect(() => {
     const sync = () => {
-      void reloadSession().catch(() => setSessionError('Nie udało się połączyć z HomeScore.'))
+      void reloadSession().catch(() => {
+        setSessionError('HomeScore jest chwilowo niedostępny. Ponawiam połączenie…')
+        setReconnecting(true)
+      })
     }
     const visible = () => {
       if (!document.hidden) sync()
@@ -99,18 +104,27 @@ function App() {
     const changed = (event: StorageEvent) => {
       if (event.key === 'homescore-session') sync()
     }
+    const lost = () => setReconnecting(true)
+    window.addEventListener('homescore-connection-lost', lost)
     sync()
     window.addEventListener('focus', sync)
     window.addEventListener('storage', changed)
     window.addEventListener('homescore-session', sync)
     document.addEventListener('visibilitychange', visible)
     return () => {
+      window.removeEventListener('homescore-connection-lost', lost)
       window.removeEventListener('focus', sync)
       window.removeEventListener('storage', changed)
       window.removeEventListener('homescore-session', sync)
       document.removeEventListener('visibilitychange', visible)
     }
   }, [reloadSession])
+
+  useEffect(() => {
+    if (!reconnecting) return
+    const retry = window.setInterval(() => { void reloadSession().catch(() => undefined) }, 3000)
+    return () => window.clearInterval(retry)
+  }, [reconnecting, reloadSession])
 
   const displayedUserId = session?.user.id
   useLayoutEffect(() => {
@@ -269,6 +283,7 @@ function App() {
               {sessionError}
             </p>
           )}
+          {reconnecting && <p role="status">HomeScore jest chwilowo niedostępny. Ponawiam połączenie…</p>}
           {subview}
         </main>
       </div>

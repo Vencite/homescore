@@ -1,15 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { useRef, useState, type ReactNode } from 'react'
+import { useContext, useRef, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
 import { ApiError, errorMessage, getApiUser } from '../../lib/api'
 import { useCreateTaskLog, useDeleteTaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { CompletionContext } from '../../lib/useCompleteTask'
-import { useToast } from '../../lib/toast'
+import { ToastUndoCapacity, useToast } from '../../lib/toast'
 import { formatPoints } from '../../lib/weekScore'
 
 export function CompletionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const notify = useToast()
+  const canKeepUndo = useContext(ToastUndoCapacity)
   const create = useCreateTaskLog()
   const remove = useDeleteTaskLog()
   const lock = useRef(false)
@@ -17,6 +18,10 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<{ text: string; resolve: (value: boolean) => void } | null>(null)
   async function save(input: TaskLogInput) {
     if (lock.current) return false
+    if (!canKeepUndo) {
+      notify({ text: t('completion.undoCapacity'), variant: 'info' })
+      return false
+    }
     lock.current = true
     setBusy(true)
     const actor = getApiUser()
@@ -33,6 +38,7 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
         saved = await create.mutateAsync({ input, confirmed })
       }
       notify({
+        operation: 'completion:' + saved.id,
         text: t('completion.logged', { name: saved.task_name_snapshot, points: formatPoints(saved.points_snapshot) }),
         action: {
           label: t('common.undo'),

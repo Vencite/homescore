@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, Info, TriangleAlert, X } from 'lucide-react'
-import { ToastContext, type ToastInput } from '../../lib/toast'
+import { enqueueToast, ToastContext, ToastUndoCapacity, type ToastInput } from '../../lib/toast'
 
 type Notice = ToastInput & { id: number }
 const icons = { success: Check, info: Info, warning: TriangleAlert, error: AlertCircle }
@@ -13,7 +13,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     node.className = 'toast-host'
     return node
   })
-  // Show three in FIFO order. Timers start only once a notice is displayed.
   const [queue, setQueue] = useState<Notice[]>([])
   const nextId = useRef(0)
 
@@ -34,13 +33,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   function notify(input: ToastInput) {
     const notice = { ...input, id: ++nextId.current }
-    setQueue((items) => [...items, notice])
+    setQueue((items) => enqueueToast(items, notice))
   }
 
   return (
     <ToastContext.Provider value={notify}>
-      {children}
-      {createPortal(queue.slice(0, 3).map((notice) => (
+      <ToastUndoCapacity.Provider value={queue.filter((notice) => notice.action).length < 2}>{children}</ToastUndoCapacity.Provider>
+      {createPortal(queue.map((notice) => (
         <Toast key={notice.id} notice={notice} dismiss={() => setQueue((items) => items.filter((item) => item.id !== notice.id))} />
       )), host)}
     </ToastContext.Provider>
@@ -52,6 +51,7 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const dismissRef = useRef(dismiss)
   const running = useRef(false)
+  const refreshTimer = useRef<() => void>(() => {})
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   const variant = failed ? 'error' : notice.variant ?? 'success'
@@ -74,6 +74,7 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
       started = performance.now()
       timer = setTimeout(() => dismissRef.current(), remaining)
     }
+    refreshTimer.current = update
     const events = ['pointerenter', 'pointerleave', 'focusin', 'focusout']
     let active = true
     function scheduleUpdate() {
@@ -84,6 +85,7 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
     update()
     return () => {
       clearTimeout(timer)
+      refreshTimer.current = () => {}
       active = false
       for (const event of events) node.removeEventListener(event, scheduleUpdate)
       document.removeEventListener('visibilitychange', update)
@@ -93,6 +95,7 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
   async function act() {
     if (!notice.action || running.current) return
     running.current = true
+    refreshTimer.current()
     setPending(true)
     try {
       if (await notice.action.run()) dismiss()
@@ -101,6 +104,7 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
       setFailed(true)
     } finally {
       running.current = false
+      refreshTimer.current()
       setPending(false)
     }
   }

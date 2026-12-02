@@ -1,12 +1,12 @@
-# Aktualizacje HomeScore
+# HomeScore updates
 
-Instalacja produkcyjna używa publicznego obrazu `ghcr.io/vencite/homescore@sha256:…` dla Linux amd64. Updater działa jako usługa systemd na hoście z lokalnym Docker Engine i Compose v2. Backend działa z UID/GID 65532. Dostęp do Dockera daje uprawnienia równoważne root, dlatego zaufany updater, jednostki i zamrożona konfiguracja Compose należą do root. Dwa podmontowania w aplikacji zawierają wyłącznie status do odczytu i kolejkę żądań. Ścieżki, repozytorium i argumenty Docker określa kod hosta.
+Production uses the public Linux amd64 image `ghcr.io/vencite/homescore@sha256:…`. The updater runs as a systemd service on a host with local Docker Engine and Compose v2. The backend runs as UID/GID 65532. Docker access is equivalent to root access, so root owns the trusted updater, units and frozen Compose configuration. The app has two updater mounts, one for read-only status and one for the request queue. The host code defines paths, the repository and Docker arguments.
 
-## Jednorazowe przejście z `build: .`
+## One-time migration from `build: .`
 
-Wymagania hosta to Linux amd64, rootful Docker pod `/var/run/docker.sock`, Compose v2, systemd i `jq`. Wskaż bieżący katalog Compose i **tę samą nazwę projektu**, którą pokazuje `docker compose ls`. Bieżący kontener musi działać i obsługiwać zweryfikowane kopie z #6. Zapisz dodatkową kopię ZIP i konfigurację na zaufanym nośniku przed pierwszą instalacją. Na hoście z niestandardowym Compose najpierw sprawdź port, strefę, env i identyfikatory zamontowanych wolumenów. Instalator przeznaczony jest dla jednej instancji z nazwanym wolumenem `/data` i osobnym nazwanym wolumenem lub katalogiem `/backups`.
+The host needs Linux amd64, rootful Docker at `/var/run/docker.sock`, Compose v2, systemd and `jq`. Use the current Compose directory and the **same project name** shown by `docker compose ls`. The running container must support verified backups from #6. Save a separate ZIP and configuration on trusted storage before installation. For a customized Compose installation, check the port, timezone, environment and mount IDs first. The installer supports one instance with a named `/data` volume and a separate named volume or directory for `/backups`.
 
-1. Zaufany checkout przejrzyj i skompiluj na Linux amd64. Zainstaluj binarium jako root.
+1. Review and build the trusted checkout on Linux amd64. Install the binary as root.
 
    ```bash
    (cd backend && CGO_ENABLED=0 go build -trimpath -o /tmp/homescore-updater ./cmd/homescore-updater)
@@ -14,7 +14,7 @@ Wymagania hosta to Linux amd64, rootful Docker pod `/var/run/docker.sock`, Compo
    sudo install -d -o root -g root -m 0700 /var/lib/homescore-updater
    ```
 
-2. Podłącz updater. Pierwsze uruchomienie instalatora odtwarza kontener z **tym samym** obrazem i dwoma katalogami updatera. Zaplanowane sprawdzanie rozpoczyna się od razu. Automatyczna instalacja jest początkowo włączona. Panel pojawi się w wydaniach zawierających tę wersję kodu.
+2. Connect the updater. Its first installation recreates the container with the **same** image and two updater directories. Scheduled checks start immediately and automatic installation starts enabled. The Updates screen appears in releases containing this code.
 
    ```bash
    docker compose ls
@@ -23,52 +23,52 @@ Wymagania hosta to Linux amd64, rootful Docker pod `/var/run/docker.sock`, Compo
    sudo journalctl -u homescore-updater.service -n 40 --no-pager
    ```
 
-Ustawienia pierwotnego Compose są zapisane w `/var/lib/homescore-updater/compose.json`; `image.json` zawiera aktywne przypięcie. Po migracji zarządzaj instancją z tymi dwoma plikami, np. `sudo docker compose --project-directory /var/lib/homescore-updater -p homescore -f /var/lib/homescore-updater/compose.json -f /var/lib/homescore-updater/image.json ps`. Aktualizacja konfiguracji (np. portu) wymaga wstrzymania updatera po zakończeniu operacji, sprawdzenia nowego prywatnego pliku i odtworzenia serwisu z dotychczasowym pinem. Pierwotne `docker compose up --build` pozostaje ścieżką developerską.
+The original Compose configuration is saved to `/var/lib/homescore-updater/compose.json` and `image.json` holds the active pin. Manage the migrated instance with both files, for example `sudo docker compose --project-directory /var/lib/homescore-updater -p homescore -f /var/lib/homescore-updater/compose.json -f /var/lib/homescore-updater/image.json ps`. For a configuration change such as a port, pause the updater after any active operation, review the new private file and recreate the service with its existing pin. The original `docker compose up --build` remains available for development.
 
-## Eksploatacja i odzyskiwanie
+## Operation and recovery
 
-- **Ustawienia → Aktualizacje** pokazują wersję działającego buildu oraz stan hosta. **Sprawdź teraz** służy wyłącznie do odczytu GitHub Releases. **Zaktualizuj teraz** potwierdza jedną konkretną wersję i działa również przy wyłączonej automatycznej instalacji. Host sprawdza kolejkę co trzy sekundy, a planowany odczyt wykonuje co sześć godzin. Ręczne sprawdzenie odświeża termin kolejnego odczytu.
-- Po potwierdzeniu źródła obrazu, digestu, platformy i rezerwy miejsca updater synchronizuje się z blokadą konserwacji, zamyka wejście HTTP i łagodnie zatrzymuje aplikację. Tworzy przypiętą kopię poleceniem HomeScore pod blokadą z #6. Następnie nowy obraz startuje na tym samym wolumenie. Wewnętrzny HTTP sprawdza rzeczywistą wersję, commit, SQLite i frontend. Dopiero po trwałym zatwierdzeniu host przywraca ruch. W trakcie zmiany obrazu wstrzymaj własne operacje administracyjne na wolumenie i ręczne polecenia Compose.
-- Niepowodzenie instalacji zatrzymuje nowy obraz, odtwarza zweryfikowany snapshot z niezmienionym schematem, sesjami i tokenami, a następnie sprawdza poprzedni obraz. Trwały etap zapisany poza kontenerem rozróżnia odzyskiwanie przed zatwierdzeniem od dokończenia operacji po zatwierdzeniu. Nieudany digest wymaga ręcznego ponowienia albo nowego wydania. Kopia pozostaje dostępna według retencji. Podczas rollbacku migrowana baza i pliki boczne trafiają do prywatnego `/data/.homescore-failed-ID_KOPII`. Po diagnozie właściciel może zachować je poza hostem lub usunąć ten konkretny katalog.
-- Jeżeli rollback zatrzyma się na `recovery-required`, sprawdź dziennik usługi, prywatny `transaction.json`, stan Compose, wolne miejsce, dostępność starego obrazu i przypiętej kopii. Zachowaj wszystkie te dane. Po usunięciu przyczyny wznów istniejącą transakcję, np. jako root poniższymi poleceniami. W fazie `reverted` host tylko uruchamia i sprawdza stary obraz, ponieważ ruch mógł już zostać przyjęty. W fazie `committed` kończy zatwierdzone wdrożenie bez odtwarzania danych.
+- **Settings → Updates** shows the running build and host status. **Check now** reads GitHub Releases. **Update now** confirms a specific version and also works when automatic installation is off. The host reads the queue every three seconds and checks for releases every six hours. A manual check resets the next scheduled check.
+- After verifying the image source, digest, platform and free-space reserve, the updater coordinates with the maintenance lock, closes HTTP ingress and stops the application gracefully. It creates a pinned backup with the HomeScore CLI under the #6 lock. The new image starts against the same volume. Internal HTTP checks validate the actual version, commit, SQLite and frontend. The host restores traffic after durable commit. Pause separate volume maintenance and manual Compose commands during the switch.
+- A failed installation stops the new image, restores the verified snapshot with its original schema, sessions and tokens, and checks the old image. A durable phase outside the container distinguishes recovery before commit from finalizing a committed operation. A failed digest requires a manual retry or another release. Backups remain subject to retention. Rollback moves the migrated database and sidecars to the private `/data/.homescore-failed-BACKUP_ID` directory. After diagnosis the owner can retain them off-host or delete that specific directory.
+- On `recovery-required`, inspect and retain the service journal, private `transaction.json`, Compose state, disk space, old image and pinned backup. Address the cause, then resume the existing transaction as root with the following commands. In `reverted`, the host only starts and checks the previous image because it may already have served traffic. In `committed`, it finalizes the update without restoring data.
 
   ```bash
   systemctl stop homescore-updater.timer homescore-updater.service
   cd /var/lib/homescore-updater
   jq '{ID,Phase,Backup,Previous,Target,Failure}' transaction.json
   tmp=$(mktemp public/.resume-XXXXXX)
-  jq '.operation.phase = "rollback" | .operation.message = "Wznowiono odzyskiwanie."' public/status.json > "$tmp"
+  jq '.operation.phase = "rollback" | .operation.message = "Recovery resumed."' public/status.json > "$tmp"
   chmod 0644 "$tmp"
   mv -f "$tmp" public/status.json
   systemctl start homescore-updater.timer homescore-updater.service
   ```
 
-Jeżeli wznowienie nie pomaga, zostaw usługę zatrzymaną, zachowaj dane i skorzystaj z procedury [ręcznego odtworzenia na świeżej instancji](../README.md#odtworzenie-na-świeżej-instancji). Polecenie `maintenance rollback ID` jest przeznaczone dla operatora z zatrzymanym serwerem i przypiętym snapshotem. Jego ręczne uruchomienie nadpisuje aktywną bazę. Zachowaj istniejące pliki przed ręczną operacją.
+If resuming fails, keep the service stopped and retain the data. Use the [manual restore to a fresh instance](../README.md#restore-to-a-fresh-instance). `maintenance rollback ID` requires a stopped server and a pinned snapshot. It overwrites the active database. Save the existing files before running it manually.
 
-**Wyłączenie i usunięcie.** Wyłączenie auto-update w UI zachowuje sprawdzanie i ręczne wdrożenie. Aby wstrzymać cały updater, po zakończeniu transakcji wykonaj `sudo systemctl disable --now homescore-updater.timer` i `sudo systemctl stop homescore-updater.service`. HomeScore dalej korzysta z ostatniego obrazu. Przy usuwaniu usuń jednostki, plik `/etc/homescore-updater` i binarium, po czym wykonaj `sudo systemctl daemon-reload`. Zachowaj oba pliki Compose i katalogi montowane aż do przeniesienia ich konfiguracji lub odtworzenia serwisu bez bindów updatera.
+**Disabling and removing the updater.** Turning off automatic installation in the UI keeps checks and manual installs available. To stop the updater itself, wait for the transaction to finish, then run `sudo systemctl disable --now homescore-updater.timer` and `sudo systemctl stop homescore-updater.service`. HomeScore keeps using the last image. To remove the updater, remove its units, `/etc/homescore-updater` and binary, then run `sudo systemctl daemon-reload`. Keep both Compose files and the mounted directories until you migrate their configuration or recreate the service without the updater binds.
 
-## Wydawanie z GitHub Actions
+## Release with GitHub Actions
 
-W **Settings → Actions → General** pozostaw domyślne uprawnienia workflow tylko do odczytu. CI na push/PR testuje Go, kontrakt API, frontend, Docker i cykl zmiany obrazu na syntetycznych wolumenach. Release wymaga publicznego repozytorium i publicznego pakietu GHCR połączonego z `Vencite/homescore`, z dostępem Actions z tego repo. Workflow sprawdza widoczność pakietu, odrzuca jawnie wskazane inne repozytorium i pobiera opublikowany obraz anonimowo po digescie. Sprawdza też etykietę źródła obrazu. Pole `repository` w odpowiedzi GitHub Packages REST jest opcjonalne. **Repository source** potwierdź w panelu pakietu. [Konfiguracja widoczności i dostępu](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+Keep default workflow permissions read-only in **Settings → Actions → General**. Push and PR CI checks Go, the API contract, the frontend, Docker and the image switch using synthetic volumes. Releases require a public repository and a public GHCR package linked to `Vencite/homescore`, with Actions access from that repository. The workflow checks package visibility, rejects an explicitly different source repository, pulls the published image anonymously by digest and checks the source label. The GitHub Packages REST response may omit `repository`. Confirm **Repository source** in the package UI. [Package visibility and access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
 
-Host sprawdza publiczne GitHub Releases i pobiera obrazy z GHCR bez poświadczeń. Jeżeli skonfigurowano wcześniej pliki `github-token`, `ghcr-user` i `ghcr-token`, zaktualizowany updater ich nie odczytuje. Możesz odwołać te tokeny i usunąć odpowiednie pliki z katalogu updatera.
+The host reads public GitHub Releases and pulls from GHCR without credentials. The current updater ignores legacy `github-token`, `ghcr-user` and `ghcr-token` files. Revoke those tokens and remove the corresponding files if they were configured.
 
-Przygotuj i przejrzyj zmiany na main, zależności oraz workflow, wybierz nową wersję i określ minimalną wersję aplikacji w `ops/release-manifest.sh`. Podniesienie wymagań zatrzymuje starszego klienta z informacją o wersji pośredniej. Workflow wymaga aktualnego SHA main, braku istniejącej wersji i pozytywnego CI dla tego SHA.
+Review changes, dependencies and workflows on main, choose the new version and specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The workflow requires the current main SHA, an unused version and passing CI for that SHA.
 
 ```bash
-# Próba CI i publicznego GHCR z nieprodukcyjnym tagiem obrazu rehearsal-*
+# Rehearse CI and public GHCR with the non-production rehearsal-* image tag
 gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=false
 gh run list --workflow release.yml
 
-# Wykonuje właściciel po osobnej decyzji o wydaniu
+# Owner runs this after a separate release decision
 gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=true
 ```
 
-Próba nie tworzy taga Git ani GitHub Release. Na właściwym wydaniu workflow tworzy lokalnie manifest po wypchnięciu obrazu, zakłada tag wskazujący zweryfikowany commit, wypełnia wersję roboczą z changelogiem i publikuje ją po potwierdzeniu załącznika. Updater pomija drafty i prerelease. Kroki Actions korzystają z `GITHUB_TOKEN` i syntetycznych danych. Produkcja, SQLite, ZIP-y, logi, klucze i tokeny produkcyjne pozostają na hoście.
+A rehearsal creates neither a Git tag nor a GitHub Release. Publication pushes the image, builds the manifest locally, tags the verified commit, prepares a release draft with notes and publishes it after confirming the attachment. The updater skips drafts and prereleases. Actions uses `GITHUB_TOKEN` and synthetic data. Production SQLite, ZIPs, logs, keys and tokens stay on the host.
 
-### Ręczne polecenia awaryjne dla wydawcy
+### Manual release recovery commands
 
-Na zaufanej stacji użyj konta z uprawnieniami wydawcy, nowej wersji i dokładnego zweryfikowanego SHA. Zweryfikuj publiczną widoczność i powiązanie pakietu przed i po publikacji obrazu. Wykonaj anonimowy pull po digescie w pustej konfiguracji Dockera.
+On a trusted workstation use a publisher account, a new version and the exact verified SHA. Verify public visibility and package linkage before and after publishing the image. Pull anonymously by digest with an empty Docker configuration.
 
 ```bash
 git fetch origin main
@@ -87,7 +87,7 @@ docker build --platform linux/amd64 --provenance=false --build-arg HOMESCORE_VER
   --label org.opencontainers.image.version="$version" --label org.opencontainers.image.revision="$commit" \
   --label org.opencontainers.image.source=https://github.com/Vencite/homescore -t "$image:$version" .
 docker push "$image:$version"
-# Wstaw digest zwrócony przez push i zweryfikowany przez pull poniżej.
+# Insert the digest returned by push and verified by the pull below.
 digest=sha256:...
 anonymous=$(mktemp -d)
 printf '{"auths":{"ghcr.io":{}}}\n' > "$anonymous/config.json"
@@ -101,6 +101,6 @@ gh release view "$version" --json isDraft,assets,tagName
 gh release edit "$version" --draft=false --latest
 ```
 
-Po awarii workflow sprawdź rzeczywiste zasoby. Jeśli obraz, tag Git i draft już istnieją i wskazują ten sam sprawdzony digest/commit, dokończ od brakującego kroku. Jeśli publikację trzeba rozpocząć ponownie, użyj kolejnej wolnej wersji. Przed usunięciem jakiegokolwiek nieudanego artefaktu potwierdź, że wydanie nadal jest draftem, porównaj SHA taga i identyfikator wersji pakietu z konkretnym przebiegiem i usuń tylko te własne, nieopublikowane artefakty w ustawieniach GitHub. Zachowaj działające wersje i wszystkie wdrożone digesty.
+After a workflow failure, inspect the actual resources. If the image, tag and draft already point to the same verified digest and commit, resume from the missing step. Use another unused version if publication needs a fresh start. Before removing a failed artifact, confirm that the release is still a draft, compare the tag SHA and package version ID to the run, and remove only its unpublished artifacts in GitHub settings. Retain working releases and deployed digests.
 
-**Granica zaufania.** Digest zapewnia niezmienność konkretnego obrazu. Zaufanie do jego zawartości opiera się na przeglądzie kodu, Actions, zależności i wydania przez właściciela. Ogranicz uprawnienia zapisu w repozytorium i pakiecie oraz stosuj 2FA. W razie przejęcia konta lub wydania zatrzymaj updater i odwołaj tokeny.
+**Trust boundary.** A digest identifies an immutable image. The owner establishes trust through review of source, Actions, dependencies and the release. Limit repository and package write access and use 2FA. If an account or release is compromised, stop the updater and revoke affected tokens.

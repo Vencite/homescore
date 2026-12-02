@@ -1,67 +1,67 @@
 # HomeScore
 
-Prywatna aplikacja dla domowników. Wspólny katalog obowiązków, historia wykonań, statystyki i sugestie zadań w polskim interfejsie.
+A private app for household members with a shared chore catalogue, completion history, statistics and suggestions in Polish and English.
 
-## Uruchomienie
+## Getting started
 
-Zainstaluj Docker z Compose v2. W katalogu repozytorium uruchom poniższe polecenie.
+Install Docker with Compose v2 and run the following command from the repository directory.
 
 ```bash
 docker compose up -d --build
 ```
 
-Otwórz [HomeScore](http://127.0.0.1:8080). Przy pierwszym uruchomieniu podaj nazwę gospodarstwa i utwórz konto administratora. Kolejne konta dodasz w **Ustawienia → Użytkownicy → Dodaj użytkownika**. Ekran logowania pojawia się po wylogowaniu lub wygaśnięciu sesji.
+Open [HomeScore](http://127.0.0.1:8080). Choose a language, name your household and create an administrator account. Add accounts under **Settings → Members → Add member**. The sign-in screen appears when you sign out or your session expires. Members can choose their interface language in **Settings**. The owner can also set the household default.
 
-Serwer obsługuje API i interfejs pod jednym adresem. Baza `homescore.sqlite` znajduje się w nazwanym wolumenie `homescore-data` pod `/data`. Ponowne uruchomienie lub aktualizacja kontenera zachowuje wolumen.
+The server serves the API and interface from the same address. The named volume `homescore-data` stores `homescore.sqlite` under `/data`. Container restarts and upgrades preserve the volume.
 
-Opcjonalne ustawienia są w [.env.example](.env.example). Domyślne wartości to `127.0.0.1:8080` i `Europe/Warsaw`. Przy dostępie z innych urządzeń udostępnij aplikację przez HTTPS i ustaw `HOMESCORE_SECURE_COOKIES=true`. Dokończ pierwszą konfigurację lokalnie przed udostępnieniem adresu innym urządzeniom.
+See [.env.example](.env.example) for optional settings. The defaults are `127.0.0.1:8080` and `Europe/Warsaw`. For access from other devices, serve the app over HTTPS and set `HOMESCORE_SECURE_COOKIES=true`. Complete the first setup locally before sharing the address.
 
-## Wykonania i tygodnie
+## Completions and scoring weeks
 
-„Dodaj wykonanie” zapisuje zadanie z katalogu lub jednorazowy obowiązek. Domyślna data pochodzi z zegara serwera. Tydzień rozliczeniowy domyślnie obejmuje datę wykonania i można wybrać inny zakres tygodnia. Wpisy z przyszłą datą są planowane i zaczynają się liczyć w dniu wykonania. Cel tygodnia wynosi domyślnie 20 pkt na osobę. Do celu wchodzą tylko kwalifikowane punkty, a dodatkowy wynik pomija kategorię wybraną w ustawieniach punktacji.
+**Log completion** records a catalogue task or a one-off chore. The date defaults to the server's current date and the scoring week defaults to the week containing that date. You can choose a different scoring week. Future entries count from the completion date. The default weekly goal is 20 points per person. Only eligible points count towards the goal. The secondary score excludes the category selected in scoring settings.
 
-`POST /api/completions` wymaga pola `idempotency_key` unikatowego dla świadomego zapisu danego użytkownika. Powtórzenie z tym samym kluczem i treścią używa istniejącego wpisu. Klucz zachowuje ważność po usunięciu wpisu. W uwierzytelnionych żądaniach zapisu nagłówek `X-HomeScore-User` musi odpowiadać identyfikatorowi otrzymanemu z `GET /api/session`.
+`POST /api/completions` requires an `idempotency_key` unique to each intentional entry by the user. Repeating the same key and payload reuses the saved entry. The key stays reserved after deletion. Authenticated session writes must send the ID from `GET /api/session` in the `X-HomeScore-User` header.
 
-Migracja 002 zachowuje wcześniejsze punkty i kategorię. Przypisuje zapisane wykonania do tygodnia obejmującego ich datę oraz zalicza je do celu, ponieważ poprzedni model nie przechowywał historycznej flagi i zaliczał wszystkie punkty.
+Migration 002 preserves previous points and categories. It assigns entries to the week of their completion date and counts them towards the goal because the previous model counted all points and stored no historical eligibility flag.
 
-## Katalog i sugestie
+## Catalogue and recommendations
 
-Zadanie może działać cyklicznie albo według potrzeby. Pomieszczenie, szacowany czas i minimalny odstęp są opcjonalne. Minimalny odstęp wywołuje ostrzeżenie z możliwością potwierdzenia zapisu. Zadania według potrzeby można oznaczyć do wykonania w menu zadania. Migracja 003 zachowuje dawne dane katalogu i historię. Typ i priorytet pozostają polami zgodności starszych rekordów i API.
+Tasks can recur or be done as needed. Room, estimated duration and minimum interval are optional. Completing a task within the minimum interval prompts for confirmation. Flag as-needed tasks from their action menu. Migration 003 preserves the catalogue and history. Task type and priority remain available for older records and clients.
 
-`GET /api/tasks` zwraca stan wyliczony na podstawie ostatniego rzeczywistego wykonania w gospodarstwie. `GET /api/recommendations` zwraca ten sam ranking, z którego korzysta ekran Start. Parametr `minutes` przyjmuje 5, 15 albo 30 i uwzględnia wyłącznie zadania o znanym czasie w wybranym limicie. Po zapisie ostrzeżonym przez API kodem 422 wyślij to samo żądanie z `confirm_early: true`, jeśli użytkownik potwierdził zapis.
+`GET /api/tasks` calculates status from the household's latest actual completion. `GET /api/recommendations` returns the ranking used on Home. The optional `minutes` limit accepts 5, 15 or 30 and includes tasks with a known estimate within that limit. For a 422 warning, resend the request with `confirm_early: true` only after the user confirms.
 
-## API i integracje
+## API and integrations
 
-Utwórz nazwany token w **Ustawienia → API i integracje**. Opcjonalne zakresy pozwalają zapisywać własne wykonania, zmieniać katalog lub ustawiać cele. Zapisz sekret w prywatnej konfiguracji klienta.
+Create a named token under **Settings → API and integrations**. Optional scopes allow logging your own completions, editing the catalogue or setting goals. Store the secret in the client's private configuration.
 
 ```bash
 curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$BASE_URL/api/tasks"
 ```
 
-[Dokumentacja REST API](docs/API.md) opisuje wszystkie trasy, uprawnienia i przykłady, także dla Hermesa.
+The [REST API guide](docs/API.md) covers routes, permissions and examples, including Hermes.
 
-## Telefon
+## Install on a phone
 
-Otwórz prywatny adres HTTPS. W Androidzie wybierz instalację aplikacji z menu przeglądarki, a w Safari na iOS wybierz **Udostępnij → Do ekranu początkowego**. HomeScore wymaga połączenia z domowym serwerem.
+Open the private HTTPS address. On Android, install the app from the browser menu. In iOS Safari, choose **Share → Add to Home Screen**. HomeScore requires a connection to the home server.
 
-## Kopia i odtworzenie
+## Backup and restore
 
-Administrator znajdzie harmonogram, retencję i listę kopii w **Ustawienia → Kopie zapasowe**. Kliknij **Utwórz kopię teraz** albo **Pobierz ZIP** przy istniejącej kopii. Pobranie nie zapisuje dodatkowej kopii na serwerze. ZIP zawiera prywatne dane, skróty haseł i dane sesji. Archiwum jest niezaszyfrowane, dlatego przechowuj je z ograniczonym dostępem.
+Administrators manage the schedule and retention and see saved backups under **Settings → Backups**. Use **Create backup** or download an existing ZIP. A download creates no additional server copy. The unencrypted ZIP contains private data, password hashes and session data. Restrict access to it.
 
-Domyślnie HomeScore tworzy kopię codziennie o **03:00 w strefie instancji**. Po przerwie nadrabia najwyżej ostatni zaległy termin. Zachowuje 14 kopii dziennych, 5 ręcznych i 3 sprzed aktualizacji, z łącznym budżetem 1 GiB i rezerwą wolnego miejsca 64 MiB. Limity i godzinę można zmienić w ustawieniach, a harmonogram wyłączyć. Jeśli ostatnia zweryfikowana kopia i przypięte kopie uniemożliwiają dotrzymanie budżetu, HomeScore zgłasza błąd. Budżet uwzględnia pliki bazy oraz rezerwę na metadane. Podczas tworzenia nowej kopii potrzebne jest także miejsce na plik tymczasowy.
+HomeScore backs up daily at **03:00 in the instance timezone** by default. After downtime it catches up at most the latest missed run. It keeps 14 daily, 5 manual and 3 pre-update backups, with a 1 GiB total budget and 64 MiB free-space reserve. Settings let you change the limits and time or disable the schedule. HomeScore reports an error if the last verified backup and pinned backups prevent it from meeting the budget. The budget includes database files and space for metadata. Creation also needs space for a temporary file.
 
-Compose montuje osobny wolumen `homescore-backups` pod `/backups`. Aby użyć innego dysku, utwórz na nim prywatny katalog i ustaw jego bezwzględną ścieżkę w `HOMESCORE_BACKUP_VOLUME`. Na Linuksie możesz przygotować katalog tym poleceniem.
+Compose mounts a separate `homescore-backups` volume at `/backups`. To use another drive, create a private directory on it and set its absolute path in `HOMESCORE_BACKUP_VOLUME`. On Linux, prepare the directory as follows.
 
 ```bash
 sudo install -d -m 700 -o 65532 -g 65532 /mnt/backup-disk/homescore
 HOMESCORE_BACKUP_VOLUME=/mnt/backup-disk/homescore docker compose up -d --build
 ```
 
-Po zmianie miejsca dotychczasowe kopie i ustawienia pozostają w poprzednim wolumenie. Domyślny wolumen na tym samym dysku nie chroni przed jego awarią. Poza Compose `HOMESCORE_BACKUP_DIR` wskazuje prywatny katalog poza katalogiem danych. Jego katalog nadrzędny musi istnieć. Domyślna ścieżka powstaje przez dopisanie `-backups` do ścieżki danych.
+Changing the location leaves existing backups and settings in the previous volume. The default volume shares the drive's failure risk. Outside Compose, `HOMESCORE_BACKUP_DIR` names a private directory outside the data directory. Its parent must exist. The default appends `-backups` to the data path.
 
-### Odtworzenie na świeżej instancji
+### Restore to a fresh instance
 
-Zapisz ZIP z interfejsu do prywatnego katalogu. Zatrzymaj zapisy przed przełączeniem instancji i zachowaj oryginalny wolumen. Przywracaj do nowego projektu Compose z osobnymi wolumenami danych i kopii. Podstaw ścieżkę ZIP-a w zmiennej `backup`. Używaj osobnego katalogu kopii przy każdym dalszym uruchomieniu projektu odtworzonego.
+Save a ZIP from the UI to a private directory. Stop writes before switching instances and retain the original volume. Restore into a new Compose project with separate data and backup volumes. Set `backup` to the ZIP path and keep using the separate backup directory for the restored project.
 
 ```bash
 backup=/path/to/homescore-backup-20261202-030000.zip
@@ -70,11 +70,11 @@ docker compose stop homescore
 HOMESCORE_BACKUP_VOLUME=homescore-backups docker compose -p homescore-restored up -d
 ```
 
-CLI przyjmuje ścieżkę do ZIP-a albo `-` dla standardowego wejścia. Sprawdza format archiwum, SHA-256, integralność SQLite i zgodność migracji przed publikacją. Obsługuje maksymalnie 4 GiB nieskompresowanej bazy. Przekazanie ścieżki do ZIP-a pozwala uniknąć tymczasowego zapisu samego archiwum. CLI przyjmuje również wcześniejsze pliki SQLite. Ich integralność i schemat są sprawdzane bez manifestu. Ręczne odtwarzanie unieważnia sesje i tokeny API.
+The CLI accepts a ZIP path or `-` for standard input. It validates archive format, SHA-256, SQLite integrity and migration compatibility before making the database active. The uncompressed database limit is 4 GiB. Passing a ZIP path avoids making a temporary copy of the archive. The CLI also accepts earlier SQLite files and verifies their integrity and schema without a manifest. Manual restore invalidates sessions and API tokens.
 
-ZIP obejmuje katalog, wykonania, punkty, konta, awatary i ustawienia gospodarstwa z SQLite. Osobno zachowaj prywatną konfigurację instancji, w tym `.env`, strefę czasową, ustawienia HTTPS i montowania. Ustawienia harmonogramu i retencji są w `settings.json` w katalogu kopii. Możesz skonfigurować je ponownie albo przenieść ten plik podczas postoju z zachowaniem uprawnień 0600. Przed przełączeniem ruchu zaloguj się i sprawdź katalog, historię, punkty, domowników i ustawienia. W razie potrzeby zatrzymaj odtworzoną instancję i uruchom poprzedni projekt z jego wolumenem.
+The ZIP includes the catalogue, completions, scores, accounts, avatars and household settings in SQLite. Retain private instance configuration separately, including `.env`, the timezone, HTTPS settings and mounts. The backup directory holds schedule and retention settings in `settings.json`. Reconfigure them or copy that file during downtime with mode 0600. Before switching traffic, sign in and check the catalogue, history, scores, members and settings. If needed, stop the restored instance and restart the original project with its volume.
 
-### Obsługa z CLI i integracja updatera
+### CLI and updater integration
 
 ```bash
 docker compose exec -T homescore homescore maintenance backup manual
@@ -82,25 +82,25 @@ docker compose exec -T homescore homescore maintenance backup pre-update
 docker compose exec -T homescore homescore maintenance unpin ID
 ```
 
-Zarządzana kopia wypisuje ID na standardowe wyjście, a szczegóły operacji kieruje na standardowe wyjście błędów. Kody wyjścia to `0` dla sukcesu, `1` dla błędu, `2` dla błędnego użycia i `3` dla pominięcia z powodu zajętej blokady. ID może pojawić się również przy kodzie `1`, jeśli zapisano zweryfikowaną kopię, a później zawiódł zapis statusu lub retencja. Wtedy updater powinien zatrzymać aktualizację i sprawdzić podaną kopię. Typ `pre-update` przypina kopię przy publikacji. Zwolnij ją poleceniem `maintenance unpin ID` po zakończeniu aktualizacji lub rollbacku. Identyfikator wskazuje pliki `ID/homescore.sqlite` i `ID/manifest.json` w katalogu kopii.
+Managed backup prints its ID to stdout and operation details to stderr. Codes are `0` for success, `1` for failure, `2` for usage errors and `3` when the lock is busy. Code `1` can still come with an ID if the verified backup succeeded and a later status or retention step failed. The updater should then halt and check that backup. Backup type `pre-update` pins the copy when published. Run `maintenance unpin ID` after the update or rollback. The ID names `ID/homescore.sqlite` and `ID/manifest.json` in the backup directory.
 
-Updater hosta korzysta z blokady `.homescore-maintenance.lock`, zweryfikowanej kopii przed migracją i przypięcia obrazu po digescie. [Instalacja, wyłączenie, wydawanie i odzyskiwanie](docs/UPDATES.md).
+The host updater uses the `.homescore-maintenance.lock` lock, a verified pre-migration backup and image digest pinning. [Installation, disabling, release and recovery](docs/UPDATES.md).
 
-`maintenance update-event STAGE` zapisuje do wspólnego dziennika jeden ze statusów `started`, `succeeded`, `failed` i `rolled-back`. Hostowy updater powinien również ograniczać własne logi. HomeScore zapisuje redagowany dziennik w wolumenie danych, zachowując do 100 zdarzeń przez 30 dni. Administrator może go pobrać w **Ustawienia → Diagnostyka**. Pełne logi procesu są dostępne przez `docker compose logs homescore`, z rotacją do trzech plików po 10 MB.
+`maintenance update-event STAGE` records `started`, `succeeded`, `failed` or `rolled-back` in the shared log. The host updater should also limit its own logs. HomeScore keeps up to 100 redacted events for 30 days in the data volume. Administrators can download the log under **Settings → Diagnostics**. Use `docker compose logs homescore` for process logs, which rotate across three 10 MB files.
 
-Starsze polecenie `homescore backup DESTINATION` nadal eksportuje spójny i sprawdzony plik SQLite do podanej ścieżki. Ten eksport pozostaje poza zarządzaną listą i retencją.
+The older command `homescore backup DESTINATION` still exports a consistent and verified SQLite file to the specified path. It operates outside the managed list and retention.
 
-Jeżeli masz dane starego prototypu w `pocketbase/pb_data/`, zachowaj cały katalog wraz z plikami PocketBase. Ten format wymaga osobnego importu do nowej bazy.
+Keep any legacy prototype data in `pocketbase/pb_data/` along with all PocketBase files. That format needs a separate import.
 
-## Aktualizacje produkcyjne
+## Production updates
 
-Instalacja produkcyjna może korzystać z publicznych obrazów GHCR i aktualizować się przez hostową usługę systemd. Właściciel znajdzie sterowanie w **Ustawienia → Aktualizacje**. Deweloperski workflow z lokalnym buildem pozostaje dostępny.
+Production can use public GHCR images and update through the host systemd service. Owners can manage updates under **Settings → Updates**. Development can still build images locally.
 
-[Przygotowanie release, instalacja updatera i procedury awaryjne](docs/UPDATES.md)
+[Release preparation, updater installation and recovery](docs/UPDATES.md)
 
-## Praca lokalna
+## Local development
 
-Do pracy lokalnej potrzebujesz Go 1.26, Node.js 24 i npm. Polecenie uruchamia Vite z odświeżaniem zmian w interfejsie i przebudowuje backend przy zmianach w Go lub migracjach. Dane deweloperskie trafiają domyślnie do `.data/`.
+Local development requires Go 1.26, Node.js 24 and npm. The dev script starts Vite with hot reload and rebuilds the backend when Go code or migrations change. It stores development data in `.data/` by default.
 
 ```bash
 ./dev.sh
@@ -110,13 +110,13 @@ Do pracy lokalnej potrzebujesz Go 1.26, Node.js 24 i npm. Polecenie uruchamia Vi
 docker compose config
 ```
 
-Lokalny interfejs jest dostępny pod [127.0.0.1:5173](http://127.0.0.1:5173). Vite przekazuje żądania `/api` do procesu Go na porcie `HOMESCORE_PORT`.
+The local interface is available at [127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies `/api` to the Go server on `HOMESCORE_PORT`.
 
-## Kod
+## Code
 
-- `backend/cmd/homescore` uruchamia HTTP, składa moduły i serwuje build React.
-- `backend/internal/auth` odpowiada za gospodarstwo, konta, profil i unieważnialne sesje. `database` utrzymuje migracje SQL, backup i odtwarzanie.
-- `backend/internal/tasks` obsługuje katalog i liczy statusy zadań. `completions` zapisuje wykonania wraz z wartościami z katalogu w chwili zapisu. `scoring` liczy okresy i punktację, a `recommendations` szereguje sugestie. Interfejs pobiera te wyniki z uwierzytelnionego API.
-- `frontend/src/features` zawiera ustawienia, konfigurację kont i elementy widoku tygodnia. `views` składa ekrany, `components` udostępnia współdzielone elementy, a `lib/api.ts` wykonuje żądania JSON.
+- `backend/cmd/homescore` starts HTTP, wires the modules and serves the React build.
+- `backend/internal/auth` manages households, accounts, profiles and revocable sessions. `database` owns migrations, backups and restoration.
+- `backend/internal/tasks` manages the catalogue and calculates task status. `completions` snapshots catalogue values when logging completions. `scoring` calculates periods and totals and `recommendations` ranks suggestions. The UI reads these through the authenticated API.
+- `frontend/src/features` contains settings, account setup and weekly view features. `views` assembles screens, `components` contains shared UI and `lib/api.ts` makes JSON requests. See the [localization guide](docs/I18N.md) for UI contributions.
 
-Bieżący zakres prac jest opisany w [GitHub Issues](https://github.com/Vencite/homescore/issues).
+See [GitHub Issues](https://github.com/Vencite/homescore/issues) for the current work.

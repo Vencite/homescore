@@ -24,7 +24,8 @@ trap 'rm -rf -- "$temp"' EXIT
 mkdir "$temp/auth" "$temp/anonymous"
 printf '{"auths":{"ghcr.io":{}}}\n' | tee "$temp/auth/config.json" > "$temp/anonymous/config.json"
 printf '%s' "$GH_TOKEN" | docker --config "$temp/auth" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-docker build --platform linux/amd64 \
+# GHCR rejected the attestation index after accepting its blobs. Publish one amd64 manifest.
+docker build --platform linux/amd64 --provenance=false \
   --build-arg "HOMESCORE_VERSION=$VERSION" --build-arg "HOMESCORE_COMMIT=$GITHUB_SHA" \
   --label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
   --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$image:$tag" .
@@ -32,7 +33,10 @@ docker --config "$temp/auth" push "$image:$tag" | tee "$temp/push"
 digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$temp/push")
 [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
 ref=$image@$digest
-gh api "$package" | jq -e '.visibility == "private" and (.repository.full_name | ascii_downcase) == "vencite/homescore"' >/dev/null
+if ! gh api "$package" | jq -e '.visibility == "private" and (.repository.full_name | ascii_downcase) == "vencite/homescore"' >/dev/null; then
+  echo 'GHCR did not confirm a private package linked to Vencite/homescore.' >&2
+  exit 1
+fi
 if anonymous=$(docker --config "$temp/anonymous" pull --platform linux/amd64 "$ref" 2>&1) ||
    ! grep -Eqi 'unauthorized|denied|authentication required|status code: (401|403)' <<< "$anonymous"; then
   echo 'Anonymous pull was not explicitly denied.' >&2

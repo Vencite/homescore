@@ -91,7 +91,7 @@ docker compose config --quiet
 bash ops/check-build-context.sh
 bash ops/test-update-compose.sh
 docker login ghcr.io
-docker build --platform linux/amd64 --build-arg HOMESCORE_VERSION="$version" --build-arg HOMESCORE_COMMIT="$commit" \
+docker build --platform linux/amd64 --provenance=false --build-arg HOMESCORE_VERSION="$version" --build-arg HOMESCORE_COMMIT="$commit" \
   --label org.opencontainers.image.version="$version" --label org.opencontainers.image.revision="$commit" \
   --label org.opencontainers.image.source=https://github.com/Vencite/homescore -t "$image:$version" .
 docker push "$image:$version"

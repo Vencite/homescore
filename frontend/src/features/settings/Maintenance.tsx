@@ -64,7 +64,7 @@ export function Maintenance({ path, onNavigate }: { path: string; onNavigate: (p
             }}
           >
             <Icon size={17} aria-hidden="true" />
-            {label}
+            <span>{label}</span>
           </a>
         ))}
       </nav>
@@ -201,7 +201,7 @@ function Diagnostics() {
   const events = log.data?.slice(currentPage * eventsPerPage, (currentPage + 1) * eventsPerPage) ?? []
   return (
     <section className="card">
-      <div className="section-head">
+      <div className="section-head maintenance-heading">
         <h2>Ostatnie zdarzenia</h2>
         <a className="maintenance-download" href="/api/admin/diagnostics/download" download>
           <Download size={17} aria-hidden="true" /> Pobierz log

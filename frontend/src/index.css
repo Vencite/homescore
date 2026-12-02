@@ -255,6 +255,9 @@ button.settings-tile svg:last-child { margin-left: auto }
 .maintenance-heading button { display:inline-flex; align-items:center; gap:7px }
 .maintenance-note { color:var(--muted); font-size:.88rem; margin:0 }
 .backup-retention { min-width:0; border:0; border-top:1px solid var(--border); padding:12px 0 0; margin:0 }
+.backup-retention .maintenance-metrics { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.backup-retention label { grid-column:span 2 }
+.backup-retention label:nth-last-child(-n+2) { grid-column:span 3 }
 .backup-retention legend { color:var(--muted); font-size:.88rem; padding-right:8px }
 .maintenance-tabs { display:flex; flex-wrap:wrap; width:fit-content; max-width:100% }
 .maintenance-tabs svg { flex:none }
@@ -268,5 +271,8 @@ button.settings-tile svg:last-child { margin-left: auto }
 .diagnostics-pagination button { display:grid; place-items:center; min-width:44px; padding:0 }
 @media (max-width:520px) {
   .maintenance-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100% }
-  .maintenance-tabs a { flex-direction:column; justify-content:center; gap:4px; padding:6px 3px; text-align:center; font-size:.8rem }
+  .maintenance-tabs a { display:grid; grid-template-rows:17px minmax(2.4em,auto); justify-items:center; align-items:start; gap:4px; padding:6px 3px; text-align:center; font-size:.8rem; line-height:1.2 }
+  .backup-retention .maintenance-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px }
+  .backup-retention label,.backup-retention label:nth-last-child(-n+2) { grid-column:auto }
+  .backup-retention label:nth-child(3) { grid-column:1 / -1 }
 }

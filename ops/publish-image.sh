@@ -4,7 +4,14 @@ set -euo pipefail
 package='user/packages/container/homescore'
 image='ghcr.io/vencite/homescore'
 if meta=$(gh api "$package" 2>&1); then
-  jq -e '.visibility == "private" and (.repository.full_name | ascii_downcase) == "vencite/homescore"' <<< "$meta" >/dev/null
+  if ! jq -e --arg publish "$PUBLISH" '
+    .visibility == "private" and (.owner.login | ascii_downcase) == "vencite" and
+    ((.repository.full_name // "" | ascii_downcase) as $repo |
+      $repo == "vencite/homescore" or ($publish == "false" and $repo == ""))
+  ' <<< "$meta" >/dev/null; then
+    echo 'Confirm Private visibility and connect the GHCR package to Vencite/homescore before publishing.' >&2
+    exit 1
+  fi
   if [[ $PUBLISH == true ]]; then
     tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
     if grep -Fxq "$VERSION" <<< "$tags"; then
@@ -33,7 +40,7 @@ docker --config "$temp/auth" push "$image:$tag" | tee "$temp/push"
 digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$temp/push")
 [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
 ref=$image@$digest
-if ! gh api "$package" | jq -e '.visibility == "private" and (.repository.full_name | ascii_downcase) == "vencite/homescore"' >/dev/null; then
+if ! gh api "$package" | jq -e '.visibility == "private" and (.repository.full_name // "" | ascii_downcase) == "vencite/homescore"' >/dev/null; then
   echo 'GHCR did not confirm a private package linked to Vencite/homescore.' >&2
   exit 1
 fi

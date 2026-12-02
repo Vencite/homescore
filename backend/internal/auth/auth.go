@@ -35,12 +35,13 @@ type Service struct {
 }
 
 type User struct {
-	ID     string `json:"id"`
-	Email  string `json:"email,omitempty"`
-	Name   string `json:"name"`
-	Avatar string `json:"avatar,omitempty"`
-	Role   string `json:"role"`
-	Locale string `json:"locale,omitempty"`
+	tokenScopes []string
+	ID          string `json:"id"`
+	Email       string `json:"email,omitempty"`
+	Name        string `json:"name"`
+	Avatar      string `json:"avatar,omitempty"`
+	Role        string `json:"role"`
+	Locale      string `json:"locale,omitempty"`
 }
 
 type credentials struct {

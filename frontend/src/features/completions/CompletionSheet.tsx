@@ -6,9 +6,9 @@ import { WeekPicker } from './WeekPicker'
 import { monday, range } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
 import { TaskRow, QueryState } from '../../components/ui/JournalRows'
-import { Feedback } from '../../components/ui/Feedback'
+import { useToast } from '../../lib/toast'
 import { useCompleteTask } from '../../lib/useCompleteTask'
-import { matchesTask } from '../../lib/taskSearch'
+import { rankCatalog } from '../../lib/taskSearch'
 import { errorMessage } from '../../lib/api'
 import { useCorrectTaskLog, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { useCategories, useRooms, useTasks } from '../../lib/tasks'
@@ -18,13 +18,16 @@ import { useRecommendations } from '../../lib/recommendations'
 export function CompletionSheet({
   householdId,
   entry,
+  request,
   onClose,
 }: {
   householdId: string
   entry?: TaskLog
+  request?: { id: string; task: string; text: string }
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const nameInput = useRef<HTMLInputElement>(null)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
@@ -49,9 +52,15 @@ export function CompletionSheet({
   const categories = useCategories(householdId)
   const today = useScores().data?.today
   const selectedDate = date || today
+  const active = tasks.data?.filter((task) => task.is_active && !task.archived_at) ?? []
+  const activeById = new Map(active.map((task) => [task.id, task]))
+  const suggested = (suggestions.data ?? []).flatMap(({ task }) => {
+    const current = activeById.get(task.id)
+    return current ? [current] : []
+  })
   const matching = search.trim()
-    ? tasks.data?.filter((task) => matchesTask(task, search))
-    : (suggestions.data?.length ? suggestions.data.map((item) => item.task) : tasks.data)?.slice(0, 4)
+    ? rankCatalog(active, search)
+    : (suggested.length ? suggested : active).slice(0, 4)
   const dirty =
     Boolean(catalogNote) ||
     name !== (entry?.task_name_snapshot ?? '') ||
@@ -64,7 +73,7 @@ export function CompletionSheet({
   const dates: TaskLogInput = { completed_at: date || undefined, week_start: week || undefined, note }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if ((!oneOff && !entry) || busy || correct.isPending) return
+    if ((!oneOff && !entry && !request) || busy || correct.isPending) return
     const input = { ...dates }
     const parsedPoints = parseDecimal(points)
     if (
@@ -83,7 +92,7 @@ export function CompletionSheet({
     if (!entry) {
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
       const keepOpen = submitter?.value === 'continue'
-      if (await save(input)) {
+      if (await save(request ? { ...input, task: request.task, reminder: request.id } : input)) {
         if (!keepOpen) onClose()
         else {
           setName('')
@@ -96,6 +105,7 @@ export function CompletionSheet({
     }
     try {
       await correct.mutateAsync({ id: entry.id, input })
+      notify({ text: t('completion.corrected') })
       onClose()
     } catch (failure) {
       setError(errorMessage(failure, t('completion.updateFailed')))
@@ -104,13 +114,14 @@ export function CompletionSheet({
   return (
     <Dialog
       title={entry ? t('completion.editCompletion') : t('navigation.addCompletion')}
-      finishLabel={!entry && !oneOff ? t('tokens.done') : undefined}
+      finishLabel={!entry && !oneOff && !request ? t('tokens.done') : undefined}
+      compact={!entry && !oneOff}
       dirty={dirty}
       pending={busy || correct.isPending}
       onClose={onClose}
     >
-      <form className="sheet-body" onChange={() => setFieldError('')} onSubmit={submit}>
-        {!entry && (
+      <form className="sheet-body completion-body" onChange={() => setFieldError('')} onSubmit={submit}>
+        {!entry && !request && (
           <div className="segments">
             {[t('completion.fromCatalog'), t('completion.oneOff')].map((label, index) => (
               <button
@@ -124,6 +135,14 @@ export function CompletionSheet({
             ))}
           </div>
         )}
+        {!oneOff && !entry && !request && Boolean(date || week || catalogNote) && (
+          <p className="completion-context">
+            {selectedDate === today || !selectedDate ? t('date.today') : selectedDate}
+            {' · '}{week ? range(week) : t('completion.dateWeek')}
+            {catalogNote && ' · ' + t('completion.noteAttached')}
+          </p>
+        )}
+        {request && <strong>{request.text}</strong>}
         {entry?.task && (
           <strong>
             {entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} {' ' + t('common.pointUnit')}
@@ -169,7 +188,7 @@ export function CompletionSheet({
             )}
           </>
         ) : (
-          !entry && (
+          !entry && !request && (
             <label>
               {t('completion.searchTask')}
               <input
@@ -180,6 +199,43 @@ export function CompletionSheet({
               />
             </label>
           )
+        )}
+        {!oneOff && !entry && !request && (
+          <>
+            {tasks.isPending || (tasks.isError && !tasks.data) ? (
+              <QueryState failed={tasks.isError} retry={tasks.refetch} />
+            ) : matching.length ? (
+              <ul>
+                {matching.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onSave={async () => {
+                      const saved = await save({ ...dates, note: catalogNote, task: task.id })
+                      if (saved) setCatalogNote('')
+                      return saved
+                    }}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div>
+                <p>{t(active.length ? 'completion.noMatchingTasks' : 'catalog.emptyTasks')}</p>
+                {search.trim() && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      if (!name) setName(search.trim())
+                      setOneOff(true)
+                    }}
+                  >
+                    {t('completion.addOneOff')}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
         <details open={entry ? true : undefined}>
           <summary>
@@ -244,47 +300,15 @@ export function CompletionSheet({
             />
           </label>
         </details>
-        {!oneOff && !entry && (
-          <>
-            {!tasks.isSuccess ? (
-              <QueryState failed={tasks.isError} retry={tasks.refetch} />
-            ) : matching?.length ? (
-              <ul>
-                {matching.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onSave={async () => {
-                      const saved = await save({ ...dates, note: catalogNote, task: task.id })
-                      if (saved) setCatalogNote('')
-                      return saved
-                    }}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p>{t('completion.noMatchingTasks')}</p>
-            )}
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                if (!name) setName(search)
-                setOneOff(true)
-              }}
-            >
-              {t('completion.addOneOff')}
-            </button>
-          </>
-        )}
+        {request && selectedDate && today && selectedDate > today && <p role="status">{t('errors.reminder_actual_required')}</p>}
         {error && (
           <p role="alert" className="form-error">
             {error}
           </p>
         )}
-        {(oneOff || entry) && (
+        {(oneOff || entry || request) && (
           <div className="sheet-actions">
-            <button className="primary-button" disabled={busy || correct.isPending}>
+            <button className="primary-button" disabled={busy || correct.isPending || Boolean(request && selectedDate && today && selectedDate > today)}>
               {busy || correct.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('completion.saveCompletion')}
             </button>
             {oneOff && !entry && (
@@ -295,7 +319,6 @@ export function CompletionSheet({
           </div>
         )}
       </form>
-      <Feedback />
     </Dialog>
   )
 }

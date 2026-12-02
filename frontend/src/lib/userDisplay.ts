@@ -2,7 +2,7 @@ import { translate } from '../locales/language'
 import type { AuthUser } from './homescore'
 import { getUserAvatarUrl } from './homescore'
 
-export const MEMBER_COLORS = ['#0a0a0a', '#ff4d8b', '#1a3a3a', '#b8a4ed', '#ffb084', '#e8b94a'] as const
+export const MEMBER_COLORS = ['#6550a5', '#9d4b28', '#16746e', '#285b9d', '#a33266', '#67531b'] as const
 
 export function getUserDisplayName(
   user?: Pick<AuthUser, 'name' | 'email'> | null,
@@ -18,6 +18,10 @@ export function getInitials(label: string): string {
 
 export function getMemberColor(index: number): string {
   return MEMBER_COLORS[index % MEMBER_COLORS.length]
+}
+
+export function memberColorIndex(id: string) {
+  return [...id].reduce((hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0, 0)
 }
 
 export function getDisplayAvatarUrl(user?: AuthUser | null): string | null {

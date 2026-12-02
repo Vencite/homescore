@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
-import { Feedback } from './components/ui/Feedback'
+import { ToastProvider } from './components/ui/ToastProvider'
 import { UserAvatar } from './components/UserAvatar'
 import { useScores } from './lib/weekScore'
 import { ApiUserContext, setApiUser } from './lib/api'
 import { CompletionSheet } from './features/completions/CompletionSheet'
 import { useEffect, useCallback, useRef, useLayoutEffect, useMemo, useState, type ComponentType } from 'react'
 import {
+  BarChart3,
+  Bell,
   CalendarDays,
   PanelLeftClose,
   PanelLeftOpen,
@@ -26,8 +28,10 @@ import { SettingsTiles } from './features/settings/SettingsTiles'
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
+import { ReminderComposer, RemindersView, SendReminderButton } from './features/reminders/Reminders'
 import { DashboardView } from './views/DashboardView'
 import { HistoryView } from './views/HistoryView'
+import { StatisticsView } from './views/StatisticsView'
 import { WeekView } from './views/WeekView'
 
 type AppRoute = {
@@ -41,7 +45,9 @@ const routes: AppRoute[] = [
   { path: '/', label: 'common.home', title: 'common.home', icon: LayoutDashboard },
   { path: '/zadania', label: 'common.tasks', title: 'common.tasks', icon: ListChecks },
   { path: '/tydzien', label: 'common.week', title: 'common.week', icon: CalendarDays },
+  { path: '/statystyki', label: 'statistics.title', title: 'statistics.title', icon: BarChart3 },
   { path: '/historia', label: 'common.history', title: 'common.history', icon: History },
+  { path: '/przypomnienia', label: 'reminders.title', title: 'reminders.title', icon: Bell },
   { path: '/ustawienia', label: 'common.settings', title: 'common.settings', icon: Settings },
 ]
 
@@ -69,16 +75,33 @@ function App() {
   const [sessionError, setSessionError] = useState('')
   const [reconnecting, setReconnecting] = useState(false)
   const session = state && 'user' in state ? state : null
+  const canLeaveDraft = useCallback(() => {
+    const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
+    return draft !== 'pending' && (draft !== 'dirty' || window.confirm(t('dialog.discardSummary')))
+  }, [t])
   useEffect(() => {
-    const handlePopState = () => setPath(getCurrentPath())
+    const handlePopState = () => {
+      if (canLeaveDraft()) setPath(getCurrentPath())
+      else window.history.pushState(null, '', path)
+    }
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
+      if (draft && draft !== 'clean') event.preventDefault()
+    }
+    window.addEventListener('beforeunload', beforeUnload)
     window.addEventListener('popstate', handlePopState)
 
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+      window.removeEventListener('beforeunload', beforeUnload)
+    }
+  }, [path, canLeaveDraft])
 
   const currentUser = useRef<string | undefined>(undefined)
   const sessionRequest = useRef(0)
   const [adding, setAdding] = useState(false)
+  const [sendingReminder, setSendingReminder] = useState(false)
+  const [createTaskRequest, setCreateTaskRequest] = useState(0)
   const reloadSession = useCallback(async () => {
     const sequence = ++sessionRequest.current
     const next = await loadSession()
@@ -88,6 +111,7 @@ function App() {
       queryClient.clear()
       currentUser.current = user
       setAdding(false)
+      setSendingReminder(false)
     }
     setSessionError('')
     setReconnecting(false)
@@ -140,7 +164,7 @@ function App() {
   const activeRoute = useMemo(() => getActiveRoute(path), [path])
 
   const navigate = (nextPath: string) => {
-    if (nextPath === path) {
+    if (nextPath === path || !canLeaveDraft()) {
       return
     }
 
@@ -160,13 +184,18 @@ function App() {
       return (
         <DashboardView
           householdId={session.household.id}
+          actor={session.user.id}
+          onReminders={(id) => navigate(id ? '/przypomnienia/' + encodeURIComponent(id) : '/przypomnienia')}
           onSearch={() => setAdding(true)}
           onNavigate={navigate}
         />
       )
     }
     if (activeRoute.path === '/zadania')
-      return <TaskCatalog key={path} householdId={session.household.id} path={path} />
+      return <TaskCatalog key={path} householdId={session.household.id} path={path} userId={session.user.id} createRequest={createTaskRequest} />
+    if (path === '/statystyki') return <StatisticsView householdId={session.household.id} />
+    if (activeRoute.path === '/przypomnienia') return <RemindersView key={path} householdId={session.household.id} actor={session.user.id}
+      id={path.split('/')[2]} onInbox={() => navigate('/przypomnienia')} />
     if (path === '/historia') {
       return <HistoryView householdId={session.household.id} userId={session.user.id} />
     }
@@ -250,7 +279,7 @@ function App() {
     <div className={collapsed ? 'app-shell collapsed' : 'app-shell'} key={session.user.id}>
       <aside className="desktop-sidebar">
         <div className="sidebar-head">
-          {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <BrandLockup />}
+          {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <img alt="HomeScore" width="160" src="/brand/homescore_logotyp.svg" />}
         </div>
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
         <button
@@ -272,8 +301,8 @@ function App() {
           <BrandLockup />
           {profile}
         </div>
+        {sendingReminder && <ReminderComposer householdId={session.household.id} actor={session.user.id} onClose={() => setSendingReminder(false)} />}
         {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
-        {!adding && <Feedback />}
         <main className="view-panel">
           {settingsTitles[path] && (
             <button className="link" onClick={() => navigate('/ustawienia')}>
@@ -282,8 +311,17 @@ function App() {
           )}
           <header className="page-head">
             <div>{activeRoute.path === '/' ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
-            {activeRoute.path !== '/ustawienia' && (
-              <button className="primary-button" onClick={() => setAdding(true)}>
+            {activeRoute.path === '/zadania' && (
+              <button className="primary-button" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
+                <Plus /> {t('catalog.newTask')}
+              </button>
+            )}
+            {(activeRoute.path === '/' || activeRoute.path === '/przypomnienia') && (
+              <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={activeRoute.path === '/'}
+                onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
+            )}
+            {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
+              <button className={activeRoute.path === '/zadania' ? '' : 'primary-button'} onClick={() => setAdding(true)}>
                 <Plus /> {' ' + t('navigation.addCompletion')}
               </button>
             )}
@@ -303,7 +341,9 @@ function App() {
   )
   return (
     <ApiUserContext.Provider value={session.user.id}>
-      <CompletionProvider key={session.user.id}>{shell}</CompletionProvider>
+      <ToastProvider key={session.household.id + '/' + session.user.id}>
+        <CompletionProvider>{shell}</CompletionProvider>
+      </ToastProvider>
     </ApiUserContext.Provider>
   )
 }
@@ -340,7 +380,7 @@ function Navigation({
   return (
     <nav className={`${variant}-nav`} aria-label={t('navigation.main')}>
       {routes
-        .filter((route) => route.path !== '/ustawienia')
+        .filter((route) => route.path !== '/ustawienia' && (variant === 'desktop' || route.path !== '/przypomnienia'))
         .map((route) => {
           const Icon = route.icon
           const isActive = route.path === activePath

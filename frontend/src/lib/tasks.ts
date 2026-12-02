@@ -261,6 +261,7 @@ export function useUpdateRoom(householdId: string) {
     mutationFn: ({ roomId, patch }: { roomId: string; patch: Partial<RoomInput> }) =>
       updateRoom(roomId, patch),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['statistics'] })
       void queryClient.invalidateQueries({ queryKey: tasksKeys.rooms(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
@@ -275,6 +276,7 @@ export function useUpdateCategory(householdId: string) {
     mutationFn: ({ categoryId, patch }: { categoryId: string; patch: Partial<CategoryInput> }) =>
       updateCategory(categoryId, patch),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['statistics'] })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'categories-all', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['scores'] })
       void queryClient.invalidateQueries({ queryKey: tasksKeys.categories(householdId) })

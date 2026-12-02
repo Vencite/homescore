@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { formattingLocale } from '../../locales/language'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -78,6 +79,7 @@ export function Maintenance({ path, onNavigate }: { path: string; onNavigate: (p
 
 function Backups() {
   const { t } = useTranslation()
+  const notify = useToast()
   const cache = useQueryClient()
   const status = useQuery({
     queryKey: statusKey,
@@ -87,6 +89,7 @@ function Backups() {
   })
   const create = useMutation({
     mutationFn: () => api<Backup>('/admin/backups', 'POST'),
+    onSuccess: () => notify({ text: t('backup.ready') }),
     onSettled: () => cache.invalidateQueries({ queryKey: statusKey }),
   })
   const data = status.data
@@ -121,7 +124,6 @@ function Backups() {
           <p className="form-error" role="alert">{t('backup.lastAttempt', { date: maintenanceDate(data.last.time, data.timezone) })} · {t('backup.attemptFailed')}</p>
         )}
         {data?.problem && <p className="form-error" role="alert">{t('backup.budgetExceeded')}</p>}
-        {create.isSuccess && <p role="status">{t('backup.ready')}</p>}
         {create.isError && <p className="form-error" role="alert">{errorMessage(create.error, t('backup.createFailed'))}</p>}
       </section>
       <section className="card">
@@ -152,10 +154,14 @@ function Backups() {
 
 function BackupSettings({ config }: { config: Config }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const cache = useQueryClient()
   const save = useMutation({
     mutationFn: (next: Config) => api<Config>('/admin/backup-settings', 'PUT', next),
-    onSuccess: () => cache.invalidateQueries({ queryKey: statusKey }),
+    onSuccess: () => {
+      notify({ text: t('backup.settingsSaved') })
+      return cache.invalidateQueries({ queryKey: statusKey })
+    },
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -187,7 +193,6 @@ function BackupSettings({ config }: { config: Config }) {
           </div>
         </fieldset>
         <div><button disabled={save.isPending} type="submit">{save.isPending ? t('common.saving') : t('backup.saveSettings')}</button></div>
-        {save.isSuccess && <p role="status">{t('backup.settingsSaved')}</p>}
         {save.isError && <p className="form-error" role="alert">{errorMessage(save.error, t('backup.settingsFailed'))}</p>}
       </form>
     </section>

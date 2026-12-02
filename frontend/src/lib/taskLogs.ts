@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { api, ApiError, ApiUserContext, getApiUser } from './api'
 import type { Task, Room, TaskCategory } from './tasks'
 import type { AuthUser } from './homescore'
@@ -29,6 +29,7 @@ export type TaskLog = {
 }
 
 export type TaskLogInput = {
+  reminder?: string
   task?: string
   name?: string
   points?: number
@@ -43,9 +44,12 @@ export type TaskLogFilters = {
   user?: string
   task?: string
   room?: string
+  category?: string
   week_start?: string
   dateFrom?: string
   dateTo?: string
+  limit?: string
+  before?: string
 }
 
 export type HouseholdMemberUser = {
@@ -71,7 +75,7 @@ const pendingCompletions = new Map<string, { key: string; confirmed: boolean; in
 
 export async function createTaskLog(input: TaskLogInput, actor = getApiUser(), confirmEarly = false) {
   const identity = JSON.stringify([actor, input.task, input.name, input.points, input.category || '',
-    input.room || '', input.completed_at || '', input.week_start || '', input.note || ''])
+    input.room || '', input.completed_at || '', input.week_start || '', input.note || '', input.reminder || ''])
   const request = pendingCompletions.get(identity) ?? {
     key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
     confirmed: false, input,
@@ -120,13 +124,24 @@ export function useTaskLogs(
   })
 }
 
+export function useTaskLogPages(householdId: string, filters: TaskLogFilters) {
+  const size = 50
+  return useInfiniteQuery({
+    queryKey: ['taskLogs', 'pages', householdId, filters],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => listTaskLogs({ ...filters, limit: String(size), before: pageParam }),
+    getNextPageParam: (page) => page.length === size ? page[page.length - 1].id : undefined,
+    enabled: Boolean(householdId),
+  })
+}
+
 function useCompletionMutation<Input, Output>(mutationFn: (input: Input, actor?: string) => Promise<Output>) {
   const cache = useQueryClient()
   const actor = useContext(ApiUserContext)
   return useMutation({
     mutationFn: (input: Input) => mutationFn(input, actor),
     onSuccess: () => {
-      for (const key of [taskLogsKeys.all, ['tasks', 'list'], ['recommendations'], ['scores']]) {
+      for (const key of [taskLogsKeys.all, ['tasks', 'list'], ['recommendations'], ['scores'], ['statistics'], ['reminders']]) {
         void cache.invalidateQueries({ queryKey: key })
       }
     },

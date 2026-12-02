@@ -564,6 +564,8 @@ paths:
       - {name: dateFrom, in: query, schema: {type: string, format: date}}
       - {name: dateTo, in: query, schema: {type: string, format: date}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}, description: 'Optional page size. Omit for the full existing list.'}
+      - {name: before, in: query, schema: {type: string, maxLength: 160}, description: 'Last completion ID from the previous page. Requires limit.'}
       responses:
         '200':
           description: Success
@@ -1055,6 +1057,144 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/reminders:
+    get:
+      summary: List reminders for the acting participant
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: direction, in: query, schema: {type: string, enum: [received, sent], default: received}}
+      - {name: status, in: query, schema: {type: string, enum: [pending, history, done, dismissed, cancelled]}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/ReminderPage'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Send a reminder
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ReminderCreate'}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Reminder'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '429': {$ref: '#/components/responses/HTTP429'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/reminders/{id}:
+    get:
+      summary: Read a reminder as participant
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Reminder'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Edit pending reminder as sender
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ReminderContent'}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Reminder'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/reminders/{id}/resolve:
+    post:
+      summary: Resolve pending reminder as recipient
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ReminderOutcome'}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Reminder'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/reminders/{id}/cancel:
+    post:
+      summary: Cancel pending reminder as sender
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: reminders:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Reminder'}}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/scores:
     get:
       summary: Read points and period totals
@@ -1072,6 +1212,41 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Scores'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/statistics:
+    get:
+      summary: Read actual completion aggregates for up to 366 inclusive days
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: dateFrom, in: query, required: true, schema: {type: string, format: date}}
+      - {name: dateTo, in: query, required: true, schema: {type: string, format: date}}
+      - {name: user, in: query, schema: {type: string, maxLength: 160}}
+      - {name: category, in: query, schema: {type: string, maxLength: 160}}
+      - {name: room, in: query, schema: {type: string, maxLength: 160}}
+      responses:
+        '200':
+          description: Per-member daily, category and up to 100 task aggregates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [kind, id, label, day, count, points]
+                  properties:
+                    kind: {type: string, enum: [member, category, task]}
+                    id: {type: string}
+                    label: {type: string}
+                    day: {type: string, description: 'Completion date for member rows, empty otherwise'}
+                    count: {type: integer}
+                    points: {type: number}
         '400': {$ref: '#/components/responses/HTTP400'}
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
@@ -1484,13 +1659,13 @@ components:
             user: {$ref: '#/components/schemas/User'}, household: {type: object, properties: {id: {type: string, minLength: 1},
                 name: {type: string}, locale: {$ref: '#/components/schemas/Locale'}}, required: [id, name]}}, required: [user, household]}]}
     TokenInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 80}, scopes: {type: array, items: {
-            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, expires: {type: string, format: date-time}},
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, expires: {type: string, format: date-time}},
       required: [name], additionalProperties: false}
     Token: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array, items: {
-            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, issued: {type: string}, expires: {
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, issued: {type: string}, expires: {
           type: string, format: date-time, nullable: true}}, required: [id, name, scopes, issued, expires]}
     IssuedToken: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array,
-          items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, issued: {type: string},
+          items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, issued: {type: string},
         expires: {type: string, format: date-time, nullable: true}, token: {type: string, pattern: '^[a-f0-9]{64}$'}}, required: [
         id, name, scopes, issued, expires, token]}
     Room: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
@@ -1540,10 +1715,60 @@ components:
           $ref: '#/components/schemas/TaskStatus'}}, required: [name, room, category, description, aliases, points, task_type,
         cadence_type, interval_days, min_gap_days, estimated_minutes, priority, counts_toward_weekly_goal, is_active, needs_done,
         id, archived_at, created_by, expand, statusInfo]}
+    Reminder:
+      type: object
+      required: [id, sender, recipient, senderName, recipientName, kind, text, task, taskAvailable, note, due, status, created, updated, resolved, completion]
+      properties:
+        id: {type: string}
+        sender: {type: string}
+        recipient: {type: string}
+        senderName: {type: string}
+        recipientName: {type: string}
+        kind: {type: string, enum: [text, catalogue]}
+        text: {type: string}
+        task: {type: string, nullable: true}
+        taskAvailable: {type: boolean}
+        note: {type: string}
+        due: {type: string, description: 'ISO local date or empty'}
+        status: {type: string, enum: [pending, done, dismissed, cancelled]}
+        created: {type: string, format: date-time}
+        updated: {type: string, format: date-time}
+        resolved: {type: string, format: date-time, nullable: true}
+        completion: {type: string, nullable: true}
+    ReminderPage:
+      type: object
+      required: [items, pending, more]
+      properties:
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/Reminder'}}
+        pending: {type: integer, minimum: 0}
+        more: {type: boolean}
+    ReminderContent:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [text, catalogue]}
+        text: {type: string, maxLength: 500}
+        task: {type: string, maxLength: 160}
+        note: {type: string, maxLength: 500}
+        due: {type: string, description: 'ISO local date or empty'}
+    ReminderCreate:
+      allOf:
+      - {$ref: '#/components/schemas/ReminderContent'}
+      - type: object
+        required: [recipient, idempotency_key]
+        properties:
+          recipient: {type: string, minLength: 1, maxLength: 160}
+          idempotency_key: {type: string, minLength: 1, maxLength: 128}
+    ReminderOutcome:
+      type: object
+      required: [outcome]
+      additionalProperties: false
+      properties:
+        outcome: {type: string, enum: [done, dismissed]}
     CompletionInput: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
         note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,
           minimum: 0, exclusiveMinimum: true, maximum: 100}, category: {type: string, minLength: 1}, room: {type: string},
-        task: {type: string, minLength: 1}, idempotency_key: {type: string, minLength: 1, maxLength: 128}, confirm_early: {
+        task: {type: string, minLength: 1}, reminder: {type: string, minLength: 1}, idempotency_key: {type: string, minLength: 1, maxLength: 128}, confirm_early: {
           type: boolean}}, required: [idempotency_key], additionalProperties: false}
     CompletionPatch: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
         note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,

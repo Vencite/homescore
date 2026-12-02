@@ -61,3 +61,9 @@ ran locally and which ran in CI.
 Run `bash ops/test-install.sh` for installer argument, artifact failure, port,
 transaction and Tailscale checks against synthetic command fixtures. This
 does not install systemd services or build release assets.
+
+Task catalog view preferences are scoped to the current household and user.
+Use the View control to group, sort or change density without changing filters.
+Existing tasks edit in place. Check draft preservation when a filter hides the
+row, cancellation, and focus after a save. Test quick logging and queued undo
+with synthetic tasks, including two separate completions of the same task.

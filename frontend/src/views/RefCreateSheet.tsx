@@ -1,3 +1,4 @@
+import { useToast } from '../lib/toast'
 import { categoryName } from '../lib/tasks'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/ui/Dialog'
@@ -36,6 +37,7 @@ type RefCreateSheetProps = {
 
 export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing }: RefCreateSheetProps) {
   const { t } = useTranslation()
+  const notify = useToast()
   const createRoomMutation = useCreateRoom(householdId)
   const createCategoryMutation = useCreateCategory(householdId)
   const updateRoomMutation = useUpdateRoom(householdId)
@@ -98,6 +100,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
       setError('root.server', { message: errorMessage(error, t('catalog.saveFailed')) })
       return
     }
+    notify({ text: t(isRoom ? 'catalog.roomSaved' : 'catalog.categorySaved') })
     onClose()
   }
 

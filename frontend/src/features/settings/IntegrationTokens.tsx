@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { formattingLocale } from '../../locales/language'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
@@ -10,11 +11,14 @@ type Token = { id: string; name: string; scopes: string[]; issued: string; expir
 const permissions = {
   'completions:write': 'tokens.completionScope',
   'catalog:write': 'tokens.catalogScope',
+  'reminders:read': 'reminders.readScope',
+  'reminders:write': 'reminders.writeScope',
   'goals:write': 'tokens.goalsScope',
 }
 
 export function IntegrationTokens() {
   const { t } = useTranslation()
+  const notify = useToast()
   const cache = useQueryClient()
   const tokens = useQuery({ queryKey: ['api-tokens'], queryFn: () => api<Token[]>('/tokens') })
   const [dialog, setDialog] = useState<'new' | Token | null>(null)
@@ -31,6 +35,7 @@ export function IntegrationTokens() {
     onSuccess: async (token) => {
       setDialog(null)
       setRaw(token)
+      notify({ text: t(token ? 'tokens.createdNotice' : 'tokens.revokedNotice') })
       setCopied(false)
       await cache.invalidateQueries({ queryKey: ['api-tokens'] })
     },
@@ -157,6 +162,7 @@ export function IntegrationTokens() {
                     try {
                       await navigator.clipboard.writeText(raw)
                       setCopied(true)
+                      notify({ text: t('common.copied') })
                     } catch {
                       setCopied(false)
                     }

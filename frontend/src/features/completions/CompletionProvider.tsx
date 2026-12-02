@@ -1,29 +1,25 @@
 import { useTranslation } from 'react-i18next'
-import { useRef, useState, useEffect, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
-import { ApiError, errorMessage } from '../../lib/api'
+import { ApiError, errorMessage, getApiUser } from '../../lib/api'
 import { useCreateTaskLog, useDeleteTaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { CompletionContext } from '../../lib/useCompleteTask'
+import { useToast } from '../../lib/toast'
 import { formatPoints } from '../../lib/weekScore'
 
 export function CompletionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const create = useCreateTaskLog()
   const remove = useDeleteTaskLog()
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<{ text: string; id?: string; error?: boolean } | null>(null)
   const [question, setQuestion] = useState<{ text: string; resolve: (value: boolean) => void } | null>(null)
-  useEffect(() => {
-    if (!notice || notice.error) return
-    const timer = setTimeout(() => setNotice(null), 10000)
-    return () => clearTimeout(timer)
-  }, [notice])
   async function save(input: TaskLogInput) {
     if (lock.current) return false
     lock.current = true
     setBusy(true)
-    setNotice(null)
+    const actor = getApiUser()
     try {
       let saved
       try {
@@ -36,28 +32,23 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
         if (!confirmed) return false
         saved = await create.mutateAsync({ input, confirmed })
       }
-      setNotice({
+      notify({
         text: t('completion.logged', { name: saved.task_name_snapshot, points: formatPoints(saved.points_snapshot) }),
-        id: saved.id,
+        action: {
+          label: t('common.undo'),
+          run: async () => {
+            if (getApiUser() !== actor) return true
+            await remove.mutateAsync(saved.id)
+            notify({ text: t('completion.undone') })
+            return true
+          },
+        },
       })
       return true
     } catch (error) {
-      setNotice({ text: errorMessage(error, t('completion.saveFailed')), error: true })
+      const key = error instanceof ApiError && error.reason?.startsWith('reminder_') ? 'errors.' + error.reason : 'completion.saveFailed'
+      notify({ text: t(key), variant: 'error' })
       return false
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
-  }
-  async function undo() {
-    if (!notice?.id || lock.current) return
-    lock.current = true
-    setBusy(true)
-    try {
-      await remove.mutateAsync(notice.id)
-      setNotice({ text: t('completion.undone') })
-    } catch (error) {
-      setNotice({ ...notice, text: errorMessage(error, t('completion.undoFailed')), error: true })
     } finally {
       lock.current = false
       setBusy(false)
@@ -68,7 +59,7 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
     setQuestion(null)
   }
   return (
-    <CompletionContext.Provider value={{ save, busy, notice, undo, dismiss: () => setNotice(null) }}>
+    <CompletionContext.Provider value={{ save, busy }}>
       {children}
       {question && (
         <Dialog title={t('completion.confirmDuplicate')} onClose={() => answer(false)}>

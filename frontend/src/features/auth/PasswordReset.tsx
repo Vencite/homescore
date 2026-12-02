@@ -17,6 +17,7 @@ export function PasswordReset() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     const form = new FormData(event.currentTarget)
     const password = String(form.get('password') ?? '')
     if (!requesting && password !== form.get('confirmation')) {
@@ -51,7 +52,7 @@ export function PasswordReset() {
             <>
               <label>{t('common.passwordHint')}<input name="password" type={shown ? 'text' : 'password'} autoComplete="new-password" minLength={12} required /></label>
               <label>{t('mail.confirmPassword')}<input name="confirmation" type={shown ? 'text' : 'password'} autoComplete="new-password" minLength={12} required /></label>
-              <button type="button" onClick={() => setShown(!shown)}>{t(shown ? 'mail.hide' : 'mail.show')}</button>
+              <button type="button" aria-pressed={shown} onClick={() => setShown(!shown)}>{t(shown ? 'mail.hide' : 'mail.show')}</button>
             </>
           )}
           <button type="submit" className="primary-button" disabled={pending}>

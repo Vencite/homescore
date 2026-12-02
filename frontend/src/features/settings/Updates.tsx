@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -38,6 +39,7 @@ const isBusy = (operation: Operation | null | undefined) => operation && !['succ
 
 export function Updates() {
   const { t } = useTranslation()
+  const notify = useToast()
   const cache = useQueryClient()
   const [confirm, setConfirm] = useState<Candidate | null>(null)
   const status = useQuery({
@@ -53,7 +55,8 @@ export function Updates() {
       command.action === 'settings' ? 'PUT' : 'POST',
       command.action === 'install' ? command.candidate : command.action === 'settings' ? { enabled: command.enabled } : undefined,
     ),
-    onSuccess: () => {
+    onSuccess: (_, command) => {
+      if (command.action === 'check') notify({ text: t('updates.accepted'), variant: 'info' })
       setConfirm(null)
       void cache.invalidateQueries({ queryKey: key })
     },

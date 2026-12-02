@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../../lib/api'
@@ -6,12 +7,16 @@ import { categoryName, useCategories } from '../../lib/tasks'
 
 export function HouseholdPreferences({ owner }: { owner: boolean }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const scores = useScores()
   const categories = useCategories('home')
   const cache = useQueryClient()
   const save = useMutation({
     mutationFn: (category: string) => api('/household/preferences', 'PUT', { category }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['scores'] }),
+    onSuccess: () => {
+      notify({ text: t('settings.preferenceSaved') })
+      return cache.invalidateQueries({ queryKey: ['scores'] })
+    },
   })
   return (
     <section className="preference">
@@ -43,7 +48,6 @@ export function HouseholdPreferences({ owner }: { owner: boolean }) {
         <p>{scores.isError || categories.isError ? t('settings.preferencesFailed') : t('common.loadingEllipsis')}</p>
       )}
       {save.isError && <p role="alert">{errorMessage(save.error, t('settings.preferenceSaveFailed'))}</p>}
-      {save.isSuccess && <small role="status">{t('settings.preferenceSaved')}</small>}
     </section>
   )
 }

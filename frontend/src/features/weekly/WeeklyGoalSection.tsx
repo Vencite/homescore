@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { decimalInput, parseDecimal } from '../../lib/decimal'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
@@ -14,6 +15,7 @@ export function WeeklyGoalSection({ weekStart, target }: { weekStart: string; ta
 
 function GoalEditor({ weekStart, initialTarget, onClose }: { weekStart: string; initialTarget: string; onClose: () => void }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const upsert = useUpsertWeeklyGoal()
   const [value, setValue] = useState(initialTarget)
   const [error, setError] = useState('')
@@ -27,6 +29,7 @@ function GoalEditor({ weekStart, initialTarget, onClose }: { weekStart: string; 
     }
     try {
       await upsert.mutateAsync({ week_start: weekStart, target_points: parsed })
+      notify({ text: t('weekly.goalSaved') })
       onClose()
     } catch (error) {
       setError(errorMessage(error, t('weekly.saveGoalFailed')))

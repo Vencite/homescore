@@ -147,7 +147,7 @@ Only the sender and recipient can see a reminder. A cookie session uses the norm
 | `POST /api/reminders/{id}/resolve` | Recipient session or recipient token with `reminders:write`. Body `{"outcome":"done"}` or `{"outcome":"dismissed"}` | Terminal reminder without a scoring entry |
 | `POST /api/reminders/{id}/cancel` | Sender session or sender token with `reminders:write`. No body | Terminal cancelled reminder |
 
-Inaccessible resources return 404. A transition on a terminal reminder returns 409. To resolve a catalogue reminder with points, submit its ID as optional `reminder` in the matching `POST /api/completions` request as the recipient. Tokens need both `reminders:write` and `completions:write`. The two writes commit together. Future dates return `reminder_actual_required` without changes. Correction retains the link. Deleting the linked completion reopens only that reminder, or cancels it if the recipient is inactive.
+Inaccessible resources return 404. A transition on a terminal reminder returns 409. To resolve a catalogue reminder with points, submit its ID as optional `reminder` in the matching `POST /api/completions` request as the recipient. Tokens need both `reminders:write` and `completions:write`. The two writes commit together. Future dates return `reminder_actual_required` without changes. Correction retains the link and rejects future dates on linked completions with the same error. Deleting the linked completion reopens only that reminder, or cancels it if the recipient is inactive.
 
 ## curl examples
 

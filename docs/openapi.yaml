@@ -635,6 +635,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
       summary: Edit one of your completions
+      description: Correcting a linked reminder completion to a future date returns reminder_actual_required.
       x-session-role: member
       security:
       - sessionCookie: []

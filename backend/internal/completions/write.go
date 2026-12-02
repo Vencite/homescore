@@ -184,6 +184,15 @@ func (s Service) correct(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if input.Date > today {
+		var linked bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM reminders WHERE completion=?)", id).Scan(&linked); err != nil {
+			return nil, err
+		}
+		if linked {
+			return nil, web.Error{Status: 400, Reason: "reminder_actual_required", Message: "Przypomnienie wymaga rzeczywistego wykonania zadania."}
+		}
+	}
 	if task.Valid && (input.Name != "" || input.Points != nil || input.Category != nil || input.Room != nil) {
 		return nil, web.BadRequest("Wpis katalogowy zachowuje dane zadania z dnia zapisu.")
 	}

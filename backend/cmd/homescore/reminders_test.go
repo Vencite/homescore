@@ -94,6 +94,8 @@ func TestHouseholdReminders(t *testing.T) {
 	with(sender, "POST", base+"/"+id+"/cancel", "", 409)
 	with(recipient, "DELETE", "/api/completions/"+ordinary, "", 200)
 	checkJSON(t, with(recipient, "GET", base+"/"+id, "", 200), `"status":"done"`)
+	checkJSON(t, with(recipient, "PATCH", "/api/completions/"+completion, fmt.Sprintf(`{"completed_at":%q}`, tomorrow), 400), `"reason":"reminder_actual_required"`)
+	checkJSON(t, with(recipient, "GET", "/api/completions/"+completion, "", 200), `"planned":false`, `"points_snapshot":2.5`)
 	with(recipient, "PATCH", "/api/completions/"+completion, fmt.Sprintf(`{"completed_at":%q,"note":"corrected"}`, time.Now().UTC().Format(time.DateOnly)), 200)
 	checkJSON(t, with(recipient, "GET", base+"/"+id, "", 200), `"completion":"`+completion+`"`)
 	with(recipient, "DELETE", "/api/completions/"+completion, "", 200)

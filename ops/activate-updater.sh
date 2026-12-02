@@ -55,7 +55,7 @@ start_timer() {
 }
 rollback() {
   [[ -f $stage/previous && -f $pending ]] || fail 'The saved previous updater is missing. Restore it from trusted backup.'
-  local expected before started pid stable_pid='' legacy_previous=false verified=false
+  local expected before started pid restored_version stable_pid='' legacy_previous=false verified=false
   expected=$(jq -er .previous "$pending")
   before=$(jq -ec '.deployment' "$pending")
   [[ $(identity) == "$before" ]] || fail 'The application deployment has changed since activation began.'
@@ -64,8 +64,11 @@ rollback() {
   rm -f -- "$root/worker-start.json" "$root/public/heartbeat.json"
   started=$(date +%s)
   systemctl start "$unit" || fail "Rollback could not restart the previous updater. Keep $stage and inspect the journal."
-  if ! [[ $("$binary" --updater-version 2>/dev/null) == "$expected" ]]; then
-    [[ $expected == 0.2.0 ]] || fail 'Restored updater identity does not match the saved version.'
+  cmp -s -- "$binary" "$stage/previous" || fail 'The restored executable differs from the saved binary.'
+  if restored_version=$("$binary" --updater-version 2>/dev/null); then
+    [[ $restored_version == "$expected" ]] || fail 'Restored updater identity does not match the saved version.'
+  else
+    [[ $expected == 0.2.0 ]] || fail 'Could not identify the restored updater.'
     legacy_previous=true
   fi
   for _ in {1..20}; do

@@ -123,9 +123,15 @@ func (w *apiFallback) Write(p []byte) (int, error) {
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		// shortcut: never emit a truncated 2xx body when encoding fails
+		status = http.StatusInternalServerError
+		body, _ = json.Marshal(map[string]string{"message": "Nie udało się wykonać operacji.", "code": "internal_error"})
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+	_, _ = w.Write(append(body, '\n'))
 }
 
 // Read projection shared by DB-backed API endpoints returning rows as JSON.

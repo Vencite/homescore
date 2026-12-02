@@ -39,7 +39,7 @@ func (d *details) validate(today string) error {
 		return web.BadRequest("Wybierz poniedziałek tygodnia rozliczeniowego.")
 	}
 	d.Name = strings.TrimSpace(d.Name)
-	if (d.Name != "" && !web.Text(d.Name, 160)) || (d.Points != nil && (*d.Points <= 0 || d.Name == "")) {
+	if (d.Name != "" && !web.Text(d.Name, 160)) || (d.Points != nil && (*d.Points <= 0 || *d.Points > 100 || d.Name == "")) {
 		return web.BadRequest("Podaj nazwę i dodatnią liczbę punktów.")
 	}
 	return nil

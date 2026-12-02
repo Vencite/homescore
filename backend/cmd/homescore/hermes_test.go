@@ -86,6 +86,12 @@ func TestHermesJournal(t *testing.T) {
 	call("PATCH", "/api/completions/"+foreign, `{"completed_at":"2026-01-01"}`, "", 404)
 	checkJSON(t, call("POST", "/api/completions", `{"name":"Inny","points":7,"idempotency_key":"paint"}`, "", 409), `"code":"idempotency_conflict"`)
 	call("DELETE", "/api/completions/"+foreign, "", "", 404)
+	// One-off points share the catalogue upper bound of 100.
+	call("POST", "/api/completions", `{"name":"Setka","points":100,"idempotency_key":"hundred"}`, "", 200)
+	checkJSON(t, call("POST", "/api/completions", `{"name":"Za dużo","points":100.01,"idempotency_key":"over"}`, "", 400), `"code":"invalid_request"`)
+	checkJSON(t, call("POST", "/api/completions", `{"name":"Ogromna","points":1e308,"idempotency_key":"huge"}`, "", 400), `"code":"invalid_request"`)
+	checkJSON(t, call("PATCH", "/api/completions/"+painted, `{"completed_at":"`+date+`","name":"Pomalowałem drzwi","points":101}`, "", 400), `"code":"invalid_request"`)
+	call("PATCH", "/api/completions/"+painted, `{"completed_at":"`+date+`","name":"Pomalowałem drzwi","points":2.5}`, "", 200)
 	call("POST", "/api/tasks", "{}", "", 403)
 	call("POST", "/api/tokens", "{}", "", 403)
 	call("PUT", "/api/profile/locale", `{"locale":"en"}`, "", 403)

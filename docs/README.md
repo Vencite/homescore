@@ -12,9 +12,7 @@ Use this index to find the guide for your task and the page to update when behav
 | Develop locally, change the UI or run verification | [Development](DEVELOPMENT.md) |
 | Add UI text, format localized values or change language preferences | [Localization](I18N.md) |
 
-The [project README](../README.md) is the product entry point. The
-[`ux-rework/`](ux-rework/) mockups and [screenshots](ux-rework/screenshots/)
-record the historical #5 redesign. Use the running app to verify current UI.
+The [project README](../README.md) is the product entry point.
 
 ## Maintaining the docs
 

@@ -1,5 +1,6 @@
+import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
-import { DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, ChevronRight } from 'lucide-react'
+import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, ChevronRight } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
@@ -31,12 +32,14 @@ export function SettingsTiles({
         <HouseholdPreferences owner={user.role === 'owner'} />
       </div>
     )
+  if (path === '/ustawienia/api') return <IntegrationTokens />
   const groups = [
     {
       name: 'Gospodarstwo',
       rows: [
         { label: 'Użytkownicy', icon: Users, path: '/ustawienia/uzytkownicy' },
         { label: 'Punktacja', icon: SlidersHorizontal, path: '/ustawienia/punktacja' },
+        { label: 'API i integracje', icon: KeyRound, path: '/ustawienia/api' },
       ],
     },
     {

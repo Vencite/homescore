@@ -59,10 +59,12 @@ export function ActivityRow({
   log,
   today,
   children,
+  action,
 }: {
   log: TaskLog
   today?: string
   children?: ReactNode
+  action?: ReactNode
 }) {
   return (
     <li className="journal-row">
@@ -81,6 +83,7 @@ export function ActivityRow({
         {children}
       </div>
       <strong className="points">{formatPoints(log.points_snapshot)} pkt</strong>
+      {action}
     </li>
   )
 }

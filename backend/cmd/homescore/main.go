@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -21,6 +22,7 @@ import (
 	"homescore/internal/recommendations"
 	"homescore/internal/scoring"
 	"homescore/internal/tasks"
+	"homescore/internal/web"
 )
 
 func main() {
@@ -107,16 +109,24 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string) ht
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
 	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)
-	mux.HandleFunc("/api/", http.NotFound)
+	var frontend http.Handler = http.NotFoundHandler()
 	if assets != "" {
-		mux.Handle("/", spa(assets))
+		frontend = spa(assets)
 	}
-	protect := http.NewCrossOriginProtection().Handler(mux)
+	protect := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
-		protect.ServeHTTP(w, r)
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			if protect.Check(r) != nil {
+				web.WriteError(w, web.Error{Status: 403, Message: "Żądanie pochodzi z innej witryny."})
+				return
+			}
+			web.ServeAPI(mux, w, r)
+			return
+		}
+		frontend.ServeHTTP(w, r)
 	})
 }
 

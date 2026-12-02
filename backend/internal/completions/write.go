@@ -80,9 +80,9 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	err = tx.QueryRowContext(ctx, "SELECT completion_id,payload_hash FROM completion_requests WHERE user_id=? AND request_key=?", user, input.Key).Scan(&id, &previous)
 	if err == nil {
 		if !bytes.Equal(previous, hash[:]) {
-			return nil, web.Error{Status: 409, Message: "Identyfikator został użyty do innego wpisu."}
+			return nil, web.Error{Status: 409, Code: "idempotency_conflict", Message: "Identyfikator został użyty do innego wpisu."}
 		}
-		return web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+		return web.One(tx.QueryRowContext(ctx, logProjection(r)+" WHERE l.id=?", today, today, user, id))
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -134,7 +134,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if _, err = tx.ExecContext(ctx, "INSERT INTO completion_requests VALUES (?,?,?,?)", user, input.Key, hash[:], id); err != nil {
 		return nil, err
 	}
-	saved, err := web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+	saved, err := web.One(tx.QueryRowContext(ctx, logProjection(r)+" WHERE l.id=?", today, today, user, id))
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (s Service) correct(w http.ResponseWriter, r *http.Request) (any, error) {
 	if count == 0 {
 		return nil, sql.ErrNoRows
 	}
-	saved, err := web.One(tx.QueryRowContext(ctx, selectLog+" WHERE l.id=?", today, today, user, id))
+	saved, err := web.One(tx.QueryRowContext(ctx, logProjection(r)+" WHERE l.id=?", today, today, user, id))
 	if err != nil {
 		return nil, err
 	}

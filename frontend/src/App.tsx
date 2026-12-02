@@ -216,6 +216,7 @@ function App() {
     '/ustawienia/kategorie': 'Kategorie',
     '/ustawienia/pomieszczenia': 'Pomieszczenia',
     '/ustawienia/punktacja': 'Punktacja',
+    '/ustawienia/api': 'API i integracje',
     '/ustawienia/uzytkownicy': 'Użytkownicy',
   }
   const title = settingsTitles[path] ?? activeRoute.title

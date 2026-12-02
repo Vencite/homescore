@@ -79,19 +79,23 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Service) avatar(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if r.Header.Get("Authorization") != "" {
+		web.WriteError(w, forbidden)
+		return
+	}
 	if _, err := s.authenticate(r); err != nil {
-		http.Error(w, "Brak dostępu.", http.StatusUnauthorized)
+		web.WriteError(w, unauthorized)
 		return
 	}
 	var image []byte
 	var kind string
 	err := s.DB.QueryRowContext(r.Context(), "SELECT avatar,avatar_type FROM users WHERE id=? AND avatar_version=?", r.PathValue("id"), r.PathValue("version")).Scan(&image, &kind)
 	if errors.Is(err, sql.ErrNoRows) {
-		http.NotFound(w, r)
+		web.WriteError(w, web.Error{Status: 404, Message: "Nie znaleziono awatara."})
 		return
 	}
 	if err != nil {
-		http.Error(w, "Nie udało się odczytać awatara.", http.StatusInternalServerError)
+		web.WriteError(w, web.Error{Status: 500, Message: "Nie udało się odczytać awatara."})
 		return
 	}
 	w.Header().Set("Content-Type", kind)

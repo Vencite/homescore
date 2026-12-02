@@ -95,5 +95,8 @@ func Restore(ctx context.Context, destination, source string) error {
 	if err := migrate(ctx, db); err != nil {
 		return err
 	}
+	if _, err := db.ExecContext(ctx, "DELETE FROM api_tokens"); err != nil {
+		return err
+	}
 	return Backup(ctx, db, destination)
 }

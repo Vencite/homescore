@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -80,6 +81,7 @@ type taskInput struct {
 
 func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/tasks", require(s.list))
+	mux.Handle("GET /api/tasks/{id}", require(s.detail))
 	mux.Handle("POST /api/tasks", require(s.save))
 	mux.Handle("PATCH /api/tasks/{id}", require(s.save))
 	s.registerReferences(mux, require)
@@ -125,7 +127,24 @@ func scanTask(row interface{ Scan(...any) error }, today time.Time) (Task, error
 }
 
 func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
-	return s.List(r.Context(), r.URL.Query().Get("all") == "true", time.Now().In(s.Location))
+	today := time.Now().In(s.Location)
+	list, err := s.List(r.Context(), r.URL.Query().Get("all") == "true", today)
+	if err != nil {
+		return nil, err
+	}
+	normalize := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
+	term := normalize(r.URL.Query().Get("q"))
+	if term != "" {
+		list = slices.DeleteFunc(list, func(task Task) bool {
+			return !strings.Contains(normalize(task.Name), term) && !strings.Contains(normalize(task.Aliases), term) && !strings.Contains(normalize(task.Description), term)
+		})
+	}
+	return list, nil
+}
+
+func (s Service) detail(_ http.ResponseWriter, r *http.Request) (any, error) {
+	today := time.Now().In(s.Location)
+	return scanTask(s.DB.QueryRowContext(r.Context(), selectTask+" WHERE t.id=? AND (? OR t.is_active)", today.Format(time.DateOnly), r.PathValue("id"), r.URL.Query().Get("all") == "true"), today)
 }
 
 func (s Service) List(ctx context.Context, all bool, today time.Time) ([]Task, error) {

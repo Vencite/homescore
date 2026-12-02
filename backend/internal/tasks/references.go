@@ -32,6 +32,9 @@ func (s Service) registerReferences(mux *http.ServeMux, require func(web.Handler
 		mux.Handle("GET /api/"+table, require(func(_ http.ResponseWriter, r *http.Request) (any, error) {
 			return web.List(s.DB.QueryContext(r.Context(), "SELECT "+fields+" FROM "+table+listWhere+" ORDER BY is_active DESC,sort_order,name,id", r.URL.Query().Get("all") == "true"))
 		}))
+		mux.Handle("GET /api/"+table+"/{id}", require(func(_ http.ResponseWriter, r *http.Request) (any, error) {
+			return web.One(s.DB.QueryRowContext(r.Context(), "SELECT "+fields+" FROM "+table+listWhere+" AND id=?", r.URL.Query().Get("all") == "true", r.PathValue("id")))
+		}))
 		save := require(func(w http.ResponseWriter, r *http.Request) (any, error) {
 			var input referenceInput
 			if err := web.Decode(w, r, &input); err != nil {

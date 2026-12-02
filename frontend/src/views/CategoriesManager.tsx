@@ -91,7 +91,9 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                       </span>
                     )}
                     <h3>{category.name}</h3>
-                    <span className="points-pill">{categoryKindLabels[category.kind]}</span>
+                    {categoryKindLabels[category.kind] !== category.name && (
+                      <small>{categoryKindLabels[category.kind]}</small>
+                    )}
                   </div>
                   <ul className="task-meta">
                     {isGlobal ? (

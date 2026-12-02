@@ -31,7 +31,7 @@ type Service struct {
 
 type User struct {
 	ID     string `json:"id"`
-	Email  string `json:"email"`
+	Email  string `json:"email,omitempty"`
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`
 	Role   string `json:"role"`
@@ -52,9 +52,12 @@ type accountInput struct {
 
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/session", web.Handler(s.session))
-	mux.Handle("POST /api/setup", web.Handler(s.setup))
-	mux.Handle("POST /api/login", web.Handler(s.login))
-	mux.Handle("POST /api/logout", web.Handler(s.logout))
+	mux.Handle("POST /api/setup", web.Handler(sessionOnly(s.setup)))
+	mux.Handle("POST /api/login", web.Handler(sessionOnly(s.login)))
+	mux.Handle("POST /api/logout", web.Handler(sessionOnly(s.logout)))
+	mux.Handle("GET /api/tokens", s.Require(s.apiToken))
+	mux.Handle("POST /api/tokens", s.Require(s.apiToken))
+	mux.Handle("DELETE /api/tokens/{id}", s.Require(s.apiToken))
 	mux.Handle("GET /api/members", s.Require(s.members))
 	mux.Handle("POST /api/members", s.Require(s.addMember))
 	mux.Handle("PUT /api/members/{id}/password", s.Require(s.manageMember))
@@ -73,6 +76,13 @@ func Current(r *http.Request) User { return r.Context().Value(userKey{}).(User) 
 
 func (s *Service) Require(handler web.Handler) http.Handler {
 	return web.Handler(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if r.Header.Get("Authorization") != "" {
+			user, err := s.bearer(r)
+			if err != nil {
+				return nil, err
+			}
+			return handler(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+		}
 		user, err := s.authenticate(r)
 		if err != nil {
 			return nil, err
@@ -118,8 +128,26 @@ func (s *Service) authenticate(r *http.Request) (User, error) {
 	return user, err
 }
 
+func sessionOnly(handler web.Handler) web.Handler {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if r.Header.Get("Authorization") != "" {
+			return nil, web.Error{Status: 403, Message: "Ta operacja wymaga sesji."}
+		}
+		return handler(w, r)
+	}
+}
+
 func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
-	user, err := s.authenticate(r)
+	var user User
+	var err error
+	if r.Header.Get("Authorization") != "" {
+		user, err = s.bearer(r)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		user, err = s.authenticate(r)
+	}
 	if errors.Is(err, unauthorized) {
 		var setup bool
 		err := s.DB.QueryRowContext(r.Context(), "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&setup)

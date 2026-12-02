@@ -104,7 +104,7 @@ export function MemberAccess({
           </div>
         )
       })}
-      {user.role === 'owner' && members.data?.length === 1 && (
+      {user.role === 'owner' && members.isSuccess && (
         <details>
           <summary>Dodaj użytkownika</summary>
           {addForm}

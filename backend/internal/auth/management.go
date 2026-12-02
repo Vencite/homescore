@@ -60,6 +60,9 @@ func (s *Service) manageMember(w http.ResponseWriter, r *http.Request) (any, err
 	if _, err = tx.ExecContext(r.Context(), "DELETE FROM sessions WHERE user_id=?", id); err != nil {
 		return nil, err
 	}
+	if _, err = tx.ExecContext(r.Context(), "DELETE FROM api_tokens WHERE user_id=?", id); err != nil {
+		return nil, err
+	}
 	return nil, tx.Commit()
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ActivityRow, QueryState } from '../components/ui/JournalRows'
 import { Dialog } from '../components/ui/Dialog'
 import { CompletionSheet } from '../features/completions/CompletionSheet'
@@ -97,7 +97,25 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
               <h2>{key === 'Planowane' ? key : relativeDay(key, today)}</h2>
               <ul>
                 {groups.get(key)!.map((log) => (
-                  <ActivityRow key={log.id} log={log} today={today}>
+                  <ActivityRow
+                    key={log.id}
+                    log={log}
+                    today={today}
+                    action={
+                      log.user === userId && (
+                        <button
+                          className="icon-button delete-entry"
+                          aria-label={'Usuń: ' + log.task_name_snapshot}
+                          onClick={() => {
+                            remove.reset()
+                            setRemoving(log)
+                          }}
+                        >
+                          <Trash2 />
+                        </button>
+                      )
+                    }
+                  >
                     {log.week_start !== monday(log.completed_at) && (
                       <p>Tydzień rozliczeniowy {range(log.week_start)}</p>
                     )}
@@ -109,14 +127,6 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                       {log.user === userId && (
                         <div>
                           <button onClick={() => setEditing(log)}>Popraw</button>{' '}
-                          <button
-                            onClick={() => {
-                              remove.reset()
-                              setRemoving(log)
-                            }}
-                          >
-                            Usuń
-                          </button>
                         </div>
                       )}
                     </details>

@@ -54,7 +54,7 @@ func TestHomeScore(t *testing.T) {
 	member := `{"email":"second@example.com","name":"Domownik","password":"second-password"}`
 	request(t, guest, server.URL, "POST", "/api/members", member, 401)
 	request(t, owner, server.URL, "POST", "/api/members", member, 200)
-	request(t, owner, server.URL, "POST", "/api/members", strings.Replace(member, "second@example.com", "third@example.com", 1), 400)
+	request(t, owner, server.URL, "POST", "/api/members", strings.Replace(member, "second@example.com", "third@example.com", 1), 200)
 	login := `{"email":"second@example.com","password":"second-password","remember":true}`
 	request(t, other, server.URL, "POST", "/api/login", login, 200)
 	request(t, other, server.URL, "POST", "/api/members", member, 403)

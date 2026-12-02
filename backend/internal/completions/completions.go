@@ -3,6 +3,7 @@ package completions
 import (
 	"database/sql"
 	"net/http"
+	"strings"
 	"time"
 
 	"homescore/internal/auth"
@@ -17,6 +18,7 @@ type Service struct {
 
 func (s Service) Register(mux *http.ServeMux, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/completions", require(s.list))
+	mux.Handle("GET /api/completions/{id}", require(s.detail))
 	mux.Handle("POST /api/completions", require(s.create))
 	mux.Handle("PATCH /api/completions/{id}", require(s.correct))
 	mux.Handle("DELETE /api/completions/{id}", require(s.remove))
@@ -35,6 +37,13 @@ const selectLog = `
 				'expand',json_object('room',CASE WHEN l.room IS NOT NULL THEN json_object('id',l.room,'name',l.room_name,'icon',l.room_icon) END,
 					'category',json_object('id',l.category,'name',l.category_name,'kind',l.category_kind)))))
 	FROM completions l JOIN users u ON u.id=l.user_id `
+
+func logProjection(r *http.Request) string {
+	if r.Header.Get("Authorization") != "" {
+		return strings.Replace(selectLog, "'email',u.email,", "", 1)
+	}
+	return selectLog
+}
 
 func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 	query := r.URL.Query()
@@ -55,7 +64,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, web.BadRequest("Wybierz poniedziałek.")
 	}
 	for _, filter := range []struct{ field, value string }{
-		{"l.user_id=", query.Get("user")}, {"l.task=", query.Get("task")}, {"l.room=", query.Get("room")},
+		{"l.user_id=", query.Get("user")}, {"l.task=", query.Get("task")}, {"l.category=", query.Get("category")}, {"l.room=", query.Get("room")},
 		{"l.week_start=", query.Get("week_start")}, {"l.completed_at>=", from}, {"l.completed_at<=", to},
 	} {
 		if filter.value != "" {
@@ -63,7 +72,12 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 			args = append(args, filter.value)
 		}
 	}
-	return web.List(s.DB.QueryContext(r.Context(), selectLog+where+" ORDER BY l.completed_at DESC,l.created DESC,l.rowid DESC", args...))
+	return web.List(s.DB.QueryContext(r.Context(), logProjection(r)+where+" ORDER BY l.completed_at DESC,l.created DESC,l.rowid DESC", args...))
+}
+
+func (s Service) detail(_ http.ResponseWriter, r *http.Request) (any, error) {
+	today := time.Now().In(s.Location).Format(time.DateOnly)
+	return web.One(s.DB.QueryRowContext(r.Context(), logProjection(r)+" WHERE l.id=?", today, today, auth.Current(r).ID, r.PathValue("id")))
 }
 
 func validDate(value string) bool {

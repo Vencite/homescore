@@ -216,3 +216,22 @@ func idOf(t *testing.T, body string) string {
 	}
 	return value.ID
 }
+
+func TestLoginWithTextPasswordHash(t *testing.T) {
+	db, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "homescore.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	defer server.Close()
+	const credentials = `{"email":"owner@example.test","password":"fixture-password"}`
+	request(t, browser(t), server.URL, "POST", "/api/setup",
+		`{"household":"Fixture","name":"Owner","email":"owner@example.test","password":"fixture-password"}`, 200)
+	if _, err := db.Exec("UPDATE users SET password_hash=CAST(password_hash AS TEXT) WHERE role='owner'"); err != nil {
+		t.Fatal(err)
+	}
+	client := browser(t)
+	request(t, client, server.URL, "POST", "/api/login", credentials, 200)
+	checkJSON(t, request(t, client, server.URL, "GET", "/api/session", "", 200), `"role":"owner"`)
+}

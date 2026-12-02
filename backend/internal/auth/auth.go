@@ -304,8 +304,11 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
+	// SQLite can store manually imported hashes as TEXT. Compare the verified bytes in the transaction.
 	var valid bool
-	if err := tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND active AND password_hash=?)", id, hash).Scan(&valid); err != nil {
+	if err := tx.QueryRowContext(r.Context(), `
+		SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND active AND CAST(password_hash AS BLOB)=?)`,
+		id, hash).Scan(&valid); err != nil {
 		return nil, err
 	}
 	if !valid {

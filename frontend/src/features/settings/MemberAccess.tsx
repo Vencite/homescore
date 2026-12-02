@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
 import { UserAvatar } from '../../components/UserAvatar'
@@ -16,6 +17,7 @@ export function MemberAccess({
   onSession: () => Promise<void>
   addForm: React.ReactNode
 }) {
+  const { t } = useTranslation()
   const members = useHouseholdMembers('home')
   const cache = useQueryClient()
   const [action, setAction] = useState<{
@@ -54,21 +56,21 @@ export function MemberAccess({
       setAction(null)
       setNotice(
         action.mode === 'remove'
-          ? 'Usunięto dostęp domownika.'
+          ? t('members.removed')
           : action.mode === 'password'
-            ? 'Zmieniono hasło i zakończono sesje użytkownika.'
-            : 'Zapisano profil.',
+            ? t('members.passwordChanged')
+            : t('members.profileSaved'),
       )
       if (action.target.id === user.id) await onSession()
     } catch (err) {
-      setError(errorMessage(err, 'Nie udało się zapisać zmiany.'))
+      setError(errorMessage(err, t('members.saveFailed')))
     } finally {
       setBusy(false)
     }
   }
   return (
     <section className="card settings-page">
-      {members.isError && <p role="alert">Nie udało się pobrać użytkowników.</p>}
+      {members.isError && <p role="alert">{t('members.loadFailed')}</p>}
       {members.data?.map((m) => {
         const target = m.expand?.user
         if (!target) return null
@@ -79,24 +81,24 @@ export function MemberAccess({
               <div>
                 <h3>{target.name}</h3>
                 <small>
-                  {m.role === 'owner' ? 'Administrator' : 'Domownik'} · {target.email}
+                  {m.role === 'owner' ? t('common.administrator') : t('common.member')} · {target.email}
                 </small>
               </div>
             </div>
             {(user.role === 'owner' || target.id === user.id) && (
               <details>
-                <summary>{target.id === user.id ? 'Moje konto' : 'Zarządzaj kontem'}</summary>
+                <summary>{target.id === user.id ? t('members.myAccount') : t('members.manage')}</summary>
                 <div className="ref-links">
                   {target.id === user.id ? (
-                    <button onClick={() => open(target, 'profile')}>Zmień imię lub awatar</button>
+                    <button onClick={() => open(target, 'profile')}>{t('members.edit')}</button>
                   ) : (
-                    <button onClick={() => open(target, 'avatar')}>Zmień awatar</button>
+                    <button onClick={() => open(target, 'avatar')}>{t('members.avatar')}</button>
                   )}
                   {user.role === 'owner' && (
-                    <button onClick={() => open(target, 'password')}>Ustaw nowe hasło</button>
+                    <button onClick={() => open(target, 'password')}>{t('members.setPassword')}</button>
                   )}
                   {user.role === 'owner' && m.role !== 'owner' && (
-                    <button onClick={() => open(target, 'remove')}>Usuń użytkownika</button>
+                    <button onClick={() => open(target, 'remove')}>{t('members.remove')}</button>
                   )}
                 </div>
               </details>
@@ -106,7 +108,7 @@ export function MemberAccess({
       })}
       {user.role === 'owner' && members.isSuccess && (
         <details>
-          <summary>Dodaj użytkownika</summary>
+          <summary>{t('members.add')}</summary>
           {addForm}
         </details>
       )}
@@ -115,12 +117,12 @@ export function MemberAccess({
         <Dialog
           title={
             action.mode === 'remove'
-              ? 'Usunąć użytkownika?'
+              ? t('members.confirmRemove')
               : action.mode === 'password'
-                ? 'Ustaw nowe hasło'
+                ? t('members.setPassword')
                 : action.mode === 'profile'
-                  ? 'Moje konto'
-                  : 'Zmień awatar'
+                  ? t('members.myAccount')
+                  : t('members.avatar')
           }
           dirty={dirty}
           pending={busy}
@@ -129,7 +131,7 @@ export function MemberAccess({
           <form className="sheet-body" onSubmit={submit} onChange={() => setDirty(true)}>
             {action.mode === 'profile' ? (
               <label>
-                Imię
+                {t('common.firstName')}
                 <input
                   name="name"
                   autoComplete="name"
@@ -142,11 +144,11 @@ export function MemberAccess({
               <strong>{action.target.name}</strong>
             )}
             {action.mode === 'remove' ? (
-              <p>Domownik straci dostęp do aplikacji. Jego wykonania pozostaną w historii.</p>
+              <p>{t('members.removeSummary')}</p>
             ) : action.mode === 'password' ? (
               <>
                 <label>
-                  Nowe hasło
+                  {t('members.newPassword')}
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -155,11 +157,11 @@ export function MemberAccess({
                     required
                   />
                 </label>
-                <small>Minimum 12 znaków. Po zmianie trzeba zalogować się ponownie.</small>
+                <small>{t('members.passwordHint')}</small>
               </>
             ) : (
               <label>
-                Plik awatara
+                {t('members.avatarFile')}
                 <input
                   name="avatar"
                   type="file"
@@ -170,7 +172,7 @@ export function MemberAccess({
             )}
             {error && <p role="alert">{error}</p>}
             <button className={action.mode === 'remove' ? 'danger' : 'primary-button'} disabled={busy}>
-              {busy ? 'Zapisywanie…' : action.mode === 'remove' ? 'Usuń dostęp' : 'Zapisz'}
+              {busy ? t('common.saving') : action.mode === 'remove' ? t('members.removeAccess') : t('common.save')}
             </button>
           </form>
         </Dialog>

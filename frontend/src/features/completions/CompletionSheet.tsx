@@ -1,3 +1,6 @@
+import { decimalInput, parseDecimal } from '../../lib/decimal'
+import { categoryName } from '../../lib/tasks'
+import { useTranslation } from 'react-i18next'
 import { useRef, useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
 import { monday, range } from '../../lib/calendar'
@@ -21,6 +24,7 @@ export function CompletionSheet({
   entry?: TaskLog
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const nameInput = useRef<HTMLInputElement>(null)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
@@ -28,7 +32,7 @@ export function CompletionSheet({
     entry && entry.week_start !== monday(entry.completed_at) ? entry.week_start : '',
   )
   const [name, setName] = useState(entry?.task_name_snapshot ?? '')
-  const [points, setPoints] = useState(String(entry?.points_snapshot ?? ''))
+  const [points, setPoints] = useState(() => entry ? decimalInput(entry.points_snapshot) : '')
   const [catalogNote, setCatalogNote] = useState('')
   const [note, setNote] = useState(entry?.note ?? '')
   const previous = entry?.expand?.task?.expand
@@ -51,7 +55,7 @@ export function CompletionSheet({
   const dirty =
     Boolean(catalogNote) ||
     name !== (entry?.task_name_snapshot ?? '') ||
-    points !== String(entry?.points_snapshot ?? '') ||
+    (entry ? parseDecimal(points) !== entry.points_snapshot : points !== '') ||
     note !== (entry?.note ?? '') ||
     category !== (previous?.category?.id ?? '') ||
     room !== (previous?.room?.id ?? '') ||
@@ -62,11 +66,11 @@ export function CompletionSheet({
     event.preventDefault()
     if ((!oneOff && !entry) || busy || correct.isPending) return
     const input = { ...dates }
+    const parsedPoints = parseDecimal(points)
     if (
       oneOff &&
       (!name.trim() ||
-        !Number.isFinite(Number(points.replace(',', '.'))) ||
-        Number(points.replace(',', '.')) <= 0)
+        !Number.isFinite(parsedPoints) || parsedPoints <= 0 || parsedPoints > 100)
     ) {
       const field = name.trim() ? 'points' : 'name'
       setFieldError(field)
@@ -74,7 +78,7 @@ export function CompletionSheet({
       return
     }
     if (oneOff)
-      Object.assign(input, { name: name.trim(), points: Number(points.replace(',', '.')), category, room })
+      Object.assign(input, { name: name.trim(), points: parsedPoints, category, room })
     setError('')
     if (!entry) {
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
@@ -94,13 +98,13 @@ export function CompletionSheet({
       await correct.mutateAsync({ id: entry.id, input })
       onClose()
     } catch (failure) {
-      setError(errorMessage(failure, 'Nie udało się poprawić wykonania.'))
+      setError(errorMessage(failure, t('completion.updateFailed')))
     }
   }
   return (
     <Dialog
-      title={entry ? 'Popraw wykonanie' : 'Dodaj wykonanie'}
-      finishLabel={!entry && !oneOff ? 'Gotowe' : undefined}
+      title={entry ? t('completion.editCompletion') : t('navigation.addCompletion')}
+      finishLabel={!entry && !oneOff ? t('tokens.done') : undefined}
       dirty={dirty}
       pending={busy || correct.isPending}
       onClose={onClose}
@@ -108,7 +112,7 @@ export function CompletionSheet({
       <form className="sheet-body" onChange={() => setFieldError('')} onSubmit={submit}>
         {!entry && (
           <div className="segments">
-            {['Z katalogu', 'Jednorazowe'].map((label, index) => (
+            {[t('completion.fromCatalog'), t('completion.oneOff')].map((label, index) => (
               <button
                 type="button"
                 key={label}
@@ -122,13 +126,13 @@ export function CompletionSheet({
         )}
         {entry?.task && (
           <strong>
-            {entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} pkt
+            {entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} {' ' + t('common.pointUnit')}
           </strong>
         )}
         {oneOff ? (
           <>
             <label>
-              Nazwa
+              {t('common.name')}
               <input
                 ref={nameInput}
                 name="name"
@@ -142,11 +146,11 @@ export function CompletionSheet({
             </label>
             {fieldError === 'name' && (
               <p id="missing-name" className="field-error">
-                Podaj nazwę.
+                {t('completion.requiredName')}
               </p>
             )}
             <label>
-              Punkty
+              {t('common.points')}
               <input
                 name="points"
                 aria-invalid={fieldError === 'points'}
@@ -160,14 +164,14 @@ export function CompletionSheet({
             </label>
             {fieldError === 'points' && (
               <p id="invalid-points" className="field-error">
-                Podaj dodatnią liczbę punktów.
+                {t('completion.positivePoints')}
               </p>
             )}
           </>
         ) : (
           !entry && (
             <label>
-              Szukaj zadania
+              {t('completion.searchTask')}
               <input
                 data-initial-focus="true"
                 type="search"
@@ -179,43 +183,43 @@ export function CompletionSheet({
         )}
         <details open={entry ? true : undefined}>
           <summary>
-            {!selectedDate || selectedDate === today ? 'Dzisiaj' : selectedDate} ·{' '}
+            {!selectedDate || selectedDate === today ? t('date.today') : selectedDate} ·{' '}
             {week
               ? range(week)
               : selectedDate && today && monday(selectedDate) === monday(today)
-                ? 'bieżący tydzień'
-                : 'tydzień według daty'}{' '}
-            <b>Zmień</b>
+                ? t('completion.currentWeek')
+                : t('completion.dateWeek')}{' '}
+            <b>{t('common.change')}</b>
           </summary>
           <label>
-            Data wykonania
+            {t('completion.date')}
             <input type="date" value={selectedDate ?? ''} onChange={(e) => setDate(e.target.value)} />
           </label>
           <WeekPicker date={selectedDate} value={week} onChange={setWeek} />
         </details>
         <details open={entry ? true : undefined}>
-          <summary>Dodatkowe informacje</summary>
+          <summary>{t('completion.details')}</summary>
           {oneOff && (
             <>
               <label>
-                Kategoria
+                {t('common.category')}
                 <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="">Inne (domyślnie)</option>
+                  <option value="">{t('completion.defaultOther')}</option>
                   {previous?.category &&
                     !categories.data?.some((item) => item.id === previous.category?.id) && (
                       <option value={previous.category.id}>{previous.category.name}</option>
                     )}
                   {categories.data?.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}
+                      {categoryName(item)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Pomieszczenie
+                {t('common.room')}
                 <select value={room} onChange={(e) => setRoom(e.target.value)}>
-                  <option value="">Bez pomieszczenia</option>
+                  <option value="">{t('common.noRoom')}</option>
                   {previous?.room && !rooms.data?.some((item) => item.id === previous.room?.id) && (
                     <option value={previous.room.id}>{previous.room.name}</option>
                   )}
@@ -229,7 +233,7 @@ export function CompletionSheet({
             </>
           )}
           <label>
-            Notatka
+            {t('common.note')}
             <textarea
               maxLength={2000}
               value={oneOff || entry ? note : catalogNote}
@@ -259,7 +263,7 @@ export function CompletionSheet({
                 ))}
               </ul>
             ) : (
-              <p>Brak pasujących zadań.</p>
+              <p>{t('completion.noMatchingTasks')}</p>
             )}
             <button
               type="button"
@@ -269,7 +273,7 @@ export function CompletionSheet({
                 setOneOff(true)
               }}
             >
-              Dodaj jednorazowe
+              {t('completion.addOneOff')}
             </button>
           </>
         )}
@@ -281,11 +285,11 @@ export function CompletionSheet({
         {(oneOff || entry) && (
           <div className="sheet-actions">
             <button className="primary-button" disabled={busy || correct.isPending}>
-              {busy || correct.isPending ? 'Zapisywanie…' : entry ? 'Zapisz zmiany' : 'Zapisz wykonanie'}
+              {busy || correct.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('completion.saveCompletion')}
             </button>
             {oneOff && !entry && (
               <button type="submit" value="continue" disabled={busy}>
-                Zapisz i dodaj kolejne
+                {t('completion.saveAnother')}
               </button>
             )}
           </div>

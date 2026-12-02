@@ -27,12 +27,13 @@ type Room struct {
 }
 
 type Category struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Kind      string `json:"kind"`
-	Builtin   bool   `json:"builtin"`
-	SortOrder int    `json:"sort_order"`
-	Active    bool   `json:"is_active"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Builtin    bool   `json:"builtin"`
+	SystemName bool   `json:"system_name,omitempty"`
+	SortOrder  int    `json:"sort_order"`
+	Active     bool   `json:"is_active"`
 }
 
 type Task struct {
@@ -91,7 +92,7 @@ const selectTask = `
  SELECT t.id,COALESCE(t.room,''),t.category,t.name,t.description,t.points,t.task_type,t.cadence_type,t.interval_days,
  t.counts_toward_weekly_goal,t.priority,t.is_active,t.archived_at,t.created_by,t.min_gap_days,t.estimated_minutes,t.need_since,t.aliases,
  COALESCE(r.name,''),COALESCE(r.icon,''),COALESCE(r.sort_order,0),COALESCE(r.is_active,0),
- c.name,c.kind,c.sort_order,c.is_active,c.builtin,l.completed_at,l.created,COALESCE(NULLIF(u.name,''),u.email)
+ c.name,c.kind,c.sort_order,c.is_active,c.builtin,c.system_name,l.completed_at,l.created,COALESCE(NULLIF(u.name,''),u.email)
  FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category
  LEFT JOIN completions l ON l.rowid=(SELECT rowid FROM completions WHERE task=t.id AND completed_at<=?
   ORDER BY completed_at DESC,created DESC,rowid DESC LIMIT 1)
@@ -104,7 +105,7 @@ func scanTask(row interface{ Scan(...any) error }, today time.Time) (Task, error
 	c := &t.Expand.Category
 	err := row.Scan(&t.ID, &t.Room, &t.Category, &t.Name, &t.Description, &t.Points, &t.Type, &t.Cadence, &t.Interval,
 		&t.CountsTowardsGoal, &t.Priority, &t.Active, &t.ArchivedAt, &t.CreatedBy, &t.MinGapDays, &t.EstimatedMinutes, &mark, &t.Aliases,
-		&room.Name, &room.Icon, &room.SortOrder, &room.Active, &c.Name, &c.Kind, &c.SortOrder, &c.Active, &c.Builtin, &last, &created, &person)
+		&room.Name, &room.Icon, &room.SortOrder, &room.Active, &c.Name, &c.Kind, &c.SortOrder, &c.Active, &c.Builtin, &c.SystemName, &last, &created, &person)
 	if err != nil {
 		return t, err
 	}

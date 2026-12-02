@@ -1,124 +1,125 @@
 # HomeScore REST API
 
-[Kontrakt OpenAPI](openapi.yaml). Lokalna walidacja kontraktu, tabel i rejestracji tras: `cd backend && go test ./cmd/homescore -run TestAPIContract`.
+See the [OpenAPI contract](openapi.yaml). Validate the schema, documented route tables and route registration with `cd backend && go test ./cmd/homescore -run TestAPIContract`.
 
-Używaj adresu instancji, np. `https://homescore.example.test`, z prefiksem `/api`. W LAN lub Tailscale korzystaj z prywatnego HTTPS. Sposób uruchomienia opisuje [README](../README.md). Istniejące ścieżki i nazwy pól pozostają częścią kontraktu. Klient powinien tolerować nowe pola odpowiedzi. Zmiany niezgodne wymagają osobnego kontraktu wersjonowanego.
+Use the instance address, such as `https://homescore.example.test`, with the `/api` prefix. Use private HTTPS over LAN or Tailscale. See the [README](../README.md) for setup. Existing paths and field names form part of the contract. Clients should tolerate new response fields. Breaking changes require a separate versioned contract.
 
-## Uwierzytelnianie i uprawnienia
+## Authentication and permissions
 
-- Integracja wysyła `Authorization: Bearer <token>`. Utwórz nazwany token w **Ustawienia → API i integracje**. Skopiuj go przy tworzeniu i przechowuj w sekrecie aplikacji. Baza zapisuje SHA-256 sekretu. Usunięcie konta, reset hasła i restore unieważniają tokeny. Token może mieć termin wygaśnięcia.
-- Przeglądarka wysyła cookie `homescore_session`. Po zalogowaniu pobierz swoje ID z `GET /api/session` i wysyłaj je jako `X-HomeScore-User` przy chronionych zapisach, w tym przy wylogowaniu. Na chronionym odczycie nagłówek jest opcjonalny. Serwer odrzuca jego niezgodność z sesją. Kontrola żądań cross-site obowiązuje również dla klientów Bearer.
-- Na trasach obsługujących Bearer obecność nagłówka Authorization wybiera uwierzytelnianie tokenem. Błędny token dostaje 401 nawet z ważnym cookie. Przy Bearer `X-HomeScore-User` jest opcjonalny i niezgodność zwraca 403. Trasy zastrzeżone dla sesji nie przyjmują tokenu.
-- Każdy token otrzymuje `read`. Scope zapisu trzeba jawnie zaznaczyć. Rola administratora tokenu nie rozszerza. Prawa sesji podano w tabelach.
+- Integrations send `Authorization: Bearer <token>`. Create a named token under **Settings → API and integrations**. Copy it at creation and store it as a client secret. The database stores its SHA-256 hash. Account removal, password reset and restore revoke tokens. Tokens can expire.
+- Browsers send the `homescore_session` cookie. After login, read your ID from `GET /api/session` and send it as `X-HomeScore-User` on protected writes, including logout. It is optional on protected reads. The server rejects a mismatch. Cross-site request protection also applies to Bearer clients.
+- On Bearer-enabled routes an Authorization header selects token authentication. An invalid token returns 401 even with a valid cookie. `X-HomeScore-User` is optional with Bearer, and a mismatch returns 403. Session-only routes reject tokens.
+- Every token receives `read`. Write scopes must be selected explicitly. The owner's role grants a token no additional scope. The tables list session permissions.
 
-| Scope | Uprawnienia Bearer |
+| Scope | Bearer permissions |
 | --- | --- |
-| `read` | Własna tożsamość i gospodarstwo, wspólny katalog i słowniki, historia, wynik, cel, sugestie |
-| `completions:write` | Zapis, korekta i usunięcie własnego wykonania |
-| `catalog:write` | Zapis zadań, kategorii i pomieszczeń oraz usunięcie kategorii zgodnie z jej regułami |
-| `goals:write` | Ustawienie celu tygodnia |
-| Tylko sesja | Tokeny, domownicy, profil i awatary, preferencje gospodarstwa, logowanie, konfiguracja i wszystkie operacje administracyjne |
+| `read` | Own identity and household, shared catalogue and references, history, scores, goals and suggestions |
+| `completions:write` | Create, edit and delete your own completions |
+| `catalog:write` | Write tasks, categories and rooms, and delete categories subject to their rules |
+| `goals:write` | Set weekly goals |
+| Session only | Tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
 
-## Format odpowiedzi
+## Response format
 
-Pola JSON zapisuj z `Content-Type: application/json`. Nieznane pola są błędem. Limit zwykłego JSON to 64 KiB. Multipart i obraz są opisane przy profilu. Sukces zwraca 200, operacje bez treści zwracają JSON `null`. Listy bez dopasowań zwracają `[]`. ID to nieprzezroczyste napisy. Daty kalendarzowe mają format `YYYY-MM-DD`, godziny i znaczniki czasu format RFC 3339. Punkty są liczbami. Metoda HEAD dla tras GET ma tę samą autoryzację i nagłówki, z pustym body. Pobieranie ZIP wymaga GET.
+Send JSON with `Content-Type: application/json`. Unknown fields are rejected. The ordinary JSON limit is 64 KiB. See the profile section for multipart and images. Success returns 200. A successful operation without content returns JSON `null`. Empty lists return `[]`. IDs are opaque strings. Calendar dates use `YYYY-MM-DD` and timestamps use RFC 3339. Points are numbers. HEAD on GET routes uses the same authorization and headers with an empty body. ZIP downloads require GET.
 
-| HTTP | `code` | Znaczenie |
+| HTTP | `code` | Meaning |
 | --- | --- | --- |
-| 400 | `invalid_request` | Błędne pola, daty lub ograniczenia zasobu |
-| 401 | `unauthenticated` | Brak ważnej sesji lub tokenu, błędne logowanie |
-| 403 | `forbidden` | Uprawnienia, niezgodna tożsamość Bearer lub żądanie z obcej witryny |
-| 404 | `not_found` | Brak trasy lub dostępnego zasobu, w tym cudzy wpis przy korekcie i usuwaniu |
-| 405 | `method_not_allowed` | Metoda nieobsługiwana. Nagłówek `Allow` wymienia dostępne metody |
-| 409 | `idempotency_conflict` | Ten sam klucz zapisu użyty z inną treścią |
-| 409 | `conflict` | Ponowna konfiguracja lub niedostępne zadanie albo referencja |
-| 412 | `session_changed` | `X-HomeScore-User` różni się od sesji lub brakuje go przy zapisie |
-| 415 | `unsupported_media_type` | Endpoint JSON otrzymał inny typ treści |
-| 422 | `early_confirmation_required` | Zapis katalogowy wymaga potwierdzenia minimalnego odstępu |
-| 429 | `rate_limited` | Limit prób logowania |
-| 500 | `internal_error` | Błąd serwera bez szczegółów wewnętrznych |
+| 400 | `invalid_request` | Invalid fields, dates or resource constraints |
+| 401 | `unauthenticated` | Invalid or absent session or token, or failed login |
+| 403 | `forbidden` | Insufficient permissions, mismatched Bearer identity or a cross-origin request |
+| 404 | `not_found` | Missing route or unavailable resource, including another member's completion on edit or delete |
+| 405 | `method_not_allowed` | Unsupported method. The `Allow` header lists available methods |
+| 409 | `idempotency_conflict` | The same key was used with different content |
+| 409 | `conflict` | Setup already completed, or unavailable task or reference |
+| 412 | `session_changed` | `X-HomeScore-User` differs from the session or is missing on a write |
+| 415 | `unsupported_media_type` | A JSON endpoint received another content type |
+| 422 | `early_confirmation_required` | Catalogue completion requires minimum-interval confirmation |
+| 429 | `rate_limited` | Login rate limit |
+| 500 | `internal_error` | Server error without internal details |
 
 ```json
 {"code":"forbidden","message":"Token nie ma dostępu do tej operacji."}
 ```
 
-W przykładach pominięto część pól dłuższych odpowiedzi. Do każdej trasy chronionej stosują się również wspólne błędy uwierzytelniania i walidacji.
+Examples omit some fields from longer responses. Common authentication and validation errors apply to protected routes.
 
-## Sesja, profile i dostęp
+## Sessions, profiles and access
 
-Dane konta `name`, `email`, `password` są wymaganymi napisami. Imię ma do 120 znaków, email do 254, hasło co najmniej 12 znaków i do 72 bajtów. Role to `owner` i `member`. Usunięcie domownika odbiera dostęp i zachowuje historię. Reset hasła kończy sesje i odwołuje tokeny danego konta.
+Account fields `name`, `email` and `password` are required strings. Names have up to 120 characters, email up to 254, and passwords at least 12 characters and at most 72 bytes. Roles are `owner` and `member`. Removing a member revokes access and preserves history. Resetting a password ends the account's sessions and revokes its tokens.
 
-| Żądanie | Dostęp i parametry | Odpowiedź i skutki |
+| Request | Access and input | Response and effect |
 | --- | --- | --- |
-| `GET /api/session` | Publiczne z cookie lub Bearer `read`. Bez body | `{"needsSetup":true}` dla pustej instancji, `{"needsSetup":false}` dla gościa, albo `{"user":{"id":"u","name":"Ada","role":"owner"},"household":{"id":"home","name":"Dom"}}`. Sesja może zawierać email i wersję awatara |
-| `POST /api/setup` | Jednorazowe, publiczne bez Bearer. `{"name":"Ada","email":"a@example.test","password":"example-pass-123","household":"Dom"}`, nazwa gospodarstwa do 120 znaków | Obiekt użytkownika `{"id":"u","email":"a@example.test","name":"Ada","role":"owner"}`, tworzy gospodarstwo i ustawia cookie. Przy ponowieniu 409 |
-| `POST /api/login` | Publiczne bez Bearer. `{"email":"a@example.test","password":"example-pass-123","remember":true}`, `remember` domyślnie false | `null` i cookie. Sesja 12 godzin, zapamiętana 30 dni. 401 lub 429 |
-| `POST /api/logout` | Cookie zgodne z nagłówkiem użytkownika przy aktywnej sesji. Bez body | `null`, usuwa bieżącą sesję i cookie |
-| `GET /api/members` | Aktywna sesja. Bez body | `[{"id":"u","user":"u","role":"owner","household":"home","active":true,"expand":{"user":{"id":"u","email":"a@example.test","name":"Ada","role":"owner","avatar":null}}}]`, administrator pierwszy |
-| `POST /api/members` | Administrator. `{"name":"Ola","email":"o@example.test","password":"example-pass-123"}` | Obiekt użytkownika z ID i rolą `member`. Tworzy konto bez logowania |
-| `PUT /api/members/{id}/password` | Administrator. `{"password":"example-pass-456"}` | `null`. Reset i unieważnienie dostępu tymczasowego. 404 dla niedostępnego konta |
-| `DELETE /api/members/{id}` | Administrator, ID domownika. Bez body | `null`, zachowuje stare wykonania. 400 przy próbie usunięcia administratora, 404 dla niedostępnego konta |
-| `PATCH /api/profile` | Własna sesja. Multipart `name=Ada` i opcjonalnie `avatar=@photo.png` | `null`, zmienia imię i opcjonalnie wersję awatara |
-| `PATCH /api/members/{id}/profile` | Własna sesja dla swojego ID albo administrator dla aktywnego domownika. Ten sam multipart | `null`, zmienia profil wskazanego konta |
-| `GET /api/avatars/{id}/{version}` | Aktywna sesja. ID użytkownika i wersja z profilu | Dane obrazu z jego typem MIME, 404 jeśli wersja nie pasuje |
-| `PUT /api/household/preferences` | Administrator. `{"category":"cooking"}`, ID aktywnej kategorii lub pusty napis | `null`. Aktualny wybór jest dostępny w `/api/scores`. Pusty napis wyłącza dodatkowy wynik |
+| `GET /api/session` | Public, with optional cookie or Bearer `read`. No body | `{"needsSetup":true}` for a fresh instance, `{"needsSetup":false}` for a guest, or `{"user":{"id":"u","name":"Ada","role":"owner"},"household":{"id":"home","name":"Home"}}`. Cookie sessions can include email, avatar version and language preferences |
+| `POST /api/setup` | One-time public request without Bearer. `{"name":"Ada","email":"a@example.test","password":"example-pass-123","household":"Home","locale":"en"}`. Household name up to 120 characters. Locale optional | User object with role `owner`. Creates the household and sets a cookie. Repeat setup returns 409 |
+| `POST /api/login` | Public without Bearer. `{"email":"a@example.test","password":"example-pass-123","remember":true}`. `remember` defaults to false | `null` and a cookie. Sessions last 12 hours or 30 days when remembered. 401 or 429 on failure |
+| `POST /api/logout` | Active sessions require a matching actor header. No body | `null`, clears the current session and cookie |
+| `GET /api/members` | Active session. No body | `[{"id":"u","user":"u","role":"owner","household":"home","active":true,"expand":{"user":{"id":"u","email":"a@example.test","name":"Ada","role":"owner","avatar":null}}}]`. Owner first |
+| `POST /api/members` | Owner. `{"name":"Ola","email":"o@example.test","password":"example-pass-123"}` | User object with ID and role `member`. Creates the account without signing in |
+| `PUT /api/members/{id}/password` | Owner. `{"password":"example-pass-456"}` | `null`, resets the password and revokes sessions and tokens. 404 for an unavailable account |
+| `DELETE /api/members/{id}` | Owner, member ID. No body | `null`, preserves prior completions. 400 for removing the owner, 404 for an unavailable account |
+| `PUT /api/profile/locale` | Own session. `{"locale":"en"}`, using `pl`, `en` or `""` to inherit | `null`, updates the signed-in user's preference |
+| `PATCH /api/profile` | Own session. Multipart `name=Ada` and optional `avatar=@photo.png` | `null`, updates the name and optionally the avatar version |
+| `PATCH /api/members/{id}/profile` | Own session for your ID, or owner for an active member. Same multipart fields | `null`, updates that account's profile |
+| `GET /api/avatars/{id}/{version}` | Active session. User ID and avatar version | Image with its MIME type, or 404 for a version mismatch |
+| `PUT /api/household/preferences` | Owner. `{"category":"cooking","locale":"en"}`. Include either or both fields. Select an active category ID or an empty string | `null`. The current category is in `/api/scores`. An empty category disables the secondary score. Read the locale from the cookie session |
 
-Multipart wymaga imienia. Opcjonalny obraz ma format PNG, JPEG lub WebP i maksymalnie 5 MiB. Pominięcie pliku zachowuje bieżący awatar.
+Multipart requires the name. The optional image must be PNG, JPEG or WebP and at most 5 MiB. Omitting it retains the current avatar.
 
-## Tokeny
+## Tokens
 
-| Żądanie | Dostęp i parametry | Odpowiedź i skutki |
+| Request | Access and input | Response and effect |
 | --- | --- | --- |
-| `GET /api/tokens` | Własna sesja. Bez body | `[{"id":"tok","name":"Hermes","scopes":["read","completions:write"],"issued":"2026-12-01T10:00:00Z","expires":null}]`. Najnowsze na początku, bez sekretów |
-| `POST /api/tokens` | Własna sesja. `{"name":"Hermes","scopes":["completions:write"],"expires":"2027-01-01T12:00:00Z"}`. Nazwa 1–80 znaków, opcjonalne scope, opcjonalna przyszła data wygaśnięcia | Obiekt z listy plus jednorazowe pole `token` zawierające 64 znaki hex. Kolejne utworzenie nie odwołuje innych tokenów |
-| `DELETE /api/tokens/{id}` | Własna sesja, ID własnego tokenu. Bez body | `null`, odwołuje wskazany token. 404 dla nieznanego lub cudzego ID |
+| `GET /api/tokens` | Own session. No body | `[{"id":"tok","name":"Hermes","scopes":["read","completions:write"],"issued":"2026-12-01T10:00:00Z","expires":null}]`. Newest first, with no secrets |
+| `POST /api/tokens` | Own session. `{"name":"Hermes","scopes":["completions:write"],"expires":"2027-01-01T12:00:00Z"}`. Name 1–80 characters, optional scopes and optional future expiry | The list object plus a one-time `token` field of 64 hex digits. Creating a token leaves other tokens active |
+| `DELETE /api/tokens/{id}` | Own session and own token ID. No body | `null`, revokes the token. 404 for an unknown or another account's ID |
 
-## Katalog
+## Catalogue
 
-Sesja każdego aktywnego domownika może odczytywać i zapisywać katalog. W przypadku Bearer odczyty wymagają `read`, zapisy `catalog:write`.
+Any active household session can read and write the catalogue. Bearer reads require `read` and writes require `catalog:write`.
 
-- Zadanie wymaga przy tworzeniu `name` (1–160), `category` (ID) i `points` (liczba ( (0,100] )). Opcjonalne: `room` (ID albo `""`, domyślnie brak), `description` (do 2000 znaków), `aliases` (do 300), `task_type` (`quick`, `normal` domyślnie, `big`, `seasonal`), `cadence_type` (`interval` domyślnie, `on_demand`), `interval_days` (1–36500 dla cyklicznego, domyślnie 7, dla na żądanie 0), `min_gap_days` (0–36500), `estimated_minutes` (0–1440, 0 to brak szacunku), `priority` (0–1000000), `counts_toward_weekly_goal` (domyślnie true), `is_active` (domyślnie true), `needs_done` (domyślnie false, dotyczy zadań na żądanie). Napisy opcjonalne zaczynają jako puste, wartości całkowite bez podanej wartości zaczynają od zera z wyjątkiem interwału. W PATCH pominięte pola pozostają bez zmian, z uwzględnieniem przeliczenia interwału przy zmianie typu.
-- Pokój i kategoria wymagają przy tworzeniu `name` (1–120). Kategoria wymaga `kind` z wartości `cleaning`, `cooking`, `pets`, `other`. Opcjonalne `icon` (napis do 64 bajtów, domyślnie pusty), `sort_order` (liczba całkowita, 0), `is_active` (boolean, true). PATCH przyjmuje pola opcjonalnie. Kategoria wbudowana zachowuje rodzaj. Kategoria `other` pozostaje aktywnym zasobem domyślnym.
+- Task creation requires `name` (1–160), `category` (ID) and `points` (a number greater than 0 and at most 100). Optional fields are `room` (ID or `""`, defaults to none), `description` (up to 2000 characters), `aliases` (up to 300), `task_type` (`quick`, `normal` by default, `big`, `seasonal`), `cadence_type` (`interval` by default, or `on_demand`), `interval_days` (1–36500 for recurring tasks, default 7, or 0 for on-demand tasks), `min_gap_days` (0–36500), `estimated_minutes` (0–1440, with 0 for unknown), `priority` (0–1000000), `counts_toward_weekly_goal` (default true), `is_active` (default true), `needs_done` (default false for on-demand tasks). Optional strings start empty and optional integers start at zero except for the interval. PATCH preserves omitted fields and recalculates the interval if the cadence changes.
+- Rooms and categories require a `name` of 1–120 characters. Categories require `kind` of `cleaning`, `cooking`, `pets` or `other`. Optional fields are `icon` (up to 64 bytes, empty by default), `sort_order` (an integer, default 0) and `is_active` (boolean, default true). PATCH accepts optional fields. Built-in categories retain their kind. The `other` category stays active and remains the default. `system_name` marks an untouched built-in label created by setup. Updating the name removes that flag. Stored names, IDs and historical snapshots retain their existing contract.
 
-| Żądanie przykładowe | Parametry i skutek | Odpowiedź przykładowa |
+| Example request | Parameters and effect | Example response |
 | --- | --- | --- |
-| `GET /api/tasks?all=true&q=okno` | `all=true` obejmuje archiwum. `q` szuka fragmentu nazwy, aliasów lub opisu bez rozróżniania wielkości liter, z normalizacją białych znaków. Aktywne najpierw, potem nazwa i ID | `[{"id":"t","name":"Umyć okno","points":2,"is_active":true,"statusInfo":{"status":"no_history"}}]` |
-| `GET /api/tasks/{id}?all=true` | ID, opcjonalne `all=true` dla archiwum | Obiekt zadania jak na liście, 404 jeśli niedostępne |
-| `POST /api/tasks` | `{"name":"Okno","category":"cleaning","points":2}` | Obiekt nowego zadania `{"id":"t","name":"Okno","points":2}` |
-| `PATCH /api/tasks/{id}` | `{"is_active":false}` archiwizuje, true przywraca, `needs_done` oznacza potrzebę wykonania | Obiekt po zmianie `{"id":"t","is_active":false}` |
-| `GET /api/categories?all=true` | Opcjonalne `all=true` obejmuje wyłączone. Aktywne najpierw, potem kolejność, nazwa i ID | `[{"id":"cleaning","name":"Sprzątanie","kind":"cleaning","icon":"","sort_order":1,"is_active":true,"builtin":true}]` |
-| `GET /api/categories/{id}` | ID, opcjonalne `all=true` obejmuje wyłączone | Obiekt kategorii jak na liście, 404 po usunięciu |
+| `GET /api/tasks?all=true&q=okno` | `all=true` includes archived tasks. `q` finds a substring of names, aliases or descriptions, ignoring case and normalizing whitespace. Active first, then name and ID | `[{"id":"t","name":"Umyć okno","points":2,"is_active":true,"statusInfo":{"status":"no_history"}}]` |
+| `GET /api/tasks/{id}?all=true` | ID, optional `all=true` for archived tasks | Task object as in the list, or 404 if unavailable |
+| `POST /api/tasks` | `{"name":"Okno","category":"cleaning","points":2}` | New task object `{"id":"t","name":"Okno","points":2}` |
+| `PATCH /api/tasks/{id}` | `{"is_active":false}` archives, true restores, and `needs_done` flags a task as needing attention | Updated object `{"id":"t","is_active":false}` |
+| `GET /api/categories?all=true` | Optional `all=true` includes disabled categories. Active first, then sort order, name and ID | `[{"id":"cleaning","name":"Sprzątanie","kind":"cleaning","icon":"","sort_order":1,"is_active":true,"builtin":true}]` |
+| `GET /api/categories/{id}` | ID, optional `all=true` includes disabled categories | Category object as in the list, or 404 after deletion |
 | `POST /api/categories` | `{"name":"Ogród","kind":"other","icon":"leaf"}` | `{"id":"c","name":"Ogród","kind":"other","icon":"leaf","sort_order":0,"is_active":true,"builtin":false}` |
-| `PATCH /api/categories/{id}` | `{"name":"Rośliny"}` | Obiekt po zmianie `{"id":"c","name":"Rośliny"}` |
-| `DELETE /api/categories/{id}` | Przenosi zadania do `other`, czyści preferencję, zachowuje snapshoty. 404 dla `other` i usuniętej kategorii | `null` |
-| `GET /api/rooms?all=true` | Opcjonalne `all=true` obejmuje wyłączone. Aktywne najpierw, potem kolejność, nazwa i ID | `[{"id":"r","name":"Salon","icon":"sofa","sort_order":0,"is_active":true}]` |
-| `GET /api/rooms/{id}` | ID, opcjonalne `all=true` obejmuje wyłączone | Obiekt jak na liście lub 404 |
+| `PATCH /api/categories/{id}` | `{"name":"Rośliny"}` | Updated object `{"id":"c","name":"Rośliny"}` |
+| `DELETE /api/categories/{id}` | Moves tasks to `other`, clears the preference and preserves snapshots. 404 for `other` or a deleted category | `null` |
+| `GET /api/rooms?all=true` | Optional `all=true` includes disabled rooms. Active first, then sort order, name and ID | `[{"id":"r","name":"Salon","icon":"sofa","sort_order":0,"is_active":true}]` |
+| `GET /api/rooms/{id}` | ID, optional `all=true` includes disabled rooms | Room object as in the list, or 404 |
 | `POST /api/rooms` | `{"name":"Salon","icon":"sofa"}` | `{"id":"r","name":"Salon","icon":"sofa","sort_order":0,"is_active":true}` |
-| `PATCH /api/rooms/{id}` | `{"is_active":false}` wyłącza, true przywraca | Obiekt po zmianie `{"id":"r","is_active":false}` |
+| `PATCH /api/rooms/{id}` | `{"is_active":false}` disables the room, true restores it | Updated object `{"id":"r","is_active":false}` |
 
-Zadania zwracają m.in. `expand.room`, `expand.category`, `archived_at`, `created_by` i wyliczone `statusInfo`. Ostatnie wykonanie jest wspólne dla gospodarstwa. Statusy to `no_history`, `ok`, `due`, `needed` i `on_demand`. Zmiana katalogu nie zmienia zapisanych wykonań.
+Tasks return `expand.room`, `expand.category`, `archived_at`, `created_by` and computed `statusInfo` among other fields. The latest completion is shared across the household. Statuses are `no_history`, `ok`, `due`, `needed` and `on_demand`. Catalogue edits preserve saved completions.
 
-## Dziennik, wyniki i cele
+## Completions, scores and goals
 
-Domyślna data wykonania pochodzi ze strefy instancji, zwykle `Europe/Warsaw`. `week_start` to poniedziałek tygodnia rozliczenia. Można go podać niezależnie od daty wykonania. Planowane wpisy z przyszłą datą nie liczą się do dnia wykonania. Wynik tygodnia uwzględnia przypisany tydzień, historia miesiąca datę wykonania.
+The completion date defaults to the instance timezone, typically `Europe/Warsaw`. `week_start` is the Monday of the scoring week and can differ from the week of completion. Future entries count from the completion date. Weekly scores use the assigned week and monthly history uses the completion date.
 
-| Żądanie | Dostęp i parametry | Odpowiedź i skutki |
+| Request | Access and input | Response and effect |
 | --- | --- | --- |
-| `GET /api/completions?category=cleaning` | Sesja lub `read`. Opcjonalne filtry `category`, `room`, `task`, `user` to ID. `dateFrom`, `dateTo` są włączne. `week_start` to poniedziałek. Filtr kategorii korzysta z historycznego ID | `[{"id":"e","task":"t","completed_at":"2026-12-01","week_start":"2026-11-30","points_snapshot":2,"task_name_snapshot":"Okno","source":"catalog","planned":false}]`. Malejąco według daty i czasu zapisu. Widoczne wykonania wspólne, Bearer pomija email |
-| `GET /api/completions/{id}` | Sesja lub `read`. ID także cudzego wpisu | Obiekt jak na liście z polami `is_mine`, `is_today`, `counts_toward_goal`, `user`, `note`, `created`, `expand` lub 404 |
-| `POST /api/completions` | Sesja lub `completions:write`. Katalogowe `{"task":"t","idempotency_key":"key1"}`. Jednorazowe `{"name":"Pomalowałem drzwi","points":3,"idempotency_key":"key2"}`. Opcjonalne `completed_at`, `week_start`, `note` do 2000, `confirm_early` domyślnie false. Dla jednorazowego opcjonalne także `category` (domyślnie `other`) i `room` (bez pokoju) | Obiekt nowego wykonania. Zadanie katalogowe samodzielnie ustala punkty i kategorię. Wpis jednorazowy wymaga nazwy do 160 znaków i dodatnich punktów. 422 przy minimalnym odstępie |
-| `PATCH /api/completions/{id}` | Sesja lub `completions:write`, własny wpis. `{"completed_at":"2026-12-01","week_start":"2026-11-30","note":"Sprawdzono"}`. Data wymagana, pominięty tydzień jest na nowo liczony z daty. Pominięta notatka jest czyszczona. Tylko jednorazowe dopuszczają też `name`, `points`, `category`, `room` | Obiekt po korekcie, 404 dla cudzych wpisów. Dane katalogowe ze snapshotu pozostają zapisane |
-| `DELETE /api/completions/{id}` | Sesja lub `completions:write`, własne ID. Bez body | `null`, 404 dla cudzych lub już usuniętych. Klucz idempotencji pozostaje wykorzystany |
-| `GET /api/scores?week=2026-11-30` | Sesja lub `read`. Domyślnie bieżący tydzień | `{"today":"2026-12-01","weekStart":"2026-11-30","weekEnd":"2026-12-06","target":20,"members":{},"additionalPoints":{},"excludedCategory":"cooking","excludedCategoryName":"Gotowanie"}`. Zwraca też `month`, `monthEnd`, `week`, `monthly`, `categories`, `daily`, `topTasks`. Sumy mają `points`, `goalPoints`, `withoutCooking`, `tasksCount`. Dodatkowy wynik ma sumy według ID domowników |
-| `GET /api/weekly-goals/{week}` | Sesja lub `read`, poniedziałek | `null` gdy brak jawnego celu, inaczej obiekt celu jak przy PUT. Wynik rozlicza domyślnie 20 pkt |
-| `PUT /api/weekly-goals/{week}` | Sesja domownika lub `goals:write`. `{"target_points":32}`, wymagana liczba 0–10000 | `{"id":"2026-11-30","week_start":"2026-11-30","target_points":32,"created":"2026-12-01T10:00:00Z","updated":"2026-12-01T10:00:00Z"}`. Ustawia wspólną wartość celu na osobę |
-| `GET /api/recommendations?minutes=15` | Sesja lub `read`. `minutes` opcjonalne 5, 15, 30, bez parametru brak limitu | `[{"task":{"id":"t","name":"Okno"},"reasons":["brak historii"]}]`. Ranking serwera. Limit minut wyklucza zadania bez szacunku |
+| `GET /api/completions?category=cleaning` | Session or `read`. Optional `category`, `room`, `task` and `user` filters are IDs. `dateFrom` and `dateTo` are inclusive. `week_start` is Monday. Category filtering uses the historical ID | `[{"id":"e","task":"t","completed_at":"2026-12-01","week_start":"2026-11-30","points_snapshot":2,"task_name_snapshot":"Okno","source":"catalog","planned":false}]`. Descending by completion date and creation time. Shared entries, with email omitted for Bearer |
+| `GET /api/completions/{id}` | Session or `read`, including another member's entry | Object as in the list with `is_mine`, `is_today`, `counts_toward_goal`, `user`, `note`, `created` and `expand`, or 404 |
+| `POST /api/completions` | Session or `completions:write`. Catalogue example `{"task":"t","idempotency_key":"key1"}`. One-off example `{"name":"Pomalowałem drzwi","points":3,"idempotency_key":"key2"}`. Optional `completed_at`, `week_start`, `note` up to 2000 characters, and `confirm_early` defaulting to false. One-offs also accept optional `category` (default `other`) and `room` (default none) | New completion object. Catalogue tasks supply their own points and category. One-offs require a name of up to 160 characters and positive points. 422 within the minimum interval |
+| `PATCH /api/completions/{id}` | Session or `completions:write`, own entry. `{"completed_at":"2026-12-01","week_start":"2026-11-30","note":"Sprawdzono"}`. The date is required. Omitting the week derives it from the date. Omitting the note clears it. Only one-offs also accept `name`, `points`, `category` and `room` | Updated completion or 404 for another member's entry. Catalogue snapshot fields are preserved |
+| `DELETE /api/completions/{id}` | Session or `completions:write`, own ID. No body | `null`, 404 for another member's entry or a deleted entry. The key stays reserved |
+| `GET /api/scores?week=2026-11-30` | Session or `read`. Defaults to the current week | `{"today":"2026-12-01","weekStart":"2026-11-30","weekEnd":"2026-12-06","target":20,"members":{},"additionalPoints":{},"excludedCategory":"cooking","excludedCategoryName":"Gotowanie"}`. Also returns `month`, `monthEnd`, `week`, `monthly`, `categories`, `daily` and `topTasks`. Totals contain `points`, `goalPoints`, `withoutCooking` and `tasksCount`. Secondary totals are keyed by member ID |
+| `GET /api/weekly-goals/{week}` | Session or `read`, Monday | `null` without an explicit goal, otherwise the goal object returned by PUT. Scoring defaults to 20 points |
+| `PUT /api/weekly-goals/{week}` | Household session or `goals:write`. `{"target_points":32}`, a required number from 0 to 10000 | `{"id":"2026-11-30","week_start":"2026-11-30","target_points":32,"created":"2026-12-01T10:00:00Z","updated":"2026-12-01T10:00:00Z"}`. Sets the shared target per person |
+| `GET /api/recommendations?minutes=15` | Session or `read`. Optional `minutes` of 5, 15 or 30. Omit for no limit | `[{"task":{"id":"t","name":"Okno"},"reasons":["brak historii"]}]`. Ranked by the server. A limit excludes tasks without estimates |
 
-Klucz idempotencji to wymagany napis do 128 znaków. Po utracie odpowiedzi ponów z tym samym kluczem i identyczną treścią. Kolejny zamierzony wpis używa nowego klucza. Ten sam klucz z inną treścią zwraca 409, a powtórzenie oryginału po usunięciu wpisu zwraca 404. Na 422 można po świadomej decyzji powtórzyć żądanie z tym samym kluczem i `confirm_early:true`. Idempotencja w tej postaci dotyczy wyłącznie POST wykonań. Do celu wchodzą tylko kwalifikowane punkty. Dodatkowy wynik sumuje punkty poza wskazanym historycznym ID kategorii.
+The required idempotency key is a string up to 128 characters. After losing a response, retry with the same key and payload. Use a new key for each intentional entry. Reusing the key with a different payload returns 409. Repeating the original after deletion returns 404. After a user confirms a 422 warning, retry with the same key and `confirm_early:true`. This idempotency contract applies only to completion POSTs. Only eligible points count towards the goal. The secondary score excludes the selected historical category ID.
 
-## Przykłady curl
+## curl examples
 
-Ustaw `BASE_URL` i `TOKEN` w prywatnej konfiguracji. Przykłady wymagają `jq` do odczytu identyfikatorów i `openssl` do generowania kluczy. Do tworzenia danych użyj tokenu z `catalog:write` i `completions:write`.
+Set `BASE_URL` and `TOKEN` in private configuration. The examples require `jq` for IDs and `openssl` for key generation. For writes, use a token with `catalog:write` and `completions:write`.
 
 ```bash
 hs() { curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$@"; }
@@ -146,53 +147,63 @@ hs "$BASE_URL/api/weekly-goals/$week"
 hs "$BASE_URL/api/recommendations?minutes=15"
 hs -X DELETE "$BASE_URL/api/completions/$entry"
 
-# 403 forbidden, zarządzanie tokenami wymaga sesji.
+# 403 forbidden. Token management requires a session.
 hs "$BASE_URL/api/tokens"
 ```
 
-## Kopie zapasowe i diagnostyka
+## Backups and diagnostics
 
-Trasy pod `/api/admin` wymagają aktywnej sesji właściciela (`owner`). Goście, domownicy i integracje Bearer mają zablokowany dostęp, również gdy właściciel wystawił token ze wszystkimi zakresami. Obowiązują te same reguły cross-origin co w pozostałym API. Przy zapisie `X-HomeScore-User` jest wymagany i musi wskazywać użytkownika sesji. Przy odczycie ten nagłówek jest opcjonalny. Wszystkie odpowiedzi mają `Cache-Control: no-store`.
+`/api/admin` routes require an active `owner` session. Guests, members and all Bearer tokens are denied, including tokens issued by the owner with every scope. The usual cross-origin rules apply. Write requests require a matching `X-HomeScore-User`; on reads it is optional. All responses use `Cache-Control: no-store`.
 
-| Metoda i trasa | Wejście | Odpowiedź 200 i skutki operacji |
+| Method and route | Input | 200 response and effect |
 | --- | --- | --- |
-| `GET /api/admin/backups` | Bez parametrów | Status, ustawienia i lista kopii. Odczyt nie tworzy snapshotu. |
-| `POST /api/admin/backups` | Bez treści | Metadane nowej kopii ręcznej. Tworzy i weryfikuje snapshot SQLite, następnie wykonuje retencję. |
-| `PUT /api/admin/backup-settings` | `application/json`, pełny obiekt `config` z opisanymi niżej polami | Zapisuje ustawienia i zwraca zaakceptowany obiekt `config`. Harmonogram odczytuje je najpóźniej przy kolejnym sprawdzeniu, co minutę. |
-| `GET /api/admin/backups/{id}/zip` | `id` z listy kopii, 24 małe cyfry szesnastkowe | Strumień `application/zip` i `Content-Disposition: attachment; filename="homescore-backup-YYYYMMDD-HHMMSS.zip"`. Weryfikuje SHA-256 źródła i przesyła `homescore.sqlite`, `manifest.json` i `README.txt`. Kopia jest chroniona przed retencją w trakcie przesyłania. |
-| `GET /api/admin/diagnostics` | Bez parametrów | Tablica maksymalnie 100 zredagowanych zdarzeń z 30 dni, od najnowszego. |
-| `GET /api/admin/diagnostics/download` | Bez parametrów | Te same zdarzenia w kolejności zapisu jako `application/json` z `Content-Disposition: attachment; filename="homescore-diagnostyka.json"`. |
+| `GET /api/admin/backups` | No parameters | Status, settings and backup list. The read creates no snapshot |
+| `POST /api/admin/backups` | No body | New manual backup metadata. Creates and verifies a SQLite snapshot, then applies retention |
+| `PUT /api/admin/backup-settings` | `application/json` with the full `config` fields below | Saves settings and returns the accepted `config`. The scheduler reads it by the next minute-long check |
+| `GET /api/admin/backups/{id}/zip` | Backup `id`, 24 lowercase hex digits | `application/zip` with `Content-Disposition: attachment; filename="homescore-backup-YYYYMMDD-HHMMSS.zip"`. Verifies the source SHA-256 and streams `homescore.sqlite`, `manifest.json` and `README.txt`. Retention protects the backup during transfer |
+| `GET /api/admin/diagnostics` | No parameters | Up to 100 redacted events from 30 days, newest first |
+| `GET /api/admin/diagnostics/download` | No parameters | Same events in write order as `application/json` with `Content-Disposition: attachment; filename="homescore-diagnostyka.json"` |
 
-### Pola statusu kopii
+### Backup status fields
 
-- `config` z polami `enabled` (boolean), `time` (`HH:mm` w strefie instancji), `daily`, `manual`, `preUpdate` (liczby całkowite od 1 do 365) oraz `budgetMiB` i `reserveMiB` (liczby całkowite od 1 do 1048576). Domyślne wartości to `true`, `03:00`, `14`, `5`, `3`, `1024` i `64`. Nieznane pola JSON są odrzucane.
-- `backups` od najstarszej kopii, `bytes` z ich łącznym rozmiarem SQLite oraz `timezone` z nazwą strefy instancji. Przy przekroczonym budżecie chronionych kopii pojawia się `problem`.
-- `lastSuccess` i `next` z czasem RFC 3339 lub `null`. `last` to `null` albo obiekt `{time, kind, outcome, message}` ostatniej próby. `outcome` przyjmuje `ok` lub `error`.
+- `config` contains `enabled` (boolean), `time` (`HH:mm` in the instance timezone), `daily`, `manual`, `preUpdate` (integers from 1 to 365), `budgetMiB` and `reserveMiB` (integers from 1 to 1048576). Defaults are `true`, `03:00`, `14`, `5`, `3`, `1024` and `64`. Unknown JSON fields are rejected.
+- `backups` lists oldest first, `bytes` is the combined SQLite size, and `timezone` is the instance timezone. `problem` appears when protected backups exceed the budget.
+- `lastSuccess` and `next` contain RFC 3339 times or `null`. `last` is `null` or the last attempt object `{time, kind, outcome, message}`. `outcome` is `ok` or `error`.
 
-Każda pozycja kopii zawiera `format` (obecnie `1`), `id`, `created` (UTC), `kind` (`daily`, `manual`, `pre-update`), `appVersion`, `schema`, `bytes`, `sha256`, `verification` (`ok`) i boolean `pinned`. Manifest ZIP ma te same pola bez `pinned`. Zdarzenie diagnostyczne ma pola `time` (UTC), `level` (`info` lub `error`), `module`, `id` i `message`. ZIP jest niezaszyfrowany i zawiera prywatne dane.
+Each backup has `format` (currently `1`), `id`, `created` (UTC), `kind` (`daily`, `manual`, `pre-update`), `appVersion`, `schema`, `bytes`, `sha256`, `verification` (`ok`) and boolean `pinned`. The ZIP manifest has the same fields except `pinned`. Diagnostics events contain `time` (UTC), `level` (`info` or `error`), `module`, `id` and `message`. The ZIP is unencrypted and contains private data.
 
-### Błędy i ponawianie
+### Errors and retries
 
-Odpowiedzi błędów mają format JSON `{code, message}`.
+Error responses contain JSON `{code, message}`.
 
-- `400 invalid_request` dla nieprawidłowego JSON lub ustawień i `415 unsupported_media_type` dla zapisu ustawień bez `application/json`.
-- `401 unauthenticated` bez aktywnej sesji, `403 forbidden` przy braku uprawnień lub zapisie cross-origin oraz `412 session_changed` przy niezgodności `X-HomeScore-User`.
-- `404 not_found` dla nieznanego albo nieprawidłowego identyfikatora kopii.
-- `409 maintenance_busy` gdy blokadę trzyma inna operacja konserwacyjna lub trwa pobieranie. Można ponowić po zakończeniu bieżącej operacji. Po niejednoznacznym błędzie sieci podczas `POST` odśwież listę przed ponowieniem, żeby nie tworzyć kolejnej kopii.
-- `409 backup_budget_exceeded` gdy budżet koliduje z ochroną kopii, `507 insufficient_storage` przy zbyt małej ilości wolnego miejsca, `500 internal_error` przy innym błędzie operacji. Jeśli transfer ZIP przerwie się po wysłaniu nagłówków, połączenie zostanie zamknięte.
+- `400 invalid_request` for malformed JSON or settings and `415 unsupported_media_type` for settings writes without `application/json`.
+- `401 unauthenticated` without an active session, `403 forbidden` for insufficient permissions or cross-origin writes, and `412 session_changed` for an `X-HomeScore-User` mismatch.
+- `404 not_found` for an unknown or invalid backup ID.
+- `409 maintenance_busy` while a maintenance operation or download holds the lock. Retry after the operation finishes. Following an ambiguous network error on POST, refresh the list before retrying to avoid duplicate backups.
+- `409 backup_budget_exceeded` when the budget conflicts with protected copies, `507 insufficient_storage` for insufficient free space, and `500 internal_error` for another failure. If ZIP transfer fails after headers, the connection closes.
 
-Ręczne odtwarzanie i eksport na dowolną ścieżkę są dostępne przez CLI. [Instrukcje CLI, retencji i odtwarzania](../README.md#kopia-i-odtworzenie)
+Manual restore and export to a chosen path are CLI operations. See [backup and restore](../README.md#backup-and-restore).
 
 
-## Aktualizacje
+## Updates
 
-Operacje wymagają aktywnej sesji właściciela. Token Bearer nie ma dostępu. Przy zapisach obowiązuje `X-HomeScore-User`. HTTP nie udostępnia poświadczeń, ścieżek, poleceń hosta ani ręcznego rollbacku.
+Operations require an active owner session. Bearer tokens are denied. Writes require `X-HomeScore-User`. HTTP exposes neither credentials, host paths and commands, nor manual rollback.
 
-| Metoda i trasa | Wejście | Odpowiedź 200 i skutki operacji |
+| Method and route | Input | 200 response and effect |
 | --- | --- | --- |
-| `GET /api/admin/updates` | Bez parametrów | `currentVersion` i `currentCommit` z działającego buildu. Pole `online` wymaga świeżego sygnału hosta. `auto`, `checked`, `next`, `available`, `operation` opisują ostatni trwały stan. Kandydat to `{version,commit,digest}`. Daty w RFC 3339 lub null. |
-| `POST /api/admin/updates/check` | Bez body | `{id,phase:"queued"}`. Zleca odczyt GitHub Releases. Nie instaluje. |
-| `POST /api/admin/updates/install` | Wskazany kandydat `{version,commit,digest}` z odczytu | `{id,phase:"queued"}`. Host ponownie sprawdza wydanie i porównuje komplet pól. |
-| `PUT /api/admin/updates/settings` | `{"enabled":false}` | `{id,phase:"queued"}`. Dotyczy okresowej instalacji. Okresowe sprawdzanie i tryb ręczny są dostępne także przy `false`. |
+| `GET /api/admin/updates` | No parameters | `currentVersion` and `currentCommit` from the running build. `online` requires a fresh host signal. `auto`, `checked`, `next`, `available` and `operation` describe durable state. The candidate is `{version,commit,digest}`. Timestamps use RFC 3339 or null |
+| `POST /api/admin/updates/check` | No body | `{id,phase:"queued"}`. Requests a read-only GitHub Releases check |
+| `POST /api/admin/updates/install` | The selected `{version,commit,digest}` candidate from the read | `{id,phase:"queued"}`. The host revalidates the release and compares every candidate field |
+| `PUT /api/admin/updates/settings` | `{"enabled":false}` | `{id,phase:"queued"}`. Controls scheduled installation. Checks and manual installation remain available when false |
 
-HTTP 200 na zapisie oznacza przyjęcie do kolejki. Odczytuj `operation.id` i `phase` statusu, aby poznać wynik. Identyczne oczekujące żądanie zwraca ten sam ID, konflikt zwraca `409 update_busy`. Jeżeli kandydat już się zmienił, serwer zwraca `409 update_changed`. Po przyjęciu pole `operation.message` opisuje błąd ponownej weryfikacji. Nie ponawiaj zapisu automatycznie po niejednoznacznym błędzie transportu. Porównaj stan operacji i potwierdzony cel. Brak świeżego sygnału hosta zwraca `503 updater_unavailable` przy próbie zapisu. Podczas wymiany obrazu API może zwrócić `503 service_updating` albo być czasowo nieosiągalne. Wszystkie istniejące operacje zachowują dotychczasowe ścieżki i model dostępu. [Protokół i procedury hosta](UPDATES.md).
+HTTP 200 on a write means queued. Read `operation.id` and `phase` for the outcome. An identical pending request returns its existing ID. A conflicting request returns `409 update_busy` and a changed candidate returns `409 update_changed`. After acceptance, `operation.message` describes a revalidation error. After an ambiguous transport failure, compare the operation state and the confirmed target before retrying. A stale host heartbeat yields `503 updater_unavailable` on writes. While switching images, the API can return `503 service_updating` or be temporarily unreachable. Existing paths and access rules still apply. See [host operations](UPDATES.md).
+
+## Language preferences
+
+`POST /api/setup` accepts an optional `locale` (`pl` or `en`). It is stored as the household default in the same transaction as the first account. Existing clients can omit it and retain Polish. An authenticated cookie session reads `household.locale` and an optional `user.locale` from `GET /api/session`. Anonymous and Bearer responses keep their previous shape.
+
+`PUT /api/household/preferences` accepts `category`, `locale`, or both. The owner session can update either independently. A combined update is atomic. `PUT /api/profile/locale` takes a supported locale or an empty string to clear the signed-in user's override. Both writes require the matching `X-HomeScore-User` header and the usual origin protections. Bearer tokens cannot write either setting. Unsupported languages return `invalid_request` with `reason: invalid_locale`.
+
+Before setup and sign-in, the browser uses its locally chosen language, then the first supported browser preference, then Polish. After sign-in the account override takes precedence over the household default, with Polish as the fallback. Signing out restores the anonymous selection. Server messages remain available to existing API clients, and clients can use machine-readable codes and reasons.
+
+Password-reset email should use the recipient's effective account language. An SMTP test should use the explicit supported language or the initiating administrator's effective language. Use the same locale for subject, plain text and HTML. The reset endpoint must keep a uniform public response and never disclose the recipient's locale.

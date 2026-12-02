@@ -1,25 +1,29 @@
+import { useTranslation } from 'react-i18next'
+import { LanguageSelect } from '../../locales/LanguageSelect'
+import { accountLanguage, guestLanguageKey } from '../../locales/language'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { errorMessage } from '../../lib/api'
 import { accountInput, login, setup } from '../../lib/homescore'
 import { AccountFields } from './AccountFields'
 
 export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> }) {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ value: unknown } | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setError('')
+    setError(null)
     setIsSubmitting(true)
 
     try {
       await login(email, password, remember)
       await onLoggedIn()
     } catch (error) {
-      setError(errorMessage(error, 'Nie udało się zalogować.'))
+      setError({ value: error })
     } finally {
       setIsSubmitting(false)
     }
@@ -27,12 +31,12 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
 
   return (
     <AuthShell
-      title="Zaloguj się"
+      title={t('auth.signIn')}
       summary=""
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label>
-          Email
+          {t('common.email')}
           <input
             autoComplete="email"
             inputMode="email"
@@ -44,7 +48,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
           />
         </label>
         <label>
-          Hasło
+          {t('auth.password')}
           <input
             autoComplete="current-password"
             name="password"
@@ -60,11 +64,11 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
             type="checkbox"
             onChange={(event) => setRemember(event.target.checked)}
           />
-          Zapamiętaj logowanie
+          {t('auth.remember')}
         </label>
-        {error ? <p className="form-error">{error}</p> : null}
+        {error ? <p className="form-error" role="alert">{errorMessage(error.value, t('auth.loginFailed'))}</p> : null}
         <button className="primary-button" disabled={isSubmitting} type="submit">
-          {isSubmitting ? 'Logowanie...' : 'Zaloguj'}
+          {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
         </button>
       </form>
     </AuthShell>
@@ -72,35 +76,38 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
 }
 
 export function SetupScreen({ onCreated }: { onCreated: () => Promise<void> }) {
-  const [error, setError] = useState('')
+  const { t, i18n } = useTranslation()
+  const [error, setError] = useState<{ value: unknown } | null>(null)
+  const [householdName, setHouseholdName] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     setPending(true)
-    setError('')
+    setError(null)
     try {
-      await setup({ ...accountInput(form), household: String(form.get('household') ?? '') })
+      await setup({ ...accountInput(form), household: String(form.get('household') ?? ''), locale: accountLanguage(i18n.language, undefined) })
       await onCreated()
     } catch (error) {
-      setError(errorMessage(error, 'Nie udało się utworzyć gospodarstwa.'))
+      setError({ value: error })
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <AuthShell title="Skonfiguruj HomeScore" summary="Utwórz gospodarstwo i konto administratora.">
+    <AuthShell title={t('auth.setupTitle')} summary={t('auth.setupSummary')}>
       <form className="auth-form" onSubmit={submit}>
         <label>
-          Nazwa gospodarstwa
-          <input autoComplete="organization" name="household" required defaultValue="Dom" maxLength={120} />
+          {t('auth.householdName')}
+          <input autoComplete="organization" name="household" required value={householdName ?? t('auth.householdPlaceholder')}
+            onChange={(event) => setHouseholdName(event.target.value)} maxLength={120} />
         </label>
         <AccountFields />
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className="form-error" role="alert">{errorMessage(error.value, t('auth.setupFailed'))}</p>}
         <button className="primary-button" disabled={pending} type="submit">
-          {pending ? 'Tworzenie…' : 'Utwórz gospodarstwo'}
+          {pending ? t('auth.creating') : t('auth.create')}
         </button>
       </form>
     </AuthShell>
@@ -116,10 +123,15 @@ export function AuthShell({
   summary: string
   children?: ReactNode
 }) {
+  const { t, i18n } = useTranslation()
   return (
     <main className="auth-shell">
       <section className="auth-card">
         <BrandLockup />
+        <LanguageSelect label={t('common.language')} value={accountLanguage(i18n.language, undefined)} onChange={(locale) => {
+          localStorage.setItem(guestLanguageKey, locale)
+          void i18n.changeLanguage(locale)
+        }} />
         <div>
           <h1>{title}</h1>
           {summary ? <p>{summary}</p> : null}

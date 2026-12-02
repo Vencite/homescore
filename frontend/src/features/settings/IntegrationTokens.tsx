@@ -1,3 +1,5 @@
+import { formattingLocale } from '../../locales/language'
+import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../../lib/api'
@@ -6,12 +8,13 @@ import { Dialog } from '../../components/ui/Dialog'
 type Token = { id: string; name: string; scopes: string[]; issued: string; expires: string | null }
 
 const permissions = {
-  'completions:write': 'Zapis, korekta i cofanie własnych wykonań',
-  'catalog:write': 'Zmiany katalogu, kategorii i pomieszczeń',
-  'goals:write': 'Zmiana celów tygodniowych',
+  'completions:write': 'tokens.completionScope',
+  'catalog:write': 'tokens.catalogScope',
+  'goals:write': 'tokens.goalsScope',
 }
 
 export function IntegrationTokens() {
+  const { t } = useTranslation()
   const cache = useQueryClient()
   const tokens = useQuery({ queryKey: ['api-tokens'], queryFn: () => api<Token[]>('/tokens') })
   const [dialog, setDialog] = useState<'new' | Token | null>(null)
@@ -46,8 +49,7 @@ export function IntegrationTokens() {
   return (
     <section className="card settings-page">
       <p>
-        Każdy token czyta wspólne dane w imieniu Twojego konta. Dodatkowe uprawnienia wybierasz przy
-        tworzeniu.
+        {t('tokens.explanation')}
       </p>
       <div>
         <button
@@ -57,27 +59,27 @@ export function IntegrationTokens() {
             setDialog('new')
           }}
         >
-          Utwórz token
+          {t('tokens.create')}
         </button>
       </div>
       {tokens.isError && (
         <p role="alert">
-          Nie udało się pobrać tokenów. <button onClick={() => tokens.refetch()}>Ponów</button>
+          {t('tokens.loadFailed')}{' '} <button onClick={() => tokens.refetch()}>{t('common.retryShort')}</button>
         </p>
       )}
-      {tokens.data?.length === 0 && <p>Brak tokenów.</p>}
+      {tokens.data?.length === 0 && <p>{t('tokens.empty')}</p>}
       {tokens.data?.map((token) => (
         <div className="member-row" key={token.id}>
           <strong>{token.name}</strong>
           <small>
-            Odczyt
+            {t('tokens.read')}
             {token.scopes
               .filter((scope) => scope !== 'read')
-              .map((scope) => ' · ' + permissions[scope as keyof typeof permissions])}
+              .map((scope) => ' · ' + t(permissions[scope as keyof typeof permissions] ?? scope))}
           </small>
           <small>
-            Utworzono {new Date(token.issued).toLocaleDateString('pl-PL')}
-            {token.expires && ' · Wygasa ' + new Date(token.expires).toLocaleString('pl-PL')}
+            {t('tokens.created')}{' '} {new Date(token.issued).toLocaleDateString(formattingLocale())}
+            {token.expires && t('tokens.expires', { date: new Date(token.expires).toLocaleString(formattingLocale()) })}
           </small>
           <div>
             <button
@@ -86,57 +88,57 @@ export function IntegrationTokens() {
                 setDialog(token)
               }}
             >
-              Odwołaj token
+              {t('tokens.revoke')}
             </button>
           </div>
         </div>
       ))}
       {dialog === 'new' && (
-        <Dialog title="Utwórz token API" pending={change.isPending} onClose={() => setDialog(null)}>
+        <Dialog title={t('tokens.createApi')} pending={change.isPending} onClose={() => setDialog(null)}>
           <form className="sheet-body" onSubmit={submit}>
             <label>
-              Nazwa
-              <input name="name" required maxLength={80} placeholder="np. Hermes" />
+              {t('common.name')}
+              <input name="name" required maxLength={80} placeholder={t('tokens.nameExample')} />
             </label>
             {Object.entries(permissions).map(([scope, label]) => (
               <label key={scope}>
                 <input name="scope" type="checkbox" value={scope} />
-                {label}
+                {t(label)}
               </label>
             ))}
             <label>
-              Wygasa (opcjonalnie)
+              {t('tokens.expiresOptional')}
               <input name="expires" type="datetime-local" />
             </label>
             {change.isError && (
-              <p role="alert">{errorMessage(change.error, 'Nie udało się utworzyć tokenu.')}</p>
+              <p role="alert">{errorMessage(change.error, t('tokens.createFailed'))}</p>
             )}
             <button className="primary-button" disabled={change.isPending}>
-              Utwórz
+              {t('tokens.createAction')}
             </button>
           </form>
         </Dialog>
       )}
       {dialog && dialog !== 'new' && (
         <Dialog
-          title={'Odwołać token „' + dialog.name + '”?'}
+          title={t('tokens.confirmRevoke', { name: dialog.name })}
           pending={change.isPending}
           onClose={() => setDialog(null)}
         >
           <div className="sheet-body">
-            <p>Po odwołaniu integracja utraci dostęp przy użyciu tego tokenu.</p>
+            <p>{t('tokens.revokeSummary')}</p>
             {change.isError && (
-              <p role="alert">{errorMessage(change.error, 'Nie udało się odwołać tokenu.')}</p>
+              <p role="alert">{errorMessage(change.error, t('tokens.revokeFailed'))}</p>
             )}
             <button className="danger" disabled={change.isPending} onClick={() => change.mutate(dialog.id)}>
-              Odwołaj
+              {t('tokens.revokeAction')}
             </button>
           </div>
         </Dialog>
       )}
       {raw && (
         <Dialog
-          title="Skopiuj token API"
+          title={t('tokens.copy')}
           onClose={() => {
             setRaw('')
             change.reset()
@@ -144,10 +146,10 @@ export function IntegrationTokens() {
         >
           <div className="sheet-body">
             <label>
-              Sekret tokenu
+              {t('tokens.secret')}
               <input readOnly value={raw} onFocus={(event) => event.target.select()} />
             </label>
-            <p>Sekret jest widoczny jednorazowo.</p>
+            <p>{t('tokens.once')}</p>
             <div className="ref-links">
               {navigator.clipboard && (
                 <button
@@ -160,7 +162,7 @@ export function IntegrationTokens() {
                     }
                   }}
                 >
-                  {copied ? 'Skopiowano' : 'Kopiuj'}
+                  {copied ? t('common.copied') : t('common.copy')}
                 </button>
               )}
               <button
@@ -169,7 +171,7 @@ export function IntegrationTokens() {
                   change.reset()
                 }}
               >
-                Gotowe
+                {t('tokens.done')}
               </button>
             </div>
           </div>

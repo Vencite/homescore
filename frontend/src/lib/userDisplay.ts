@@ -1,3 +1,4 @@
+import { translate } from '../locales/language'
 import type { AuthUser } from './homescore'
 import { getUserAvatarUrl } from './homescore'
 
@@ -5,7 +6,7 @@ export const MEMBER_COLORS = ['#0a0a0a', '#ff4d8b', '#1a3a3a', '#b8a4ed', '#ffb0
 
 export function getUserDisplayName(
   user?: Pick<AuthUser, 'name' | 'email'> | null,
-  fallback = 'Domownik',
+  fallback = translate('common.member'),
 ): string {
   return user?.name?.trim() || user?.email || fallback
 }

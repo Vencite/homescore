@@ -25,7 +25,7 @@ func (s Service) registerReferences(mux web.Router, require func(web.Handler) ht
 		updateWhere := " WHERE id=?"
 		listWhere := " WHERE (? OR is_active)"
 		if table == "categories" {
-			fields = strings.TrimSuffix(fields, ")") + ",'icon',icon,'builtin',json(CASE builtin WHEN 1 THEN 'true' ELSE 'false' END))"
+			fields = strings.TrimSuffix(fields, ")") + ",'icon',icon,'builtin',json(CASE builtin WHEN 1 THEN 'true' ELSE 'false' END),'system_name',json(CASE system_name WHEN 1 THEN 'true' ELSE 'false' END))"
 			updateWhere += " AND NOT deleted"
 			listWhere += " AND NOT deleted"
 		}
@@ -71,8 +71,8 @@ func (s Service) registerReferences(mux web.Router, require func(web.Handler) ht
 				query := "UPDATE " + table + " SET name=COALESCE(?,name)," + extra + "=COALESCE(?," + extra + "),sort_order=COALESCE(?,sort_order),is_active=COALESCE(?,is_active)"
 				args := []any{input.Name, value, input.SortOrder, input.Active}
 				if table == "categories" {
-					query = "UPDATE categories SET name=COALESCE(?,name),kind=CASE WHEN builtin THEN kind ELSE COALESCE(?,kind) END,sort_order=COALESCE(?,sort_order),is_active=CASE WHEN id='other' THEN 1 ELSE COALESCE(?,is_active) END,icon=COALESCE(?,icon)"
-					args = append(args, input.Icon)
+					query = "UPDATE categories SET name=COALESCE(?,name),kind=CASE WHEN builtin THEN kind ELSE COALESCE(?,kind) END,sort_order=COALESCE(?,sort_order),is_active=CASE WHEN id='other' THEN 1 ELSE COALESCE(?,is_active) END,icon=COALESCE(?,icon),system_name=CASE WHEN ? IS NULL THEN system_name ELSE 0 END"
+					args = append(args, input.Icon, input.Name)
 				}
 				result, err := s.DB.ExecContext(ctx, query+updateWhere, append(args, id)...)
 				if err != nil {

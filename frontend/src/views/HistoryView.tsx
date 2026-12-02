@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ActivityRow, QueryState } from '../components/ui/JournalRows'
@@ -10,6 +11,7 @@ import { useScores, formatPoints } from '../lib/weekScore'
 import { getUserDisplayName } from '../lib/userDisplay'
 
 export function HistoryView({ householdId, userId }: { householdId: string; userId: string }) {
+  const { t } = useTranslation()
   const [user, setUser] = useState('')
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(false)
@@ -40,7 +42,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
       !log.task_name_snapshot.toLocaleLowerCase('pl').includes(search.trim().toLocaleLowerCase('pl'))
     )
       continue
-    const key = log.planned ? 'Planowane' : log.completed_at
+    const key = log.planned ? 'planned' : log.completed_at
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(log)
   }
@@ -57,23 +59,23 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
     <div className="card">
       <div className="toolbar">
         <input
-          aria-label="Szukaj w historii"
+          aria-label={t('history.search')}
           type="search"
-          placeholder="Szukaj w historii…"
+          placeholder={t('history.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <button onClick={() => setFilters(true)}>
-          <SlidersHorizontal /> Filtry{count ? ' (' + count + ')' : ''}
+          <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
       </div>
       <div className="segments">
         <button aria-pressed={!user} onClick={() => setUser('')}>
-          Wszyscy
+          {t('common.everyone')}
         </button>
         {members.data?.map((m) => (
           <button key={m.user} aria-pressed={user === m.user} onClick={() => setUser(m.user)}>
-            {m.user === userId ? 'Ja' : getUserDisplayName(m.expand?.user, 'Domownik')}
+            {m.user === userId ? t('common.me') : getUserDisplayName(m.expand?.user, t('common.member'))}
           </button>
         ))}
       </div>
@@ -83,18 +85,18 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
         <p>
           {logs.length ? (
             <>
-              Brak pasujących wykonań. <button onClick={clear}>Wyczyść filtry</button>
+              {t('history.noCompletions')}{' '} <button onClick={clear}>{t('history.clearFilters')}</button>
             </>
           ) : (
-            'Historia jest pusta. Dodaj pierwsze wykonanie.'
+            t('history.empty')
           )}
         </p>
       ) : (
         [...groups.keys()]
-          .sort((a, b) => (a === 'Planowane' ? 1 : b === 'Planowane' ? -1 : b.localeCompare(a)))
+          .sort((a, b) => (a === 'planned' ? 1 : b === 'planned' ? -1 : b.localeCompare(a)))
           .map((key) => (
             <section key={key}>
-              <h2>{key === 'Planowane' ? key : relativeDay(key, today)}</h2>
+              <h2>{key === 'planned' ? t('completion.planned') : relativeDay(key, today)}</h2>
               <ul>
                 {groups.get(key)!.map((log) => (
                   <ActivityRow
@@ -105,7 +107,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                       log.user === userId && (
                         <button
                           className="icon-button delete-entry"
-                          aria-label={'Usuń: ' + log.task_name_snapshot}
+                          aria-label={t('history.deleteNamed', { name: log.task_name_snapshot })}
                           onClick={() => {
                             remove.reset()
                             setRemoving(log)
@@ -117,16 +119,16 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                     }
                   >
                     {log.week_start !== monday(log.completed_at) && (
-                      <p>Tydzień rozliczeniowy {range(log.week_start)}</p>
+                      <p>{t('completion.accountingWeek')}{' '} {range(log.week_start)}</p>
                     )}
                     <details className="entry-details">
-                      <summary>{log.user === userId ? 'Więcej' : 'Szczegóły'}</summary>
-                      <p>Tydzień rozliczeniowy {range(log.week_start)}</p>
+                      <summary>{log.user === userId ? t('common.more') : t('history.details')}</summary>
+                      <p>{t('completion.accountingWeek')}{' '} {range(log.week_start)}</p>
                       {log.note && <p>{log.note}</p>}
                       {log.expand?.task?.expand?.category && <p>{log.expand.task.expand.category.name}</p>}
                       {log.user === userId && (
                         <div>
-                          <button onClick={() => setEditing(log)}>Popraw</button>{' '}
+                          <button onClick={() => setEditing(log)}>{t('history.correct')}</button>{' '}
                         </div>
                       )}
                     </details>
@@ -137,20 +139,20 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           ))
       )}
       {filters && (
-        <Dialog title="Filtry historii" onClose={() => setFilters(false)}>
+        <Dialog title={t('history.filters')} onClose={() => setFilters(false)}>
           <div className="sheet-body">
             <label>
-              Od
+              {t('common.from')}
               <input type="date" max={to} value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <label>
-              Do
+              {t('common.to')}
               <input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} />
             </label>
             <label>
-              Pomieszczenie
+              {t('common.room')}
               <select value={room} onChange={(e) => setRoom(e.target.value)}>
-                <option value="">Wszystkie</option>
+                <option value="">{t('common.all')}</option>
                 {[...roomNames].map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
@@ -159,9 +161,9 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
               </select>
             </label>
             <label>
-              Kategoria
+              {t('common.category')}
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Wszystkie</option>
+                <option value="">{t('common.all')}</option>
                 {[...categoryNames].map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
@@ -170,8 +172,8 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
               </select>
             </label>
             <div className="sheet-actions">
-              <button onClick={clear}>Wyczyść</button>
-              <button onClick={() => setFilters(false)}>Pokaż historię</button>
+              <button onClick={clear}>{t('common.clear')}</button>
+              <button onClick={() => setFilters(false)}>{t('history.show')}</button>
             </div>
           </div>
         </Dialog>
@@ -180,25 +182,25 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
         <CompletionSheet householdId={householdId} entry={editing} onClose={() => setEditing(null)} />
       )}
       {removing && (
-        <Dialog title="Usunąć wykonanie?" pending={remove.isPending} onClose={() => setRemoving(null)}>
+        <Dialog title={t('history.confirmRemove')} pending={remove.isPending} onClose={() => setRemoving(null)}>
           <div className="sheet-body">
             <p>
               {removing.task_name_snapshot} · {removing.completed_at} ·{' '}
-              {formatPoints(removing.points_snapshot)} pkt
+              {formatPoints(removing.points_snapshot)} {' ' + t('common.pointUnit')}
             </p>
             {remove.isError && (
-              <p role="alert">{errorMessage(remove.error, 'Nie udało się usunąć wpisu.')}</p>
+              <p role="alert">{errorMessage(remove.error, t('history.removeFailed'))}</p>
             )}
             <div className="sheet-actions">
               <button disabled={remove.isPending} onClick={() => setRemoving(null)}>
-                Anuluj
+                {t('common.cancel')}
               </button>
               <button
                 className="danger"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
               >
-                Usuń wykonanie
+                {t('history.remove')}
               </button>
             </div>
           </div>

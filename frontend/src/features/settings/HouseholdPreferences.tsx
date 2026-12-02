@@ -1,9 +1,11 @@
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../../lib/api'
 import { useScores } from '../../lib/weekScore'
-import { useCategories } from '../../lib/tasks'
+import { categoryName, useCategories } from '../../lib/tasks'
 
 export function HouseholdPreferences({ owner }: { owner: boolean }) {
+  const { t } = useTranslation()
   const scores = useScores()
   const categories = useCategories('home')
   const cache = useQueryClient()
@@ -13,36 +15,35 @@ export function HouseholdPreferences({ owner }: { owner: boolean }) {
   })
   return (
     <section className="preference">
-      <h3>Dodatkowy wynik</h3>
+      <h3>{t('settings.secondaryScore')}</h3>
       <p>
-        Obok sumy punktów możesz pokazać wynik z pominięciem jednej kategorii. Wybór obowiązuje oboje
-        domowników i nie zmienia celu tygodnia.
+        {t('settings.secondaryExplanation')}
       </p>
       {scores.isSuccess && categories.isSuccess ? (
         owner ? (
           <label>
-            Pomiń w dodatkowym wyniku
+            {t('settings.excludedCategory')}
             <select
               value={scores.data.excludedCategory}
               disabled={save.isPending}
               onChange={(e) => save.mutate(e.target.value)}
             >
-              <option value="">Wyłącz dodatkowy wynik</option>
+              <option value="">{t('settings.disableSecondary')}</option>
               {categories.data.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {categoryName(c)}
                 </option>
               ))}
             </select>
           </label>
         ) : (
-          <strong>{scores.data.excludedCategoryName || 'Wyłączony'}</strong>
+          <strong>{scores.data.excludedCategoryName || t('settings.secondaryDisabled')}</strong>
         )
       ) : (
-        <p>{scores.isError || categories.isError ? 'Nie udało się pobrać preferencji.' : 'Ładowanie…'}</p>
+        <p>{scores.isError || categories.isError ? t('settings.preferencesFailed') : t('common.loadingEllipsis')}</p>
       )}
-      {save.isError && <p role="alert">{errorMessage(save.error, 'Nie udało się zapisać ustawienia.')}</p>}
-      {save.isSuccess && <small role="status">Zapisano ustawienie gospodarstwa.</small>}
+      {save.isError && <p role="alert">{errorMessage(save.error, t('settings.preferenceSaveFailed'))}</p>}
+      {save.isSuccess && <small role="status">{t('settings.preferenceSaved')}</small>}
     </section>
   )
 }

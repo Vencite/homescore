@@ -72,6 +72,15 @@ func TestUpgradeCompletionSnapshots(t *testing.T) {
 	if room != "r" || typ != "quick" || logID != "old" {
 		t.Fatalf("catalog or replay record changed: %s %s %s", room, typ, logID)
 	}
+	var householdLocale, categoryName string
+	var inherited, systemName bool
+	err = db.QueryRowContext(ctx, `SELECT p.locale, u.locale IS NULL, c.name, c.system_name
+		FROM household_preferences p, users u, categories c WHERE p.id=1 AND u.id='u' AND c.id='other'`).
+		Scan(&householdLocale, &inherited, &categoryName, &systemName)
+	if err != nil || householdLocale != "pl" || !inherited || categoryName != "Inne" || systemName {
+		t.Fatalf("legacy language or built-in name changed: %q %v %q %v: %v", householdLocale, inherited, categoryName, systemName, err)
+	}
+
 	var violations int
 	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_foreign_key_check").Scan(&violations); err != nil || violations != 0 {
 		t.Fatalf("foreign keys: %d %v", violations, err)

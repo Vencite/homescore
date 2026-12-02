@@ -1,40 +1,43 @@
+import { decimalInput, parseDecimal } from '../../lib/decimal'
+import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
 import { errorMessage } from '../../lib/api'
 import { useUpsertWeeklyGoal } from '../../lib/weeklyGoals'
 
 export function WeeklyGoalSection({ weekStart, target }: { weekStart: string; target: number | null }) {
+  const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
-  return <><button onClick={() => setEditing(true)}>Zmień cel</button>
-    {editing && <GoalEditor weekStart={weekStart} initialTarget={String(target ?? '')} onClose={() => setEditing(false)}/>}</>
+  return <><button onClick={() => setEditing(true)}>{t('weekly.changeGoal')}</button>
+    {editing && <GoalEditor weekStart={weekStart} initialTarget={target == null ? '' : decimalInput(target)} onClose={() => setEditing(false)}/>}</>
 }
 
 function GoalEditor({ weekStart, initialTarget, onClose }: { weekStart: string; initialTarget: string; onClose: () => void }) {
+  const { t } = useTranslation()
   const upsert = useUpsertWeeklyGoal()
   const [value, setValue] = useState(initialTarget)
   const [error, setError] = useState('')
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const trimmed = value.trim().replace(',', '.')
-    const parsed = Number(trimmed)
-    if (!trimmed || !Number.isFinite(parsed) || parsed < 0) {
-      setError('Podaj liczbę punktów nieujemną.')
+    const parsed = parseDecimal(value)
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10000) {
+      setError(t('weekly.nonnegative'))
       return
     }
     try {
       await upsert.mutateAsync({ week_start: weekStart, target_points: parsed })
       onClose()
     } catch (error) {
-      setError(errorMessage(error, 'Nie udało się zapisać celu.'))
+      setError(errorMessage(error, t('weekly.saveGoalFailed')))
     }
   }
 
   return (
-    <Dialog title="Zmień cel tygodnia" dirty={initialTarget !== value} pending={upsert.isPending} onClose={onClose}>
+    <Dialog title={t('weekly.changeWeeklyGoal')} dirty={initialTarget !== value} pending={upsert.isPending} onClose={onClose}>
         <form className="sheet-body" onSubmit={handleSubmit}>
           <label className="goal-input">
-            <span>Punkty na osobę</span>
+            <span>{t('weekly.pointsPerPerson')}</span>
             <input
               inputMode="decimal"
               placeholder="30"
@@ -51,7 +54,7 @@ function GoalEditor({ weekStart, initialTarget, onClose }: { weekStart: string; 
           <div className="sheet-actions">
 
             <button className="primary-button" disabled={upsert.isPending} type="submit">
-              {upsert.isPending ? 'Zapisywanie…' : 'Zapisz cel'}
+              {upsert.isPending ? t('common.saving') : t('weekly.saveGoal')}
             </button>
           </div>
         </form>

@@ -40,9 +40,10 @@ type TopTask struct {
 }
 
 type Summary struct {
-	AdditionalPoints map[string]float64 `json:"additionalPoints"`
-	ExcludedCategory string             `json:"excludedCategory"`
-	ExcludedName     string             `json:"excludedCategoryName"`
+	AdditionalPoints   map[string]float64 `json:"additionalPoints"`
+	ExcludedCategory   string             `json:"excludedCategory"`
+	ExcludedName       string             `json:"excludedCategoryName"`
+	ExcludedSystemName bool               `json:"excludedCategorySystemName,omitempty"`
 	Calendar
 	Week       Score            `json:"week"`
 	Monthly    Score            `json:"monthly"`
@@ -73,7 +74,7 @@ func ReadSummary(ctx context.Context, db *sql.DB, dates Calendar) (Summary, erro
 	// A single read keeps the goal and score consistent across concurrent changes.
 	rows, err := db.QueryContext(ctx, `
 		WITH target AS (SELECT COALESCE((SELECT target_points FROM weekly_goals WHERE week_start=?),20) AS points)
-		SELECT target.points, COALESCE(c.id,''), COALESCE(c.name,''), COALESCE(l.category,''), l.completed_at, l.user_id, l.task, l.task_name, l.category_kind, l.points,l.week_start,l.counts_toward_goal
+		SELECT target.points, COALESCE(c.id,''), COALESCE(c.name,''), COALESCE(c.system_name,0), COALESCE(l.category,''), l.completed_at, l.user_id, l.task, l.task_name, l.category_kind, l.points,l.week_start,l.counts_toward_goal
 		FROM target CROSS JOIN household_preferences pref LEFT JOIN categories c ON c.id=pref.excluded_category AND c.is_active AND NOT c.deleted LEFT JOIN completions l ON l.completed_at<=? AND (l.week_start=? OR l.completed_at BETWEEN ? AND ?)
 		ORDER BY l.completed_at DESC,l.created DESC,l.rowid DESC`, dates.WeekStart, dates.Today, dates.WeekStart, dates.Month, dates.MonthEnd)
 	if err != nil {
@@ -86,7 +87,7 @@ func ReadSummary(ctx context.Context, db *sql.DB, dates Calendar) (Summary, erro
 		var points sql.NullFloat64
 		var week sql.NullString
 		var eligible sql.NullBool
-		if err := rows.Scan(&result.Target, &result.ExcludedCategory, &result.ExcludedName, &categoryID, &day, &user, &task, &name, &category, &points, &week, &eligible); err != nil {
+		if err := rows.Scan(&result.Target, &result.ExcludedCategory, &result.ExcludedName, &result.ExcludedSystemName, &categoryID, &day, &user, &task, &name, &category, &points, &week, &eligible); err != nil {
 			return result, err
 		}
 		if !day.Valid {

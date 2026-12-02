@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Search, ArrowRight } from 'lucide-react'
 import { useRecommendations, type TimeLimit } from '../lib/recommendations'
@@ -14,6 +15,7 @@ export function DashboardView({
   onSearch: () => void
   onNavigate: (path: string) => void
 }) {
+  const { t } = useTranslation()
   const [minutes, setMinutes] = useState<TimeLimit>('15')
   const suggestions = useRecommendations(minutes)
   const members = useHouseholdMembers(householdId)
@@ -23,13 +25,13 @@ export function DashboardView({
   return (
     <div className="stack">
       <button className="search-launch" onClick={onSearch}>
-        <Search /> Szukaj zadania…
+        <Search /> {' ' + t('dashboard.search')}
       </button>
       <section>
         <header className="section-head">
-          <h2>Ten tydzień</h2>
+          <h2>{t('dashboard.thisWeek')}</h2>
           <button className="link" onClick={() => onNavigate('/tydzien')}>
-            Pełny tydzień <ArrowRight />
+            {t('dashboard.fullWeek')}{' '} <ArrowRight />
           </button>
         </header>
         {members.isSuccess && scores.isSuccess ? (
@@ -46,11 +48,11 @@ export function DashboardView({
       </section>
       <div className="dashboard-columns">
         <section className="card">
-          <h2>Masz chwilę?</h2>
+          <h2>{t('dashboard.haveTime')}</h2>
           <div className="segments">
             {(['5', '15', '30'] as const).map((time) => (
               <button key={time} aria-pressed={minutes === time} onClick={() => setMinutes(time)}>
-                Do {time} min
+                {t('dashboard.durationLimit', { count: Number(time) })}
               </button>
             ))}
           </div>
@@ -58,19 +60,21 @@ export function DashboardView({
             <QueryState failed={suggestions.isError} retry={suggestions.refetch} />
           ) : suggestions.data.length ? (
             <ul>
-              {suggestions.data.slice(0, 3).map(({ task, reasons }) => (
-                <TaskRow key={task.id} task={task} metadata={reasons[0]} />
+              {suggestions.data.slice(0, 3).map(({ task }) => (
+                <TaskRow key={task.id} task={task} metadata={task.statusInfo.daysOverdue > 0
+                  ? t('taskStatus.overdue', { count: task.statusInfo.daysOverdue })
+                  : t(`taskStatus.${task.statusInfo.status}`)} />
               ))}
             </ul>
           ) : (
-            <p>Brak sugestii do {minutes} minut. Możesz wybrać inny limit.</p>
+            <p>{t('dashboard.noSuggestions', { limit: minutes })}</p>
           )}
           <button className="link" onClick={() => onNavigate('/zadania')}>
-            Wszystkie zadania <ArrowRight />
+            {t('dashboard.allTasks')}{' '} <ArrowRight />
           </button>
         </section>
         <section className="card">
-          <h2>Ostatnia aktywność</h2>
+          <h2>{t('dashboard.recent')}</h2>
           {!logs.isSuccess ? (
             <QueryState failed={logs.isError} retry={logs.refetch} />
           ) : recent?.length ? (
@@ -80,10 +84,10 @@ export function DashboardView({
               ))}
             </ul>
           ) : (
-            <p>Pierwsze wykonanie pojawi się tutaj.</p>
+            <p>{t('dashboard.noActivity')}</p>
           )}
           <button className="link" onClick={() => onNavigate('/historia')}>
-            Cała historia <ArrowRight />
+            {t('dashboard.fullHistory')}{' '} <ArrowRight />
           </button>
         </section>
       </div>

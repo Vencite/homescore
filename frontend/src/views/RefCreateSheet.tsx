@@ -1,3 +1,5 @@
+import { categoryName } from '../lib/tasks'
+import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/ui/Dialog'
 import { errorMessage } from '../lib/api'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
@@ -15,7 +17,7 @@ import {
 } from '../lib/tasks'
 
 const refSchema = z.object({
-  name: z.string().trim().min(2, 'Nazwa musi mieć co najmniej 2 znaki.'),
+  name: z.string().trim().min(2, 'catalog.nameMinLength'),
   kind: z.enum(['cleaning', 'cooking', 'pets', 'other']).optional(),
   icon: z.string().trim().max(64).optional(),
 })
@@ -33,6 +35,7 @@ type RefCreateSheetProps = {
 }
 
 export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing }: RefCreateSheetProps) {
+  const { t } = useTranslation()
   const createRoomMutation = useCreateRoom(householdId)
   const createCategoryMutation = useCreateCategory(householdId)
   const updateRoomMutation = useUpdateRoom(householdId)
@@ -45,11 +48,11 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<RefFormValues>({
     resolver: standardSchemaResolver(refSchema),
     defaultValues: {
-      name: editing?.record.name ?? '',
+      name: editing?.type === 'category' ? categoryName(editing.record) : editing?.record.name ?? '',
       kind: editing?.type === 'category' ? editing.record.kind : 'cleaning',
       icon: editing?.record.icon ?? '',
     },
@@ -78,7 +81,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         if (editing?.type === 'category') {
           await updateCategoryMutation.mutateAsync({
             categoryId: editing.record.id,
-            patch: { name: values.name.trim(), kind: values.kind, icon: values.icon },
+            patch: { ...(dirtyFields.name ? { name: values.name.trim() } : {}), kind: values.kind, icon: values.icon },
           })
         } else {
           const category = await createCategoryMutation.mutateAsync({
@@ -92,7 +95,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         }
       }
     } catch (error) {
-      setError('root.server', { message: errorMessage(error, 'Nie udało się zapisać zmian.') })
+      setError('root.server', { message: errorMessage(error, t('catalog.saveFailed')) })
       return
     }
     onClose()
@@ -100,16 +103,16 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
 
   const title = isRoom
     ? isEditing
-      ? 'Edytuj pomieszczenie'
-      : 'Dodaj pomieszczenie'
+      ? t('catalog.editRoom')
+      : t('catalog.addRoom')
     : isEditing
-      ? 'Edytuj kategorię'
-      : 'Dodaj kategorię'
+      ? t('catalog.editCategory')
+      : t('catalog.addCategory')
   return (
     <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose}>
       <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
         <label className="field">
-          <span>Nazwa</span>
+          <span>{t('common.name')}</span>
           <input
             autoComplete="off"
             placeholder={isRoom ? 'np. Kuchnia' : 'np. Pranie'}
@@ -120,18 +123,18 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
           />
           {errors.name ? (
             <span id="ref-name-error" className="field-error">
-              {errors.name.message}
+              {t(errors.name.message ?? 'catalog.nameMinLength')}
             </span>
           ) : null}
         </label>
 
         {isRoom ? null : (
           <label className="field">
-            <span>Rodzaj</span>
+            <span>{t('common.kind')}</span>
             <select disabled={editing?.type === 'category' && editing.record.builtin} {...register('kind')}>
               {(Object.keys(categoryKindLabels) as Array<TaskCategory['kind']>).map((value) => (
                 <option key={value} value={value}>
-                  {categoryKindLabels[value]}
+                  {t(categoryKindLabels[value])}
                 </option>
               ))}
             </select>
@@ -139,17 +142,17 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         )}
 
         <fieldset className="icon-picker">
-          <legend>Ikona</legend>
+          <legend>{t('common.icon')}</legend>
           <div className="icon-picker-grid">
             {ROOM_ICONS.map((option) => (
               <label key={option.value || 'none'} className="icon-picker-option">
                 <input
-                  aria-label={option.value || 'Brak ikony'}
+                  aria-label={option.value || t('catalog.noIcon')}
                   type="radio"
                   value={option.value}
                   {...register('icon')}
                 />
-                <span>{option.label}</span>
+                <span>{option.value ? option.label : t('common.none')}</span>
               </label>
             ))}
           </div>
@@ -163,12 +166,12 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         <div className="sheet-actions">
           <button className="primary-button" type="submit" disabled={isSubmitting}>
             {isSubmitting
-              ? 'Zapisywanie…'
+              ? t('common.saving')
               : isEditing
-                ? 'Zapisz zmiany'
+                ? t('common.saveChanges')
                 : isRoom
-                  ? 'Dodaj pomieszczenie'
-                  : 'Dodaj kategorię'}
+                  ? t('catalog.addRoom')
+                  : t('catalog.addCategory')}
           </button>
         </div>
       </form>

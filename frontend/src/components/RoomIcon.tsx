@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import {
   Armchair,
@@ -41,7 +42,7 @@ export type RoomIconOption = {
 // ponytail: single registry shared by picker + renderer; emoji values stay
 // backward-compatible with existing rooms, lucide names render as components.
 export const ROOM_ICONS: RoomIconOption[] = [
-  { value: '', label: 'Brak' },
+  { value: '', label: null },
   { value: '🧺', label: '🧺' },
   { value: '🛁', label: '🛁' },
   { value: '🍳', label: '🍳' },
@@ -89,6 +90,7 @@ interface RoomIconProps {
 }
 
 export function RoomIcon({ icon, label }: RoomIconProps) {
+  const { t } = useTranslation()
   const trimmed = icon?.trim() ?? ''
   const entry = trimmed ? ROOM_ICONS.find((option) => option.value === trimmed) : undefined
   const Icon = entry?.Icon
@@ -98,7 +100,7 @@ export function RoomIcon({ icon, label }: RoomIconProps) {
     'span',
     {
       className: 'room-icon',
-      'aria-label': label ? `Pomieszczenie: ${label}` : 'Pomieszczenie',
+      'aria-label': label ? t('common.namedRoom', { name: label }) : t('common.room'),
       title: label ?? undefined,
     },
     Icon ? createElement(Icon, { size: 18, 'aria-hidden': true }) : text,

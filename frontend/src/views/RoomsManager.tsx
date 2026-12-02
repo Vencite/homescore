@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { DoorOpen, ListChecks, Pencil, Plus, Power } from 'lucide-react'
 import { RoomIcon } from '../components/RoomIcon'
@@ -9,6 +10,7 @@ type RoomsManagerProps = {
 }
 
 export function RoomsManager({ householdId }: RoomsManagerProps) {
+  const { t } = useTranslation()
   const roomsQuery = useRoomsAll(householdId)
   const updateMutation = useUpdateRoom(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -40,28 +42,28 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
       <div className="catalog-toolbar">
         <button className="primary-button catalog-add" type="button" onClick={openCreate}>
           <Plus aria-hidden="true" />
-          <span>Dodaj pomieszczenie</span>
+          <span>{t('catalog.addRoom')}</span>
         </button>
       </div>
 
       {roomsQuery.isLoading ? (
-        <p className="catalog-status">Ładowanie pomieszczeń…</p>
+        <p className="catalog-status">{t('catalog.loadingRooms')}</p>
       ) : roomsQuery.isError ? (
-        <p className="form-error">Nie udało się pobrać pomieszczeń.</p>
+        <p className="form-error">{t('catalog.roomLoadFailed')}</p>
       ) : rooms.length === 0 ? (
         <article className="info-card catalog-empty">
           <ListChecks aria-hidden="true" />
-          <h3>Brak pomieszczeń</h3>
-          <p>Dodaj pierwsze pomieszczenie, żeby przypisywać do niego zadania.</p>
+          <h3>{t('catalog.noRooms')}</h3>
+          <p>{t('catalog.firstRoomHint')}</p>
           <div className="catalog-empty-actions">
             <button className="primary-button" type="button" onClick={openCreate}>
               <DoorOpen aria-hidden="true" />
-              <span>Dodaj pierwsze pomieszczenie</span>
+              <span>{t('catalog.firstRoom')}</span>
             </button>
           </div>
         </article>
       ) : (
-        <ul className="task-list" aria-label="Lista pomieszczeń">
+        <ul className="task-list" aria-label={t('catalog.roomList')}>
           {rooms.map((room) => (
             <li
               key={room.id}
@@ -72,7 +74,7 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                 <div className="task-main-copy">
                   <div className="task-headline">
                     <h3>{room.name}</h3>
-                    <span className="points-pill">{room.is_active ? 'Aktywne' : 'Wyłączone'}</span>
+                    <span className="points-pill">{room.is_active ? t('catalog.activeRoom') : t('common.disabledNeutral')}</span>
                   </div>
 
                 </div>
@@ -81,19 +83,19 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label="Edytuj nazwę i ikonę pomieszczenia"
+                  aria-label={t('catalog.editRoomIcon')}
                   onClick={() => openEdit(room)}
                 >
-                  <Pencil aria-hidden="true" /> Edytuj
+                  <Pencil aria-hidden="true" /> {' ' + t('common.edit')}
                 </button>
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={room.is_active ? 'Wyłącz pomieszczenie' : 'Włącz pomieszczenie'}
+                  aria-label={room.is_active ? t('catalog.disableRoom') : t('catalog.enableRoom')}
                   disabled={updateMutation.isPending}
                   onClick={() => handleToggle(room)}
                 >
-                  <Power aria-hidden="true" /> {room.is_active ? 'Wyłącz' : 'Włącz'}
+                  <Power aria-hidden="true" /> {room.is_active ? t('common.disable') : t('common.enable')}
                 </button>
               </div>
             </li>

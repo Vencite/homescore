@@ -2,11 +2,11 @@ openapi: 3.0.3
 info:
   title: HomeScore REST API
   version: 0.2.0
-  description: Uprawnienia i przykłady w API.md. Podczas okna konserwacji każda trasa może zwrócić 503 service_updating.
+  description: See API.md for permissions and examples. Any route can return 503 service_updating during maintenance.
 paths:
   /api/admin/backup-settings:
     put:
-      summary: Zapisz harmonogram i retencję
+      summary: Update the schedule and retention
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -19,7 +19,7 @@ paths:
             schema: {$ref: '#/components/schemas/BackupConfig'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/BackupConfig'}
@@ -27,7 +27,7 @@ paths:
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · maintenance_busy lub backup_budget_exceeded
+          description: Conflict · maintenance_busy or backup_budget_exceeded
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -36,7 +36,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/backups:
     get:
-      summary: Odczytaj kopie, harmonogram i stan
+      summary: Read backups, schedule and status
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -44,21 +44,21 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/BackupStatus'}
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · maintenance_busy
+          description: Conflict · maintenance_busy
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Utwórz i zweryfikuj kopię oraz wykonaj retencję
+      summary: Create and verify a backup and apply retention
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -66,7 +66,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Backup'}
@@ -74,7 +74,7 @@ paths:
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · maintenance_busy lub backup_budget_exceeded
+          description: Conflict · maintenance_busy or backup_budget_exceeded
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -85,7 +85,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{24}$'}}
     get:
-      summary: Zweryfikuj i pobierz prywatny ZIP
+      summary: Verify and download a private ZIP
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -93,7 +93,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/zip:
               schema: {type: string, format: binary}
@@ -104,12 +104,12 @@ paths:
         '403': {$ref: '#/components/responses/HTTP403'}
         '404': {$ref: '#/components/responses/HTTP404'}
         '405':
-          description: Niedostępność · method_not_allowed
+          description: Unavailable · method_not_allowed
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '409':
-          description: Konflikt · maintenance_busy
+          description: Conflict · maintenance_busy
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -117,7 +117,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/diagnostics:
     get:
-      summary: Pobierz 100 najnowszych zdarzeń z 30 dni
+      summary: Read up to 100 recent events from the past 30 days
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -125,7 +125,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
@@ -135,7 +135,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/diagnostics/download:
     get:
-      summary: Pobierz pełny log diagnostyczny
+      summary: Download the full diagnostic log
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -143,7 +143,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Event'}}
@@ -156,7 +156,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/updates:
     get:
-      summary: Odczytaj wersję, kandydata i trwały stan operacji
+      summary: Read the version, candidate and durable operation state
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -164,7 +164,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/UpdateStatus'}
@@ -174,7 +174,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/admin/updates/check:
     post:
-      summary: Zleć sprawdzenie GitHub bez instalacji
+      summary: Request a GitHub check without installation
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -182,7 +182,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Operation'}
@@ -190,20 +190,20 @@ paths:
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · update_busy lub update_changed
+          description: Conflict · update_busy or update_changed
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
         '503':
-          description: Niedostępność · updater_unavailable
+          description: Unavailable · updater_unavailable
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
   /api/admin/updates/install:
     post:
-      summary: Zleć wdrożenie wskazanego kandydata
+      summary: Request installation of the specified candidate
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -216,7 +216,7 @@ paths:
             schema: {$ref: '#/components/schemas/Candidate'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Operation'}
@@ -224,7 +224,7 @@ paths:
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · update_busy lub update_changed
+          description: Conflict · update_busy or update_changed
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -232,13 +232,13 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
         '503':
-          description: Niedostępność · updater_unavailable
+          description: Unavailable · updater_unavailable
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
   /api/admin/updates/settings:
     put:
-      summary: Zleć zmianę ustawienia automatycznej instalacji
+      summary: Request a change to automatic installation
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -251,7 +251,7 @@ paths:
             schema: {$ref: '#/components/schemas/UpdateSettings'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Operation'}
@@ -259,7 +259,7 @@ paths:
         '401': {$ref: '#/components/responses/HTTP401'}
         '403': {$ref: '#/components/responses/HTTP403'}
         '409':
-          description: Konflikt · update_busy lub update_changed
+          description: Conflict · update_busy or update_changed
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -267,7 +267,7 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
         '503':
-          description: Niedostępność · updater_unavailable
+          description: Unavailable · updater_unavailable
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -276,7 +276,7 @@ paths:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     - {name: version, in: path, required: true, schema: {type: string, minLength: 1}}
     get:
-      summary: Pobierz wersję awatara
+      summary: Read an avatar version
       x-session-role: member
       security:
       - sessionCookie: []
@@ -284,7 +284,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             image/png:
               schema: {type: string, format: binary}
@@ -299,7 +299,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/categories:
     get:
-      summary: Pobierz listę zasobów katalogu
+      summary: List catalogue resources
       x-session-role: member
       security:
       - sessionCookie: []
@@ -310,7 +310,7 @@ paths:
       - {name: all, in: query, schema: {type: boolean}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Category'}}
@@ -319,7 +319,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Dodaj kategorię
+      summary: Add a category
       x-session-role: member
       security:
       - sessionCookie: []
@@ -334,7 +334,7 @@ paths:
             schema: {$ref: '#/components/schemas/CategoryInput'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Category'}
@@ -349,7 +349,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     get:
-      summary: Pobierz kategorię
+      summary: Read a category
       x-session-role: member
       security:
       - sessionCookie: []
@@ -360,7 +360,7 @@ paths:
       - {name: all, in: query, schema: {type: boolean}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Category'}
@@ -370,7 +370,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
-      summary: Zmień kategorię
+      summary: Update a category
       x-session-role: member
       security:
       - sessionCookie: []
@@ -385,7 +385,7 @@ paths:
             schema: {$ref: '#/components/schemas/CategoryPatch'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Category'}
@@ -398,7 +398,7 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
     delete:
-      summary: Usuń kategorię i przesuń zadania do other
+      summary: Delete a category and move its tasks to other
       x-session-role: member
       security:
       - sessionCookie: []
@@ -408,7 +408,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -419,7 +419,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/completions:
     get:
-      summary: Pobierz historię wykonań
+      summary: Read completion history
       x-session-role: member
       security:
       - sessionCookie: []
@@ -436,7 +436,7 @@ paths:
       - {name: week_start, in: query, schema: {type: string, format: date}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Completion'}}
@@ -446,7 +446,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Zapisz wykonanie z kluczem idempotencji
+      summary: Log completion with an idempotency key
       x-session-role: member
       security:
       - sessionCookie: []
@@ -461,7 +461,7 @@ paths:
             schema: {$ref: '#/components/schemas/CompletionInput'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Completion'}
@@ -470,7 +470,7 @@ paths:
         '403': {$ref: '#/components/responses/HTTP403'}
         '404': {$ref: '#/components/responses/HTTP404'}
         '409':
-          description: Konflikt · idempotency_conflict lub conflict
+          description: Conflict · idempotency_conflict or conflict
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -482,7 +482,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     get:
-      summary: Pobierz wykonanie
+      summary: Read a completion
       x-session-role: member
       security:
       - sessionCookie: []
@@ -492,7 +492,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Completion'}
@@ -502,7 +502,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
-      summary: Skoryguj własne wykonanie
+      summary: Edit one of your completions
       x-session-role: member
       security:
       - sessionCookie: []
@@ -517,7 +517,7 @@ paths:
             schema: {$ref: '#/components/schemas/CompletionPatch'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Completion'}
@@ -529,7 +529,7 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
     delete:
-      summary: Usuń własne wykonanie i zachowaj wykorzystany klucz
+      summary: Delete one of your completions and retain its used key
       x-session-role: member
       security:
       - sessionCookie: []
@@ -539,7 +539,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -550,7 +550,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/household/preferences:
     put:
-      summary: Ustaw kategorię dodatkowego wyniku
+      summary: Update household scoring or language preferences
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -560,10 +560,48 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, properties: {category: {type: string}}, required: [category], additionalProperties: false}
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                category: {type: string}
+                locale: {$ref: '#/components/schemas/Locale'}
+              anyOf:
+              - required: [category]
+              - required: [locale]
       responses:
         '200':
-          description: Sukces
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/profile/locale:
+    put:
+      summary: Set your interface language
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [locale]
+              properties:
+                locale: {type: string, enum: [pl, en, ''], description: An empty string uses the household default.}
+      responses:
+        '200':
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -575,7 +613,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/login:
     post:
-      summary: Utwórz sesję
+      summary: Create a session
       x-session-role: public
       security:
       - {}
@@ -586,7 +624,7 @@ paths:
             schema: {$ref: '#/components/schemas/Login'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -601,7 +639,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/logout:
     post:
-      summary: Usuń bieżącą sesję i cookie
+      summary: Delete the current session and cookie
       x-session-role: member
       security:
       - sessionCookie: []
@@ -609,7 +647,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -622,7 +660,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/members:
     get:
-      summary: Pobierz aktywnych domowników
+      summary: List active household members
       x-session-role: member
       security:
       - sessionCookie: []
@@ -630,7 +668,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Member'}}
@@ -639,7 +677,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Dodaj domownika
+      summary: Add a household member
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -652,7 +690,7 @@ paths:
             schema: {$ref: '#/components/schemas/Account'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
@@ -666,7 +704,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     delete:
-      summary: Wyłącz konto i zachowaj historię
+      summary: Disable an account and preserve its history
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -674,7 +712,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -688,7 +726,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     put:
-      summary: Zmień hasło domownika, odwołaj tokeny i sesje
+      summary: Change a member password and revoke tokens and sessions
       x-session-role: owner
       security:
       - sessionCookie: []
@@ -702,7 +740,7 @@ paths:
               required: [password], additionalProperties: false}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -717,7 +755,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     patch:
-      summary: Zmień profil własny lub domownika, jeśli jesteś właścicielem
+      summary: Update your profile or update a member profile as the owner
       x-session-role: member
       security:
       - sessionCookie: []
@@ -730,7 +768,7 @@ paths:
             schema: {$ref: '#/components/schemas/Profile'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -743,7 +781,7 @@ paths:
       x-resource-access: self-or-owner
   /api/profile:
     patch:
-      summary: Zmień imię oraz opcjonalny awatar
+      summary: Update your name and optional avatar
       x-session-role: member
       security:
       - sessionCookie: []
@@ -756,7 +794,7 @@ paths:
             schema: {$ref: '#/components/schemas/Profile'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -767,7 +805,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/recommendations:
     get:
-      summary: Pobierz ranking zadań
+      summary: Read ranked tasks
       x-session-role: member
       security:
       - sessionCookie: []
@@ -778,7 +816,7 @@ paths:
       - {name: minutes, in: query, schema: {type: integer, enum: [5, 15, 30]}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Recommendation'}}
@@ -789,7 +827,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/rooms:
     get:
-      summary: Pobierz listę zasobów katalogu
+      summary: List catalogue resources
       x-session-role: member
       security:
       - sessionCookie: []
@@ -800,7 +838,7 @@ paths:
       - {name: all, in: query, schema: {type: boolean}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Room'}}
@@ -809,7 +847,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Dodaj pomieszczenie
+      summary: Add a room
       x-session-role: member
       security:
       - sessionCookie: []
@@ -824,7 +862,7 @@ paths:
             schema: {$ref: '#/components/schemas/RoomInput'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Room'}
@@ -839,7 +877,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     get:
-      summary: Pobierz pomieszczenie
+      summary: Read a room
       x-session-role: member
       security:
       - sessionCookie: []
@@ -850,7 +888,7 @@ paths:
       - {name: all, in: query, schema: {type: boolean}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Room'}
@@ -860,7 +898,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
-      summary: Zmień pomieszczenie
+      summary: Update a room
       x-session-role: member
       security:
       - sessionCookie: []
@@ -875,7 +913,7 @@ paths:
             schema: {$ref: '#/components/schemas/RoomPatch'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Room'}
@@ -889,7 +927,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/scores:
     get:
-      summary: Pobierz punkty i sumy okresów
+      summary: Read points and period totals
       x-session-role: member
       security:
       - sessionCookie: []
@@ -900,7 +938,7 @@ paths:
       - {name: week, in: query, schema: {type: string, format: date}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Scores'}
@@ -911,7 +949,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/session:
     get:
-      summary: Odczytaj aktywną sesję lub stan konfiguracji
+      summary: Read the active session or setup status
       x-session-role: public
       security:
       - {}
@@ -921,7 +959,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Session'}
@@ -931,7 +969,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/setup:
     post:
-      summary: Utwórz gospodarstwo i sesję właściciela
+      summary: Create the household and owner session
       x-session-role: public
       security:
       - {}
@@ -942,7 +980,7 @@ paths:
             schema: {$ref: '#/components/schemas/Setup'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
@@ -956,7 +994,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/tasks:
     get:
-      summary: Pobierz listę zasobów katalogu
+      summary: List catalogue resources
       x-session-role: member
       security:
       - sessionCookie: []
@@ -968,7 +1006,7 @@ paths:
       - {name: q, in: query, schema: {type: string}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Task'}}
@@ -977,7 +1015,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Dodaj zadanie
+      summary: Add a task
       x-session-role: member
       security:
       - sessionCookie: []
@@ -992,7 +1030,7 @@ paths:
             schema: {$ref: '#/components/schemas/TaskInput'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Task'}
@@ -1007,7 +1045,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     get:
-      summary: Pobierz zadanie
+      summary: Read a task
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1018,7 +1056,7 @@ paths:
       - {name: all, in: query, schema: {type: boolean}}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Task'}
@@ -1028,7 +1066,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
-      summary: Zmień zadanie
+      summary: Update a task
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1043,7 +1081,7 @@ paths:
             schema: {$ref: '#/components/schemas/TaskPatch'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Task'}
@@ -1057,7 +1095,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/tokens:
     get:
-      summary: Pobierz metadane swoich tokenów
+      summary: List your token metadata
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1065,7 +1103,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/Token'}}
@@ -1074,7 +1112,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
-      summary: Utwórz token i jednorazowo zwróć jego sekret
+      summary: Create a token and return its secret once
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1087,7 +1125,7 @@ paths:
             schema: {$ref: '#/components/schemas/TokenInput'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IssuedToken'}
@@ -1101,7 +1139,7 @@ paths:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
     delete:
-      summary: Odwołaj własny token
+      summary: Revoke one of your tokens
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1109,7 +1147,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Null'}
@@ -1122,7 +1160,7 @@ paths:
     parameters:
     - {name: week, in: path, required: true, schema: {type: string, format: date}}
     get:
-      summary: Pobierz cel zadanego tygodnia
+      summary: Read the goal for the given week
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1132,7 +1170,7 @@ paths:
       - {$ref: '#/components/parameters/Actor'}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/Goal'}, {$ref: '#/components/schemas/Null'}]}
@@ -1142,7 +1180,7 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
     put:
-      summary: Ustaw cel wspólny dla domowników
+      summary: Set the shared per-member goal
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1158,7 +1196,7 @@ paths:
               additionalProperties: false}
       responses:
         '200':
-          description: Sukces
+          description: Success
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Goal'}
@@ -1181,78 +1219,79 @@ components:
     Actor:
       name: X-HomeScore-User
       in: header
-      description: Wymagany dla uwierzytelnionych zapisów sesyjnych, opcjonalny dla Bearer i odczytów chronionych. Wartość
-        musi zgadzać się z tożsamością.
+      description: Required for authenticated session writes and optional for Bearer and protected reads. The value
+        must match the authenticated identity.
       schema: {type: string, minLength: 1}
   responses:
     HTTP400:
-      description: Nieprawidłowe żądanie · invalid_request
+      description: Invalid request · invalid_request
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP401:
-      description: Brak ważnego uwierzytelnienia · unauthenticated
+      description: Valid authentication required · unauthenticated
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP403:
-      description: Brak dostępu lub cross-origin · forbidden
+      description: Access denied or cross-origin request · forbidden
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP404:
-      description: Brak dostępnego zasobu · not_found
+      description: Resource unavailable · not_found
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP409:
-      description: Konflikt · conflict
+      description: Conflict · conflict
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP412:
-      description: Niezgodny X-HomeScore-User · session_changed
+      description: X-HomeScore-User mismatch · session_changed
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP415:
-      description: Oczekiwano application/json · unsupported_media_type
+      description: Expected application/json · unsupported_media_type
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP422:
-      description: Wymagane potwierdzenie odstępu · early_confirmation_required
+      description: Minimum interval confirmation required · early_confirmation_required
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP429:
-      description: Limit prób · rate_limited
+      description: Rate limit · rate_limited
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP500:
-      description: Błąd serwera · internal_error
+      description: Server error · internal_error
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     HTTP507:
-      description: Brak miejsca na kopię · insufficient_storage
+      description: Insufficient backup storage · insufficient_storage
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
-    Error: {type: object, properties: {code: {type: string}, message: {type: string}}, required: [code, message]}
+    Locale: {type: string, enum: [pl, en]}
+    Error: {type: object, properties: {code: {type: string}, message: {type: string}, reason: {type: string}}, required: [code, message]}
     'Null': {type: object, enum: [null], nullable: true}
     Account: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, email: {type: string, format: email,
           maxLength: 254}, password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}, household: {
           type: string, minLength: 1, maxLength: 120}}, required: [name, email, password], additionalProperties: false}
     Setup: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, email: {type: string, format: email,
           maxLength: 254}, password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}, household: {
-          type: string, minLength: 1, maxLength: 120}}, required: [name, email, password, household], additionalProperties: false}
+          type: string, minLength: 1, maxLength: 120}, locale: {$ref: '#/components/schemas/Locale'}}, required: [name, email, password, household], additionalProperties: false}
     Login: {type: object, properties: {email: {type: string, format: email, maxLength: 254}, password: {type: string, minLength: 12,
           maxLength: 72, writeOnly: true, format: password}, remember: {type: boolean}}, required: [email, password], additionalProperties: false}
     User: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, role: {type: string, enum: [
-            member, owner]}, email: {type: string, format: email, maxLength: 254}, avatar: {type: string, nullable: true}},
+            member, owner]}, email: {type: string, format: email, maxLength: 254}, avatar: {type: string, nullable: true}, locale: {$ref: '#/components/schemas/Locale'}},
       required: [id, name, role]}
     Profile: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, avatar: {type: string, format: binary}},
       required: [name]}
@@ -1262,7 +1301,7 @@ components:
         active, expand]}
     Session: {oneOf: [{type: object, properties: {needsSetup: {type: boolean}}, required: [needsSetup]}, {type: object, properties: {
             user: {$ref: '#/components/schemas/User'}, household: {type: object, properties: {id: {type: string, minLength: 1},
-                name: {type: string}}, required: [id, name]}}, required: [user, household]}]}
+                name: {type: string}, locale: {$ref: '#/components/schemas/Locale'}}, required: [id, name]}}, required: [user, household]}]}
     TokenInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 80}, scopes: {type: array, items: {
             type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write']}}, expires: {type: string, format: date-time}},
       required: [name], additionalProperties: false}
@@ -1278,7 +1317,7 @@ components:
         sort_order, is_active, id]}
     Category: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
         sort_order: {type: integer}, is_active: {type: boolean}, id: {type: string, minLength: 1}, kind: {type: string, enum: [
-            cleaning, cooking, pets, other]}, builtin: {type: boolean}}, required: [name, icon, sort_order, is_active, id,
+            cleaning, cooking, pets, other]}, builtin: {type: boolean}, system_name: {type: boolean}}, required: [name, icon, sort_order, is_active, id,
         kind, builtin]}
     RoomInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
         sort_order: {type: integer}, is_active: {type: boolean}}, required: [name], additionalProperties: false}
@@ -1352,7 +1391,7 @@ components:
                   type: number}}}, required: [points, goalPoints, withoutCooking, tasksCount, members]}}, topTasks: {type: array,
           items: {type: object, properties: {taskId: {type: string}, name: {type: string}, count: {type: integer}, points: {
                 type: number}}, required: [taskId, name, count, points]}, nullable: true}, target: {type: number, nullable: true},
-        additionalPoints: {type: object, additionalProperties: {type: number}}, excludedCategory: {type: string}, excludedCategoryName: {
+        additionalPoints: {type: object, additionalProperties: {type: number}}, excludedCategory: {type: string}, excludedCategorySystemName: {type: boolean}, excludedCategoryName: {
           type: string}}, required: [today, weekStart, weekEnd, month, monthEnd, week, monthly, members, categories, daily,
         topTasks, target, additionalPoints, excludedCategory, excludedCategoryName]}
     Goal: {type: object, properties: {id: {type: string, minLength: 1}, week_start: {type: string, format: date}, target_points: {

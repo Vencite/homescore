@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TaskCategory } from './tasks'
+import { formattingLocale } from '../locales/language'
 import { api } from './api'
 
 export type TaskCategoryKind = TaskCategory['kind']
@@ -16,6 +17,7 @@ export interface ScoreSummary {
   additionalPoints: Record<string, number | undefined>
   excludedCategory: string
   excludedCategoryName: string
+  excludedCategorySystemName?: boolean
   today: string
   weekStart: string
   weekEnd: string
@@ -38,5 +40,5 @@ export function useScores(week?: string) {
 }
 
 export function formatPoints(points: number): string {
-  return String(Number(points.toFixed(2)))
+  return new Intl.NumberFormat(formattingLocale(), { maximumFractionDigits: 2 }).format(points)
 }

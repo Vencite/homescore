@@ -8,7 +8,7 @@ interface UserAvatarProps {
   size?: 'sm' | 'md'
 }
 
-export function UserAvatar({ user, fallbackLabel = 'Domownik', size = 'sm' }: UserAvatarProps) {
+export function UserAvatar({ user, fallbackLabel, size = 'sm' }: UserAvatarProps) {
   const label = getUserDisplayName(user, fallbackLabel)
   const avatarUrl = getDisplayAvatarUrl(user)
 

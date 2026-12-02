@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
@@ -16,6 +17,7 @@ export function Dialog({
   dirty?: boolean
   finishLabel?: string
 }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   const drag = useRef<number | null>(null)
   const [discard, setDiscard] = useState(false)
@@ -76,7 +78,7 @@ export function Dialog({
         }}
       >
         <h2 id={id}>{title}</h2>
-        <button className="icon-button" disabled={pending} onClick={dismiss} aria-label="Zamknij">
+        <button className="icon-button" disabled={pending} onClick={dismiss} aria-label={t('common.close')}>
           <X />
         </button>
       </header>
@@ -89,13 +91,13 @@ export function Dialog({
         </footer>
       )}
       {discard && (
-        <Dialog title="Porzucić niezapisane zmiany?" onClose={() => setDiscard(false)}>
+        <Dialog title={t('dialog.discardTitle')} onClose={() => setDiscard(false)}>
           <div className="sheet-body">
-            <p>Po zamknięciu utracisz wprowadzone dane.</p>
+            <p>{t('dialog.discardSummary')}</p>
             <div className="sheet-actions">
-              <button onClick={() => setDiscard(false)}>Wróć do edycji</button>
+              <button onClick={() => setDiscard(false)}>{t('dialog.keepEditing')}</button>
               <button className="danger" onClick={onClose}>
-                Porzuć zmiany
+                {t('dialog.discard')}
               </button>
             </div>
           </div>

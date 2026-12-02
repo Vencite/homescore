@@ -1,3 +1,6 @@
+import { categoryName } from '../lib/tasks'
+import { displayDate } from '../lib/calendar'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Plus, SlidersHorizontal, MoreHorizontal } from 'lucide-react'
 import { errorMessage } from '../lib/api'
@@ -17,6 +20,7 @@ import { TaskRow, QueryState } from '../components/ui/JournalRows'
 import { Dialog } from '../components/ui/Dialog'
 
 export function TaskCatalog({ householdId, path }: { householdId: string; path: string }) {
+  const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [room, setRoom] = useState(
     path.startsWith('/pomieszczenia/') ? path.slice('/pomieszczenia/'.length) : '',
@@ -25,7 +29,7 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
   const [status, setStatus] = useState(path === '/zalegle' ? 'due' : '')
   const [quick, setQuick] = useState(path === '/szybkie' || path === '/szybkie-punkty')
   const [type, setType] = useState('')
-  const [tab, setTab] = useState(path === '/dzisiaj' || path === '/zalegle' ? 'Do zrobienia' : 'Wszystkie')
+  const [tab, setTab] = useState(path === '/dzisiaj' || path === '/zalegle' ? 'todo' : 'all')
   const [archived, setArchived] = useState(false)
   const [filters, setFilters] = useState(false)
   const [action, setAction] = useState<Task | null>(null)
@@ -47,7 +51,7 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
     setQuick(false)
   }
   const source =
-    tab === 'Do zrobienia'
+    tab === 'todo'
       ? ranked.data?.map((item) => item.task)
       : tasks.data?.slice().sort((a, b) => a.name.localeCompare(b.name, 'pl') || a.id.localeCompare(b.id))
   const list = source?.filter(
@@ -58,34 +62,34 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
       (!status || task.statusInfo.status === status) &&
       (!type || task.cadence_type === type) &&
       (!quick || (task.estimated_minutes > 0 && task.estimated_minutes <= 5)) &&
-      (tab !== 'Na żądanie' || task.cadence_type === 'on_demand') &&
+      (tab !== 'onDemand' || task.cadence_type === 'on_demand') &&
       matchesTask(task, search),
   )
-  const query = tab === 'Do zrobienia' ? ranked : tasks
+  const query = tab === 'todo' ? ranked : tasks
   return (
     <section className="card">
       <div className="toolbar">
         <input
-          aria-label="Szukaj zadania"
-          placeholder="Szukaj zadania…"
+          aria-label={t('completion.searchTask')}
+          placeholder={t('dashboard.search')}
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <button onClick={() => setFilters(true)}>
-          <SlidersHorizontal /> Filtry{count ? ' (' + count + ')' : ''}
+          <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
         <button
           onClick={() => setEditing(null)}
           disabled={!tasks.isSuccess || !rooms.isSuccess || !categories.isSuccess}
         >
-          <Plus /> Nowe zadanie
+          <Plus /> {' ' + t('catalog.newTask')}
         </button>
       </div>
       <div className="segments">
-        {['Wszystkie', 'Do zrobienia', 'Na żądanie'].map((label) => (
-          <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
-            {label}
+        {Object.entries({ all: 'common.all', todo: 'catalog.todo', onDemand: 'catalog.onDemand' }).map(([id, label]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {t(label)}
           </button>
         ))}
       </div>
@@ -101,21 +105,21 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
               metadata={
                 task.is_active
                   ? [
-                      describeLastDone(task.statusInfo) || 'Brak historii',
+                      describeLastDone(task.statusInfo) || t('taskStatus.noHistory'),
                       task.cadence_type === 'interval'
                         ? task.statusInfo.nextDue
-                          ? 'Termin ' + task.statusInfo.nextDue
+                          ? t('catalog.due', { date: displayDate(task.statusInfo.nextDue) })
                           : ''
-                        : 'Na żądanie',
+                        : t('catalog.onDemand'),
                     ]
                       .filter(Boolean)
                       .join(' · ')
-                  : 'Zarchiwizowane'
+                  : t('catalog.archived')
               }
             >
               <button
                 className="icon-button"
-                aria-label={'Więcej: ' + task.name}
+                aria-label={t('catalog.moreFor', { name: task.name })}
                 onClick={() => {
                   toggle.reset()
                   update.reset()
@@ -128,15 +132,15 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
           ))}
         </ul>
       ) : (
-        <p>{tasks.data?.length ? 'Brak pasujących zadań.' : 'Katalog jest pusty.'}</p>
+        <p>{tasks.data?.length ? t('completion.noMatchingTasks') : t('catalog.emptyTasks')}</p>
       )}
       {filters && (
-        <Dialog title="Filtry zadań" onClose={() => setFilters(false)}>
+        <Dialog title={t('catalog.taskFilters')} onClose={() => setFilters(false)}>
           <div className="sheet-body">
             <label>
-              Pomieszczenie
+              {t('common.room')}
               <select value={room} onChange={(e) => setRoom(e.target.value)}>
-                <option value="">Wszystkie</option>
+                <option value="">{t('common.all')}</option>
                 {rooms.data?.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name}
@@ -145,26 +149,26 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
               </select>
             </label>
             <label>
-              Kategoria
+              {t('common.category')}
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Wszystkie</option>
+                <option value="">{t('common.all')}</option>
                 {categories.data?.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.name}
+                    {categoryName(i)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Status
+              {t('catalog.status')}
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 {Object.entries({
-                  '': 'Wszystkie',
-                  due: 'Do wykonania',
-                  needed: 'Oznaczone',
-                  no_history: 'Brak historii',
-                  ok: 'Przed terminem',
-                  on_demand: 'Według potrzeby',
+                  '': t('common.all'),
+                  due: t('taskStatus.due'),
+                  needed: t('catalog.marked'),
+                  no_history: t('taskStatus.noHistory'),
+                  ok: t('taskStatus.ok'),
+                  on_demand: t('catalog.asNeeded'),
                 }).map(([v, n]) => (
                   <option key={v} value={v}>
                     {n}
@@ -173,25 +177,24 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
               </select>
             </label>
             <label>
-              Typ
+              {t('common.type')}
               <select value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="">Wszystkie</option>
-                <option value="interval">Cykliczne</option>
-                <option value="on_demand">Na żądanie</option>
+                <option value="">{t('common.all')}</option>
+                <option value="interval">{t('catalog.recurring')}</option>
+                <option value="on_demand">{t('catalog.onDemand')}</option>
               </select>
             </label>
             <label>
-              <input type="checkbox" checked={quick} onChange={(e) => setQuick(e.target.checked)} /> Do 5
-              minut
+              <input type="checkbox" checked={quick} onChange={(e) => setQuick(e.target.checked)} /> {' ' + t('catalog.underFive')}
             </label>
             <label>
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{' '}
-              Pokaż zarchiwizowane
+              {t('catalog.showArchived')}
             </label>
             <div className="sheet-actions">
-              <button onClick={clear}>Wyczyść</button>
+              <button onClick={clear}>{t('common.clear')}</button>
               <button className="primary-button" onClick={() => setFilters(false)}>
-                Pokaż zadania
+                {t('catalog.showTasks')}
               </button>
             </div>
           </div>
@@ -205,8 +208,8 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
         >
           <div className="sheet-body">
             <p>
-              {describeLastDone(action.statusInfo) || 'Brak historii'}
-              {action.statusInfo.nextDue && ' · Termin ' + action.statusInfo.nextDue}
+              {describeLastDone(action.statusInfo) || t('taskStatus.noHistory')}
+              {action.statusInfo.nextDue && t('catalog.dueDate', { date: displayDate(action.statusInfo.nextDue) })}
             </p>
             <button
               onClick={() => {
@@ -214,7 +217,7 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
                 setAction(null)
               }}
             >
-              Edytuj
+              {t('common.edit')}
             </button>
             {action.cadence_type === 'on_demand' && action.is_active && (
               <button
@@ -226,7 +229,7 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
                   )
                 }
               >
-                {action.needs_done ? 'Usuń oznaczenie' : 'Oznacz do wykonania'}
+                {action.needs_done ? t('catalog.clearMark') : t('catalog.flag')}
               </button>
             )}
             <button
@@ -236,18 +239,18 @@ export function TaskCatalog({ householdId, path }: { householdId: string; path: 
                   { taskId: action.id, active: !action.is_active },
                   {
                     onSuccess: () => {
-                      setMessage((action.is_active ? 'Zarchiwizowano: ' : 'Przywrócono: ') + action.name)
+                      setMessage(t(action.is_active ? 'catalog.archiveNotice' : 'catalog.restored', { name: action.name }))
                       setAction(null)
                     },
                   },
                 )
               }
             >
-              {action.is_active ? 'Archiwizuj' : 'Przywróć'}
+              {action.is_active ? t('catalog.archive') : t('catalog.restore')}
             </button>
             {(toggle.isError || update.isError) && (
               <p role="alert">
-                {errorMessage(toggle.error || update.error, 'Nie udało się zmienić zadania.')}
+                {errorMessage(toggle.error || update.error, t('catalog.updateTaskFailed'))}
               </p>
             )}
           </div>

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { Feedback } from './components/ui/Feedback'
 import { UserAvatar } from './components/UserAvatar'
@@ -36,11 +38,11 @@ type AppRoute = {
 }
 
 const routes: AppRoute[] = [
-  { path: '/', label: 'Start', title: 'Start', icon: LayoutDashboard },
-  { path: '/zadania', label: 'Zadania', title: 'Zadania', icon: ListChecks },
-  { path: '/tydzien', label: 'Tydzień', title: 'Tydzień', icon: CalendarDays },
-  { path: '/historia', label: 'Historia', title: 'Historia', icon: History },
-  { path: '/ustawienia', label: 'Ustawienia', title: 'Ustawienia', icon: Settings },
+  { path: '/', label: 'common.home', title: 'common.home', icon: LayoutDashboard },
+  { path: '/zadania', label: 'common.tasks', title: 'common.tasks', icon: ListChecks },
+  { path: '/tydzien', label: 'common.week', title: 'common.week', icon: CalendarDays },
+  { path: '/historia', label: 'common.history', title: 'common.history', icon: History },
+  { path: '/ustawienia', label: 'common.settings', title: 'common.settings', icon: Settings },
 ]
 
 function getCurrentPath() {
@@ -59,6 +61,7 @@ function getActiveRoute(path: string): AppRoute {
 }
 
 function App() {
+  const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('homescore-sidebar') === 'collapsed')
   const [path, setPath] = useState(getCurrentPath)
   const queryClient = useQueryClient()
@@ -88,13 +91,16 @@ function App() {
     }
     setSessionError('')
     setReconnecting(false)
+    void i18n.changeLanguage('user' in next
+      ? accountLanguage(next.user.locale, next.household.locale)
+      : guestLanguage(localStorage.getItem(guestLanguageKey), navigator.languages))
     setState(next)
   }, [queryClient])
 
   useEffect(() => {
     const sync = () => {
       void reloadSession().catch(() => {
-        setSessionError('HomeScore jest chwilowo niedostępny. Ponawiam połączenie…')
+        setSessionError('auth.reconnecting')
         setReconnecting(true)
       })
     }
@@ -179,13 +185,14 @@ function App() {
           path={path}
           onNavigate={navigate}
           householdName={session.household.name}
+          householdLocale={accountLanguage(undefined, session.household.locale)}
           user={session.user}
           onLogout={async () => {
             try {
               await logout()
               await accountChanged()
             } catch {
-              setSessionError('Nie udało się wylogować.')
+              setSessionError('auth.logoutFailed')
             }
           }}
           onProfileSaved={reloadSession}
@@ -199,13 +206,13 @@ function App() {
 
   if (!state) {
     return sessionError ? (
-      <AuthShell title="Błąd połączenia" summary={sessionError}>
+      <AuthShell title={t('auth.connectionError')} summary={t(sessionError)}>
         <button className="primary-button" type="button" onClick={() => window.location.reload()}>
-          Spróbuj ponownie
+          {t('common.retry')}
         </button>
       </AuthShell>
     ) : (
-      <AuthShell title="Ładowanie" summary="Sprawdzam sesję HomeScore." />
+      <AuthShell title={t('common.loading')} summary={t('auth.checkSession')} />
     )
   }
 
@@ -218,24 +225,24 @@ function App() {
   }
 
   const profile = (
-    <button className="profile-link" aria-label="Profil i ustawienia" onClick={() => navigate('/ustawienia')}>
+    <button className="profile-link" aria-label={t('navigation.profile')} onClick={() => navigate('/ustawienia')}>
       <UserAvatar user={session.user} />
       <span>
         <strong>{session.user.name || session.user.email}</strong>
-        <small>Ustawienia</small>
+        <small>{t('common.settings')}</small>
       </span>
       <Settings size={17} />
     </button>
   )
   const settingsTitles: Record<string, string> = {
-    '/ustawienia/kategorie': 'Kategorie',
-    '/ustawienia/pomieszczenia': 'Pomieszczenia',
-    '/ustawienia/punktacja': 'Punktacja',
-    '/ustawienia/api': 'API i integracje',
-    '/ustawienia/uzytkownicy': 'Użytkownicy',
-    ...(session.user.role === 'owner' ? Object.fromEntries(maintenanceTabs.map(({ path, label }) => [path, label])) : {}),
+    '/ustawienia/kategorie': t('common.categories'),
+    '/ustawienia/pomieszczenia': t('common.rooms'),
+    '/ustawienia/punktacja': t('common.scoring'),
+    '/ustawienia/api': t('common.integrations'),
+    '/ustawienia/uzytkownicy': t('common.members'),
+    ...(session.user.role === 'owner' ? Object.fromEntries(maintenanceTabs.map(({ path, label }) => [path, t(label)])) : {}),
   }
-  const title = settingsTitles[path] ?? activeRoute.title
+  const title = settingsTitles[path] ?? t(activeRoute.title)
   const shell = (
     <div className={collapsed ? 'app-shell collapsed' : 'app-shell'} key={session.user.id}>
       <aside className="desktop-sidebar">
@@ -244,7 +251,7 @@ function App() {
         </div>
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
         <button
-          aria-label={collapsed ? 'Rozwiń panel boczny' : 'Zwiń panel boczny'}
+          aria-label={collapsed ? t('navigation.expandSidebar') : t('navigation.collapseSidebar')}
           aria-expanded={!collapsed}
           className="sidebar-toggle"
           onClick={() => {
@@ -253,7 +260,7 @@ function App() {
           }}
         >
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          {!collapsed && <span>Zwiń panel</span>}
+          {!collapsed && <span>{t('navigation.collapse')}</span>}
         </button>
         {profile}
       </aside>
@@ -267,23 +274,23 @@ function App() {
         <main className="view-panel">
           {settingsTitles[path] && (
             <button className="link" onClick={() => navigate('/ustawienia')}>
-              ‹ Ustawienia
+              {t('navigation.backSettings')}
             </button>
           )}
           <header className="page-head">
             <div>{activeRoute.path === '/' ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
             {activeRoute.path !== '/ustawienia' && (
               <button className="primary-button" onClick={() => setAdding(true)}>
-                <Plus /> Dodaj wykonanie
+                <Plus /> {' ' + t('navigation.addCompletion')}
               </button>
             )}
           </header>
           {sessionError && !reconnecting && (
             <p className="form-error" role="alert">
-              {sessionError}
+              {t(sessionError)}
             </p>
           )}
-          {reconnecting && <p role="status">HomeScore jest chwilowo niedostępny. Ponawiam połączenie…</p>}
+          {reconnecting && <p role="status">{t('auth.reconnecting')}</p>}
           {subview}
         </main>
       </div>
@@ -299,19 +306,20 @@ function App() {
 }
 
 function Greeting({ name }: { name?: string }) {
+  const { t, i18n } = useTranslation()
   const today = useScores().data?.today
   return (
     <>
       {today && (
         <p className="date">
-          {new Date(today + 'T12:00:00').toLocaleDateString('pl-PL', {
+          {new Date(today + 'T12:00:00').toLocaleDateString(languages[accountLanguage(i18n.language, undefined)].format, {
             weekday: 'long',
             month: 'long',
             day: 'numeric',
           })}
         </p>
       )}
-      <h1>{name ? 'Cześć, ' + name + '.' : 'Cześć!'}</h1>
+      <h1>{name ? t('dashboard.helloName', { name }) : t('dashboard.hello')}</h1>
     </>
   )
 }
@@ -325,8 +333,9 @@ function Navigation({
   onNavigate: (path: string) => void
   variant: 'desktop' | 'mobile'
 }) {
+  const { t } = useTranslation()
   return (
-    <nav className={`${variant}-nav`} aria-label="Główna nawigacja">
+    <nav className={`${variant}-nav`} aria-label={t('navigation.main')}>
       {routes
         .filter((route) => route.path !== '/ustawienia')
         .map((route) => {
@@ -335,7 +344,7 @@ function Navigation({
 
           return (
             <a
-              aria-label={route.title}
+              aria-label={t(route.title)}
               aria-current={isActive ? 'page' : undefined}
               className={isActive ? 'nav-link active' : 'nav-link'}
               href={route.path}
@@ -346,7 +355,7 @@ function Navigation({
               }}
             >
               <Icon aria-hidden="true" />
-              <span>{route.label}</span>
+              <span>{t(route.label)}</span>
             </a>
           )
         })}

@@ -1,9 +1,10 @@
+import { i18n } from '../locales/language'
 import { createContext } from 'react'
 
 export const ApiUserContext = createContext<string | undefined>(undefined)
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string, public reason?: string) {
     super(message)
   }
 }
@@ -40,12 +41,15 @@ export async function api<T>(path: string, method = 'GET', body?: object, actor 
     if (actor === displayedUser && path !== '/login' && (response.status === 401 || response.status === 412)) {
       window.dispatchEvent(new Event('homescore-session'))
     }
-    throw new ApiError(response.status, value?.message ?? 'Nie udało się wykonać operacji.')
+    throw new ApiError(response.status, value?.message ?? i18n.t('errors.internal_error'), value?.code, value?.reason)
   }
-  if (value === undefined) throw new Error('Nieprawidłowa odpowiedź serwera.')
+  if (value === undefined) throw new Error(i18n.t('errors.invalid_response'))
   return value as T
 }
 
 export function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback
+  if (!(error instanceof ApiError)) return fallback
+  const key = `errors.${error.reason ?? error.code}`
+  if (i18n.language === 'pl' && !error.reason) return error.message
+  return i18n.exists(key) ? i18n.t(key) : fallback
 }

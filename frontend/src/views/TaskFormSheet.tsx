@@ -1,3 +1,6 @@
+import { decimalInput, parseDecimal } from '../lib/decimal'
+import { categoryName } from '../lib/tasks'
+import { useTranslation } from 'react-i18next'
 import { Field } from '../components/ui/Field'
 import { useState, type FormEvent } from 'react'
 import { RefCreateSheet } from './RefCreateSheet'
@@ -23,6 +26,7 @@ interface Props {
 }
 
 export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onClose }: Props) {
+  const { t } = useTranslation()
   const [refKind, setRefKind] = useState<'category' | 'room' | null>(null)
   const [dirty, setDirty] = useState(false)
   const [category, setCategory] = useState(task?.category ?? 'other')
@@ -38,13 +42,13 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim()) return setError('Podaj nazwę zadania.')
+    if (!name.trim()) return setError(t('catalog.enterTaskName'))
     const form = new FormData(event.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '')
-    const points = Number(value('points'))
-    if (!Number.isFinite(points) || points <= 0) {
+    const points = parseDecimal(value('points'))
+    if (!Number.isFinite(points) || points <= 0 || points > 100) {
       const field = event.currentTarget.elements.namedItem('points') as HTMLInputElement
-      field.setCustomValidity('Podaj dodatnią liczbę punktów.')
+      field.setCustomValidity(t('completion.positivePoints'))
       field.reportValidity()
       field.setCustomValidity('')
       return
@@ -70,19 +74,19 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
       else await create.mutateAsync(input)
       onClose()
     } catch (failure) {
-      setError(errorMessage(failure, 'Nie udało się zapisać zadania.'))
+      setError(errorMessage(failure, t('catalog.saveTaskFailed')))
     }
   }
 
   return (
     <Dialog
-      title={task ? 'Edytuj zadanie' : 'Nowe zadanie'}
+      title={task ? t('catalog.editTask') : t('catalog.newTask')}
       dirty={dirty}
       pending={create.isPending || update.isPending}
       onClose={onClose}
     >
       <form className="sheet-body task-form" onChange={() => setDirty(true)} onSubmit={save}>
-        <Field label="Nazwa">
+        <Field label={t('common.name')}>
           <input
             name="name"
             required
@@ -92,20 +96,18 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
-        {duplicate && <p role="status">Zadanie o tej nazwie już istnieje.</p>}
+        {duplicate && <p role="status">{t('catalog.duplicateTask')}</p>}
         <div className="field-pair">
-          <Field label="Punkty">
+          <Field label={t('common.points')}>
             <input
               name="points"
               required
-              type="number"
-              step="any"
-              min="0"
-              max="100"
-              defaultValue={task?.points ?? 1}
+              type="text"
+              inputMode="decimal"
+              defaultValue={decimalInput(task?.points ?? 1)}
             />
           </Field>
-          <Field label="Szacowany czas (min)">
+          <Field label={t('catalog.estimatedTime')}>
             <input
               name="minutes"
               type="number"
@@ -115,26 +117,26 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
             />
           </Field>
         </div>
-        <Field label="Kategoria">
+        <Field label={t('common.category')}>
           <select name="category" required value={category} onChange={(e) => setCategory(e.target.value)}>
             {task?.expand?.category && !categories.some(({ id }) => id === task.category) && (
-              <option value={task.category}>{task.expand.category.name}</option>
+              <option value={task.category}>{categoryName(task.expand.category)}</option>
             )}
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {categoryName(category)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Częstotliwość">
+        <Field label={t('catalog.frequency')}>
           <select value={cadence} onChange={(event) => setCadence(event.target.value as CadenceType)}>
-            <option value="interval">Cyklicznie</option>
-            <option value="on_demand">Według potrzeby</option>
+            <option value="interval">{t('catalog.recurringAdverb')}</option>
+            <option value="on_demand">{t('catalog.asNeeded')}</option>
           </select>
         </Field>
         {cadence === 'interval' && (
-          <Field label="Zalecany interwał (dni)">
+          <Field label={t('catalog.targetInterval')}>
             <input
               name="interval"
               required
@@ -145,9 +147,9 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
             />
           </Field>
         )}
-        <Field label="Pomieszczenie">
+        <Field label={t('common.room')}>
           <select name="room" value={room} onChange={(e) => setRoom(e.target.value)}>
-            <option value="">Bez pomieszczenia</option>
+            <option value="">{t('common.noRoom')}</option>
             {task?.expand?.room && !rooms.some(({ id }) => id === task.room) && (
               <option value={task.room}>{task.expand.room.name}</option>
             )}
@@ -161,30 +163,30 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
 
         <div className="ref-links">
           <button type="button" onClick={() => setRefKind('room')}>
-            Dodaj pomieszczenie
+            {t('catalog.addRoom')}
           </button>
           <button type="button" onClick={() => setRefKind('category')}>
-            Dodaj kategorię
+            {t('catalog.addCategory')}
           </button>
         </div>
         <details>
-          <summary>Dodatkowe ustawienia</summary>
+          <summary>{t('catalog.additional')}</summary>
           <div className="completion-details">
-            <Field label="Minimalny odstęp (dni)">
+            <Field label={t('catalog.minInterval')}>
               <input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} />
             </Field>
-            <Field label="Priorytet">
+            <Field label={t('catalog.priority')}>
               <input name="priority" type="number" min="0" max="1000000" defaultValue={task?.priority ?? 0} />
             </Field>
-            <Field label="Inne nazwy">
+            <Field label={t('catalog.aliases')}>
               <input name="aliases" maxLength={300} defaultValue={task?.aliases} />
             </Field>
-            <Field label="Notatka zadania">
+            <Field label={t('catalog.taskNote')}>
               <textarea name="description" maxLength={2000} defaultValue={task?.description} />
             </Field>
             <label>
               <input name="counts" type="checkbox" defaultChecked={task?.counts_toward_weekly_goal ?? true} />{' '}
-              Wliczaj do celu tygodniowego
+              {t('catalog.countsTowardGoal')}
             </label>
           </div>
         </details>
@@ -195,7 +197,7 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
         )}
         <div className="sheet-actions">
           <button className="primary-button" disabled={create.isPending || update.isPending}>
-            {create.isPending || update.isPending ? 'Zapisywanie…' : 'Zapisz zadanie'}
+            {create.isPending || update.isPending ? t('common.saving') : t('catalog.saveTask')}
           </button>
         </div>
       </form>

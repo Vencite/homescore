@@ -1,5 +1,5 @@
 import { eachDayOfInterval, format, parseISO } from 'date-fns'
-import { pl } from 'date-fns/locale'
+import { formattingLocale } from '../locales/language'
 import type { ScoreSummary } from './weekScore'
 
 export interface DayPoint {
@@ -25,5 +25,5 @@ export function getMonthChart(scores: ScoreSummary) {
     (best, day) => day.tasks ? Math.max(best ?? 0, day.points) : best,
     null,
   )
-  return { label: format(start, 'LLLL yyyy', { locale: pl }), daily, bestDay }
+  return { label: new Intl.DateTimeFormat(formattingLocale(), { month: 'long', year: 'numeric' }).format(start), daily, bestDay }
 }

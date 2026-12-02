@@ -2,6 +2,7 @@ package auth
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 
 	"golang.org/x/crypto/bcrypt"
@@ -71,15 +72,24 @@ func (s *Service) preferences(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, forbidden
 	}
 	var input struct {
-		Category *string `json:"category"`
+		Category *string         `json:"category"`
+		Locale   json.RawMessage `json:"locale"`
 	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	if input.Category == nil {
+	locale, err := optionalLocale(input.Locale)
+	if err != nil {
+		return nil, err
+	}
+	if input.Category == nil && locale == nil {
 		return nil, web.BadRequest("Wybierz kategorię lub wyłącz dodatkowy wynik.")
 	}
-	res, err := s.DB.ExecContext(r.Context(), `UPDATE household_preferences SET excluded_category=NULLIF(?,'') WHERE id=1 AND (?='' OR EXISTS(SELECT 1 FROM categories WHERE id=? AND is_active AND NOT deleted))`, *input.Category, *input.Category, *input.Category)
+	res, err := s.DB.ExecContext(r.Context(), `UPDATE household_preferences
+		SET excluded_category=CASE WHEN ? IS NULL THEN excluded_category ELSE NULLIF(?,'') END,
+		    locale=COALESCE(?,locale)
+		WHERE id=1 AND (? IS NULL OR ?='' OR EXISTS(SELECT 1 FROM categories WHERE id=? AND is_active AND NOT deleted))`,
+		input.Category, input.Category, locale, input.Category, input.Category, input.Category)
 	if err != nil {
 		return nil, err
 	}
@@ -91,4 +101,33 @@ func (s *Service) preferences(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, web.BadRequest("Ta kategoria jest niedostępna.")
 	}
 	return nil, nil
+}
+
+var invalidLocale = web.Error{Status: http.StatusBadRequest, Code: "invalid_request", Reason: "invalid_locale", Message: "Wybierz obsługiwany język."}
+
+func supportedLocale(locale string) bool { return locale == "pl" || locale == "en" }
+
+func optionalLocale(raw json.RawMessage) (*string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil || !supportedLocale(value) {
+		return nil, invalidLocale
+	}
+	return &value, nil
+}
+
+func (s *Service) profileLocale(w http.ResponseWriter, r *http.Request) (any, error) {
+	var input struct {
+		Locale *string `json:"locale"`
+	}
+	if err := web.Decode(w, r, &input); err != nil {
+		return nil, err
+	}
+	if input.Locale == nil || (*input.Locale != "" && !supportedLocale(*input.Locale)) {
+		return nil, invalidLocale
+	}
+	_, err := s.DB.ExecContext(r.Context(), "UPDATE users SET locale=NULLIF(?,'') WHERE id=? AND active", *input.Locale, Current(r).ID)
+	return nil, err
 }

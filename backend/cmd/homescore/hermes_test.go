@@ -88,6 +88,12 @@ func TestHermesJournal(t *testing.T) {
 	call("DELETE", "/api/completions/"+foreign, "", "", 404)
 	call("POST", "/api/tasks", "{}", "", 403)
 	call("POST", "/api/tokens", "{}", "", 403)
+	call("PUT", "/api/profile/locale", `{"locale":"en"}`, "", 403)
+	call("PUT", "/api/household/preferences", `{"locale":"en"}`, "", 403)
+	if body := call("GET", "/api/session", "", "", 200); strings.Contains(body, `"locale"`) {
+		t.Fatal("Bearer session returned language preferences")
+	}
+
 	call("GET", "/api/tasks", "", memberID, 403)
 	ui("DELETE", "/api/tokens/"+issued.ID, "", 200)
 	call("GET", "/api/tasks", "", "", 401)

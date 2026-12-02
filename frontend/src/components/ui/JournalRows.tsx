@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Plus, LoaderCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { relativeDay } from '../../lib/calendar'
@@ -19,6 +20,7 @@ export function TaskRow({
   children?: ReactNode
   onSave?: () => Promise<boolean>
 }) {
+  const { t } = useTranslation()
   const { save, busy } = useCompleteTask()
   const [saving, setSaving] = useState(false)
   return (
@@ -26,18 +28,18 @@ export function TaskRow({
       <div className="row-copy">
         <h3>{task.name}</h3>
         <p>
-          {[task.expand?.room?.name, task.estimated_minutes ? task.estimated_minutes + ' min' : '', metadata]
+          {[task.expand?.room?.name, task.estimated_minutes ? t('common.duration', { count: task.estimated_minutes }) : '', metadata]
             .filter(Boolean)
             .join(' · ')}
         </p>
       </div>
-      <strong className="points">{formatPoints(task.points)} pkt</strong>
+      <strong className="points">{formatPoints(task.points)} {' ' + t('common.pointUnit')}</strong>
       {task.is_active && (
         <button
           className="add-icon"
           type="button"
           disabled={busy}
-          aria-label={'Dodaj wykonanie: ' + task.name}
+          aria-label={t('completion.logNamed', { name: task.name })}
           onClick={async () => {
             setSaving(true)
             try {
@@ -66,6 +68,7 @@ export function ActivityRow({
   children?: ReactNode
   action?: ReactNode
 }) {
+  const { t } = useTranslation()
   return (
     <li className="journal-row">
       <UserAvatar user={log.expand?.user} />
@@ -73,7 +76,7 @@ export function ActivityRow({
         <h3>{log.task_name_snapshot}</h3>
         <p>
           {[
-            getUserDisplayName(log.expand?.user, 'Domownik'),
+            getUserDisplayName(log.expand?.user, t('common.member')),
             log.expand?.task?.expand?.room?.name,
             relativeDay(log.completed_at, today),
           ]
@@ -82,13 +85,14 @@ export function ActivityRow({
         </p>
         {children}
       </div>
-      <strong className="points">{formatPoints(log.points_snapshot)} pkt</strong>
+      <strong className="points">{formatPoints(log.points_snapshot)} {' ' + t('common.pointUnit')}</strong>
       {action}
     </li>
   )
 }
 
 export function ScoreCards({ summary, members }: { summary: ScoreSummary; members: HouseholdMemberUser[] }) {
+  const { t } = useTranslation()
   return (
     <div className="scores">
       {members.map(({ user, expand }) => {
@@ -99,23 +103,23 @@ export function ScoreCards({ summary, members }: { summary: ScoreSummary; member
           <article className="score-card" key={user}>
             <div className="person">
               <UserAvatar user={expand?.user} />
-              <strong>{getUserDisplayName(expand?.user, 'Domownik')}</strong>
+              <strong>{getUserDisplayName(expand?.user, t('common.member'))}</strong>
             </div>
             <div className="score-value">
               {formatPoints(earned)}{' '}
-              <small>{goal === null ? 'pkt · brak celu' : '/ ' + formatPoints(goal) + ' pkt do celu'}</small>
+              <small>{goal === null ? t('journal.noGoal') : t('journal.goalAmount', { points: formatPoints(goal) })}</small>
             </div>
             {goal !== null && goal > 0 && (
-              <progress aria-label="Postęp celu" max={goal} value={Math.min(earned, goal)} />
+              <progress aria-label={t('journal.goalProgress')} max={goal} value={Math.min(earned, goal)} />
             )}
             <div className="score-metrics">
               <span>
-                Łącznie <b>{formatPoints(score?.points ?? 0)} pkt</b>
+                {t('journal.total')}{' '} <b>{formatPoints(score?.points ?? 0)} {' ' + t('common.pointUnit')}</b>
               </span>
               {summary.excludedCategory && (
                 <span>
-                  Bez kategorii „{summary.excludedCategoryName}”{' '}
-                  <b>{formatPoints(summary.additionalPoints[user] ?? 0)} pkt</b>
+                  {t('journal.excluding', { name: summary.excludedCategorySystemName ? t(`category.${summary.excludedCategory}`) : summary.excludedCategoryName })}{' '}
+                  <b>{formatPoints(summary.additionalPoints[user] ?? 0)} {' ' + t('common.pointUnit')}</b>
                 </span>
               )}
             </div>
@@ -127,11 +131,12 @@ export function ScoreCards({ summary, members }: { summary: ScoreSummary; member
 }
 
 export function QueryState({ failed, retry }: { failed: boolean; retry: () => void }) {
+  const { t } = useTranslation()
   return failed ? (
     <p role="alert">
-      Nie udało się pobrać danych. <button onClick={retry}>Ponów</button>
+      {t('common.loadFailed')}{' '} <button onClick={retry}>{t('common.retryShort')}</button>
     </p>
   ) : (
-    <div className="skeleton" role="status" aria-label="Ładowanie" />
+    <div className="skeleton" role="status" aria-label={t('common.loading')} />
   )
 }

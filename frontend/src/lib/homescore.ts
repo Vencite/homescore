@@ -1,3 +1,4 @@
+import type { Language } from '../locales/language'
 import { api } from './api'
 
 export type AuthUser = {
@@ -5,12 +6,13 @@ export type AuthUser = {
   email: string
   name?: string
   avatar?: string | null
+  locale?: Language
   role?: 'owner' | 'member'
 }
 
 export type SessionState = {
   user: AuthUser
-  household: { id: string; name: string }
+  household: { id: string; name: string; locale?: Language }
 }
 
 export type AccountInput = {
@@ -44,7 +46,7 @@ export function logout() {
   return api('/logout', 'POST')
 }
 
-export function setup(input: AccountInput & { household: string }) {
+export function setup(input: AccountInput & { household: string; locale: Language }) {
   return api('/setup', 'POST', input)
 }
 

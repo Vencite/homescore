@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/mail"
@@ -35,6 +36,7 @@ type User struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar,omitempty"`
 	Role   string `json:"role"`
+	Locale string `json:"locale,omitempty"`
 }
 
 type credentials struct {
@@ -64,6 +66,7 @@ func (s *Service) Register(mux web.Router) {
 	mux.Handle("DELETE /api/members/{id}", s.Require(s.manageMember))
 	mux.Handle("PATCH /api/members/{id}/profile", s.Require(s.profile))
 	mux.Handle("PUT /api/household/preferences", s.Require(s.preferences))
+	mux.Handle("PUT /api/profile/locale", s.Require(sessionOnly(s.profileLocale)))
 	mux.Handle("PATCH /api/profile", s.Require(s.profile))
 	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.avatar)
 }
@@ -128,9 +131,9 @@ func (s *Service) authenticate(r *http.Request) (User, error) {
 	}
 	var user User
 	err := s.DB.QueryRowContext(r.Context(), `
-		SELECT u.id, u.email, u.name, COALESCE(u.avatar_version,''), u.role
+		SELECT u.id, u.email, u.name, COALESCE(u.avatar_version,''), u.role, COALESCE(u.locale,'')
 		FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.active AND s.token_hash=? AND s.expires>?`,
-		hash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role)
+		hash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role, &user.Locale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, unauthorized
 	}
@@ -165,20 +168,37 @@ func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var household string
-	if err := s.DB.QueryRowContext(r.Context(), "SELECT name FROM households WHERE id='home'").Scan(&household); err != nil {
+	var household, locale string
+	if err := s.DB.QueryRowContext(r.Context(), "SELECT h.name, p.locale FROM households h JOIN household_preferences p ON p.id=1 WHERE h.id='home'").Scan(&household, &locale); err != nil {
 		return nil, err
 	}
-	return map[string]any{"user": user, "household": map[string]string{"id": "home", "name": household}}, nil
+	details := map[string]string{"id": "home", "name": household}
+	if r.Header.Get("Authorization") == "" {
+		if !supportedLocale(user.Locale) {
+			user.Locale = ""
+		}
+		if !supportedLocale(locale) {
+			locale = "pl"
+		}
+		details["locale"] = locale
+	}
+	return map[string]any{"user": user, "household": details}, nil
 }
 
 func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
-	var input accountInput
+	var input struct {
+		accountInput
+		Locale json.RawMessage `json:"locale"`
+	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
 	if !web.Text(input.Household, 120) {
 		return nil, web.BadRequest("Podaj nazwę gospodarstwa.")
+	}
+	locale, err := optionalLocale(input.Locale)
+	if err != nil {
+		return nil, err
 	}
 	closed := web.Error{Status: http.StatusConflict, Message: "Gospodarstwo zostało już skonfigurowane."}
 	var exists bool
@@ -188,7 +208,7 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
 	if exists {
 		return nil, closed
 	}
-	user, hash, err := newAccount(input, "owner")
+	user, hash, err := newAccount(input.accountInput, "owner")
 	if err != nil {
 		return nil, err
 	}
@@ -207,6 +227,20 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		return nil, closed
 	}
+	if locale != nil {
+		if _, err := tx.ExecContext(r.Context(), "UPDATE household_preferences SET locale=? WHERE id=1", *locale); err != nil {
+			return nil, err
+		}
+	}
+	// Only first-run setup can identify untouched seed names without guessing.
+	english := locale != nil && *locale == "en"
+	if _, err := tx.ExecContext(r.Context(), `UPDATE categories SET system_name=1,
+		name=CASE WHEN ? THEN CASE id WHEN 'cleaning' THEN 'Cleaning' WHEN 'cooking' THEN 'Cooking'
+		WHEN 'pets' THEN 'Pets' WHEN 'other' THEN 'Other' END ELSE name END
+		WHERE builtin AND id IN ('cleaning','cooking','pets','other')`, english); err != nil {
+		return nil, err
+	}
+
 	if err := insertUser(r.Context(), tx, user, hash); err != nil {
 		return nil, err
 	}
@@ -275,7 +309,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
 	}
-	invalid := web.Error{Status: http.StatusUnauthorized, Message: "Sprawdź email i hasło."}
+	invalid := web.Error{Status: http.StatusUnauthorized, Reason: "invalid_credentials", Message: "Sprawdź email i hasło."}
 	if len(input.Password) > 72 || !web.Text(input.Email, 254) {
 		return nil, invalid
 	}

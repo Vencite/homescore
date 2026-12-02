@@ -1,3 +1,4 @@
+import { translate } from '../locales/language'
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query'
 import { api } from './api'
 import type { TaskStatusInfo } from './taskStatus'
@@ -17,6 +18,7 @@ export type TaskCategory = {
   id: string
   name: string
   builtin: boolean
+  system_name?: boolean
   kind: 'cleaning' | 'cooking' | 'pets' | 'other'
   sort_order: number
   is_active: boolean
@@ -79,11 +81,15 @@ export type CategoryInput = {
   is_active: boolean
 }
 
-export const categoryKindLabels: Record<TaskCategory['kind'], string> = {
-  cleaning: 'Sprzątanie',
-  cooking: 'Gotowanie',
-  pets: 'Zwierzęta',
-  other: 'Inne',
+export const categoryKindLabels = {
+  cleaning: 'category.cleaning',
+  cooking: 'category.cooking',
+  pets: 'category.pets',
+  other: 'category.other',
+} as const
+
+export function categoryName(category: Pick<TaskCategory, 'name' | 'kind' | 'system_name'>): string {
+  return category.system_name ? translate(categoryKindLabels[category.kind]) : category.name
 }
 
 export function listRooms() {

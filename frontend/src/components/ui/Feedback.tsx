@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next'
 import { Check, X } from 'lucide-react'
 import { useCompleteTask } from '../../lib/useCompleteTask'
 export function Feedback() {
+  const { t } = useTranslation()
   const { notice, undo, busy, dismiss } = useCompleteTask()
   if (!notice) return null
   return (
@@ -9,10 +11,10 @@ export function Feedback() {
       <span>{notice.text}</span>
       {notice.id && (
         <button onClick={undo} disabled={busy}>
-          Cofnij
+          {t('common.undo')}
         </button>
       )}
-      <button aria-label="Ukryj komunikat" onClick={dismiss}>
+      <button aria-label={t('feedback.dismiss')} onClick={dismiss}>
         <X size={16} />
       </button>
     </div>

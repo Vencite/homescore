@@ -1,3 +1,7 @@
+import { useTranslation } from 'react-i18next'
+import { LanguageSelect } from '../../locales/LanguageSelect'
+import type { Language } from '../../locales/language'
+import { api } from '../../lib/api'
 import { Maintenance } from './Maintenance'
 import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
@@ -15,6 +19,7 @@ export function SettingsTiles({
   path,
   onNavigate,
   householdName,
+  householdLocale,
   user,
   onProfileSaved,
   onLogout,
@@ -22,10 +27,12 @@ export function SettingsTiles({
   path: string
   onNavigate: (path: string) => void
   householdName: string
+  householdLocale: Language
   user: AuthUser
   onProfileSaved: () => Promise<void>
   onLogout: () => void
 }) {
+  const { t } = useTranslation()
   if (path === '/ustawienia/uzytkownicy')
     return <MemberAccess user={user} onSession={onProfileSaved} addForm={<MemberForm />} />
   if (path === '/ustawienia/punktacja')
@@ -37,34 +44,41 @@ export function SettingsTiles({
   if (path === '/ustawienia/api') return <IntegrationTokens />
   const isOwner = user.role === 'owner'
   if (maintenanceTabs.some((tab) => tab.path === path)) {
-    return isOwner ? <Maintenance path={path} onNavigate={onNavigate} /> : <p role="alert">Ta strona wymaga konta administratora.</p>
+    return isOwner ? <Maintenance path={path} onNavigate={onNavigate} /> : <p role="alert">{t('settings.ownerRequired')}</p>
   }
   const groups = [
     {
-      name: 'Gospodarstwo',
+      id: 'household',
+      name: t('settings.household'),
       rows: [
-        { label: 'Użytkownicy', icon: Users, path: '/ustawienia/uzytkownicy' },
-        { label: 'Punktacja', icon: SlidersHorizontal, path: '/ustawienia/punktacja' },
-        { label: 'API i integracje', icon: KeyRound, path: '/ustawienia/api' },
+        { label: 'common.members', icon: Users, path: '/ustawienia/uzytkownicy' },
+        { label: 'common.scoring', icon: SlidersHorizontal, path: '/ustawienia/punktacja' },
+        { label: 'common.integrations', icon: KeyRound, path: '/ustawienia/api' },
       ],
     },
-    ...(isOwner ? [{ name: 'Administracja', rows: maintenanceTabs }] : []),
+    ...(isOwner ? [{ id: 'admin', name: t('settings.administration'), rows: maintenanceTabs }] : []),
     {
-      name: 'Katalog',
+      id: 'catalog',
+      name: t('settings.catalog'),
       rows: [
-        { label: 'Zadania', icon: ListChecks, path: '/zadania' },
-        { label: 'Pomieszczenia', icon: DoorOpen, path: '/ustawienia/pomieszczenia' },
-        { label: 'Kategorie', icon: Tag, path: '/ustawienia/kategorie' },
+        { label: 'common.tasks', icon: ListChecks, path: '/zadania' },
+        { label: 'common.rooms', icon: DoorOpen, path: '/ustawienia/pomieszczenia' },
+        { label: 'common.categories', icon: Tag, path: '/ustawienia/kategorie' },
       ],
     },
   ]
   return (
     <div className="settings-index">
+      <section>
+        <header className="section-head"><h2>{t('settings.profilePreferences')}</h2></header>
+        <LanguagePreference label={t('settings.profileLanguage')} value={user.locale ?? ''} inherit
+          actor={user.id} path="/profile/locale" onSaved={onProfileSaved} />
+      </section>
       {groups.map((group) => (
-        <section key={group.name}>
+        <section key={group.id}>
           <header className="section-head">
             <h2>{group.name}</h2>
-            {group.name === 'Gospodarstwo' && <small>{householdName}</small>}
+            {group.id === 'household' && <small>{householdName}</small>}
           </header>
           <div className="settings-links">
             {group.rows.map(({ label, icon: Icon, path: target }) => (
@@ -79,21 +93,26 @@ export function SettingsTiles({
                 }}
               >
                 <Icon />
-                <strong>{label}</strong>
+                <strong>{t(label)}</strong>
                 <ChevronRight />
               </a>
             ))}
           </div>
+          {isOwner && group.id === 'household' && (
+            <LanguagePreference label={t('settings.householdLanguage')} value={householdLocale}
+              actor={user.id} path="/household/preferences" onSaved={onProfileSaved} />
+          )}
         </section>
       ))}
       <button className="logout" onClick={onLogout}>
-        Wyloguj się
+        {t('settings.signOut')}
       </button>
     </div>
   )
 }
 
 function MemberForm() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -108,7 +127,7 @@ function MemberForm() {
       form.reset()
       await queryClient.invalidateQueries({ queryKey: taskLogsKeys.members('home') })
     } catch (error) {
-      setError(errorMessage(error, 'Nie udało się dodać domownika.'))
+      setError(errorMessage(error, t('settings.addMemberFailed')))
     } finally {
       setPending(false)
     }
@@ -123,8 +142,42 @@ function MemberForm() {
         </p>
       )}
       <button className="primary-button" disabled={pending} type="submit">
-        {pending ? 'Dodawanie…' : 'Dodaj domownika'}
+        {pending ? t('settings.addingMember') : t('settings.addMember')}
       </button>
     </form>
+  )
+}
+
+function LanguagePreference({ label, value, inherit, actor, path, onSaved }: {
+  label: string
+  value: Language | ''
+  inherit?: boolean
+  actor: string
+  path: string
+  onSaved: () => Promise<void>
+}) {
+  const { t } = useTranslation()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save(locale: Language | '') {
+    setPending(true)
+    setError('')
+    try {
+      await api(path, 'PUT', { locale }, actor)
+      await onSaved()
+    } catch (error) {
+      setError(errorMessage(error, t('settings.languageFailed')))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="card settings-page">
+      <LanguageSelect label={label} value={value} inherit={inherit} disabled={pending}
+        onChange={(locale) => void save(locale)} />
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </div>
   )
 }

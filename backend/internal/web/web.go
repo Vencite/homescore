@@ -16,6 +16,7 @@ type Error struct {
 	Status  int
 	Message string
 	Code    string
+	Reason  string
 }
 
 func (e Error) Error() string { return e.Message }
@@ -82,7 +83,11 @@ func WriteError(w http.ResponseWriter, failure Error) {
 		failure.Code = statusCodes[failure.Status]
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, failure.Status, map[string]string{"message": failure.Message, "code": failure.Code})
+	body := map[string]string{"message": failure.Message, "code": failure.Code}
+	if failure.Reason != "" {
+		body["reason"] = failure.Reason
+	}
+	writeJSON(w, failure.Status, body)
 }
 
 // ServeAPI preserves the router's Allow header when its method check fails.

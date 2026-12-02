@@ -94,8 +94,11 @@ dialog[open] { display: flex; flex-direction: column; animation: appear .18s eas
 dialog::backdrop { background: #241a344d }
 .sheet-body { padding: 20px; overflow: auto; overscroll-behavior: contain }
 .sheet-actions { position: sticky; bottom: -20px; background: white; border-top: 1px solid var(--border); margin-inline: -20px; padding: 12px 20px; justify-content: flex-end; z-index: 1 }
-.toast-host { position: fixed; z-index: 5; right: 12px; bottom: 24px; display: grid; justify-items: end; gap: 8px; max-width: calc(100% - 24px); pointer-events: none }
+.toast-host { position: fixed; z-index: 5; right: 12px; bottom: 24px; display: grid; justify-items: end; gap: 8px; max-width: calc(100% - 24px); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; pointer-events: none }
 .toast { background: #30283e; color: white; padding: 6px 12px; border-radius: 12px; display: flex; align-items: center; gap: 8px; max-width: 100%; pointer-events: auto; box-shadow: 0 6px 24px #25163426 }
+.toast[hidden] { display: none }
+.toast-more { background: #50465e; color: white; border: 0; border-radius: 12px; padding: 6px 12px; display: flex; align-items: center; gap: 6px; pointer-events: auto; box-shadow: 0 6px 24px #25163426 }
+.toast-more:enabled:hover { background-color: #5f5470 }
 .toast svg { flex: none }
 .toast span { overflow-wrap: anywhere }
 .toast button { background: transparent; color: white; border: 0; padding: 4px 8px }

@@ -1,10 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Check, Info, TriangleAlert, X } from 'lucide-react'
-import { enqueueToast, ToastContext, ToastUndoCapacity, type ToastInput } from '../../lib/toast'
+import { AlertCircle, Check, ChevronDown, ChevronUp, Info, TriangleAlert, X } from 'lucide-react'
+import {
+  addToast,
+  emptyToasts,
+  layoutToasts,
+  noticeDuration,
+  removeToast,
+  runToastAction,
+  ToastContext,
+  type ToastInput,
+  type ToastNotice,
+  type ToastState,
+} from '../../lib/toast'
 
-type Notice = ToastInput & { id: number }
 const icons = { success: Check, info: Info, warning: TriangleAlert, error: AlertCircle }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -13,8 +23,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     node.className = 'toast-host'
     return node
   })
-  const [queue, setQueue] = useState<Notice[]>([])
-  const nextId = useRef(0)
+  const [state, setState] = useState<ToastState>(emptyToasts)
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     function place() {
@@ -32,21 +42,57 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [host])
 
   function notify(input: ToastInput) {
-    const notice = { ...input, id: ++nextId.current }
-    setQueue((items) => enqueueToast(items, notice))
+    setState((current) => addToast(current, input))
   }
+
+  function dismiss(id: number) {
+    setState((current) => removeToast(current, id))
+  }
+
+  const collapsed = useMemo(() => layoutToasts(state.notices, false), [state.notices])
+  const open = expanded && collapsed.hiddenActions > 0
+  const layout = useMemo(() => layoutToasts(state.notices, open), [state.notices, open])
+  const visible = new Set(layout.visible.map((notice) => notice.id))
 
   return (
     <ToastContext.Provider value={notify}>
-      <ToastUndoCapacity.Provider value={queue.filter((notice) => notice.action).length < 2}>{children}</ToastUndoCapacity.Provider>
-      {createPortal(queue.map((notice) => (
-        <Toast key={notice.id} notice={notice} dismiss={() => setQueue((items) => items.filter((item) => item.id !== notice.id))} />
-      )), host)}
+      {children}
+      {createPortal(
+        <>
+          {state.notices.map((notice) => (
+            <Toast
+              key={notice.id}
+              notice={notice}
+              hidden={!visible.has(notice.id)}
+              dismiss={() => dismiss(notice.id)}
+            />
+          ))}
+          {collapsed.hiddenActions > 0 && (
+            <button
+              type="button"
+              className="toast-more"
+              aria-expanded={open}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {open ? <ChevronUp aria-hidden="true" size={16} /> : <ChevronDown aria-hidden="true" size={16} />}
+              {open
+                ? <MoreLabel keyName="feedback.hideActions" count={collapsed.hiddenActions} />
+                : <MoreLabel keyName="feedback.moreActions" count={collapsed.hiddenActions} />}
+            </button>
+          )}
+        </>,
+        host,
+      )}
     </ToastContext.Provider>
   )
 }
 
-function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
+function MoreLabel({ keyName, count }: { keyName: 'feedback.moreActions' | 'feedback.hideActions'; count: number }) {
+  const { t } = useTranslation()
+  return <span>{t(keyName, { count })}</span>
+}
+
+function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boolean; dismiss: () => void }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const dismissRef = useRef(dismiss)
@@ -59,9 +105,10 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
 
   useEffect(() => { dismissRef.current = dismiss }, [dismiss])
   useEffect(() => {
-    if (variant === 'error') return
+    const lifetime = noticeDuration({ ...notice, variant })
+    if (lifetime === null) return
     const node = ref.current!
-    let remaining = notice.action ? 10000 : 4500
+    let remaining = lifetime
     let started = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     function update() {
@@ -97,20 +144,17 @@ function Toast({ notice, dismiss }: { notice: Notice; dismiss: () => void }) {
     running.current = true
     refreshTimer.current()
     setPending(true)
-    try {
-      if (await notice.action.run()) dismiss()
-      else setFailed(true)
-    } catch {
-      setFailed(true)
-    } finally {
-      running.current = false
-      refreshTimer.current()
-      setPending(false)
-    }
+    setFailed(false)
+    const done = await runToastAction(notice.action.run)
+    running.current = false
+    setPending(false)
+    setFailed(!done)
+    if (done) dismiss()
+    else refreshTimer.current()
   }
 
   return (
-    <div ref={ref} className={'toast toast-' + variant}>
+    <div ref={ref} className={'toast toast-' + variant} hidden={hidden}>
       <Icon aria-hidden="true" size={18} />
       <span role={variant === 'error' ? 'alert' : 'status'}>{failed ? t('completion.undoFailed') : notice.text}</span>
       {notice.action && <button type="button" onClick={act} disabled={pending}>{notice.action.label}</button>}

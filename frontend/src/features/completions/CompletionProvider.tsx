@@ -1,16 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { useContext, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
 import { ApiError, errorMessage, getApiUser } from '../../lib/api'
+import { completionUndo } from '../../lib/completionUndo'
 import { useCreateTaskLog, useDeleteTaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { CompletionContext } from '../../lib/useCompleteTask'
-import { ToastUndoCapacity, useToast } from '../../lib/toast'
+import { useToast } from '../../lib/toast'
 import { formatPoints } from '../../lib/weekScore'
 
 export function CompletionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const notify = useToast()
-  const canKeepUndo = useContext(ToastUndoCapacity)
   const create = useCreateTaskLog()
   const remove = useDeleteTaskLog()
   const lock = useRef(false)
@@ -18,10 +18,6 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<{ text: string; resolve: (value: boolean) => void } | null>(null)
   async function save(input: TaskLogInput) {
     if (lock.current) return false
-    if (!canKeepUndo) {
-      notify({ text: t('completion.undoCapacity'), variant: 'info' })
-      return false
-    }
     lock.current = true
     setBusy(true)
     const actor = getApiUser()
@@ -42,12 +38,7 @@ export function CompletionProvider({ children }: { children: ReactNode }) {
         text: t('completion.logged', { name: saved.task_name_snapshot, points: formatPoints(saved.points_snapshot) }),
         action: {
           label: t('common.undo'),
-          run: async () => {
-            if (getApiUser() !== actor) return true
-            await remove.mutateAsync(saved.id)
-            notify({ text: t('completion.undone') })
-            return true
-          },
+          run: completionUndo(saved.id, actor, remove.mutateAsync, () => notify({ text: t('completion.undone') })),
         },
       })
       return true

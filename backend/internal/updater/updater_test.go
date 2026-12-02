@@ -106,7 +106,7 @@ func fixtureReleases(t *testing.T, m Manifest, status int) *releases {
 			fmt.Fprintf(w, `[
 				{"tag_name":"v9.0.0","draft":true},
 				{"tag_name":"v8.0.0","prerelease":true},
-				{"tag_name":"v1.9.0","assets":[{"name":"homescore-release.json","id":9}]},
+				{"tag_name":"v0.0.1","assets":[{"name":"homescore-release.json","id":9}]},
 				{"tag_name":%q,"assets":[{"name":"homescore-release.json","id":10}]}
 			]`, m.Version)
 		case "/releases/assets/10":

@@ -108,23 +108,51 @@ func TestComposeUpdateCycle(t *testing.T) {
 		original[path] = string(b)
 	}
 	h := host{root: root, deploy: d, status: Status{Auto: true, Protocol: Protocol}}
-	current, err := d.current(ctx)
-	if err != nil {
+	if err := h.save(); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.install(ctx, strings.Repeat("a", 24), current, good); err != nil {
+	if err := write(h.public("heartbeat.json"), 0644, false, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	update := func(target Candidate) {
+		t.Helper()
+		fixture := fixtureReleases(t, Manifest{target, 1, Image, []string{"linux/amd64"}, 1, "sqlite-backup", "v9.0.1"}, 0)
+		h.lookup = func(string) (*releases, error) { return fixture, nil }
+		do("POST", "/admin/updates/check", "", cookie, user.ID)
+		if err := h.tick(ctx); err != nil || h.status.Available == nil || *h.status.Available != target {
+			t.Fatal("check failed", err, h.status)
+		}
+		current, err := d.current(ctx)
+		if err != nil || compare(current.Version, target.Version) >= 0 {
+			t.Fatal("manual check installed the update", current, err)
+		}
+		body, _ := json.Marshal(target)
+		request, _ := do("POST", "/admin/updates/install", string(body), cookie, user.ID)
+		duplicate, _ := do("POST", "/admin/updates/install", string(body), cookie, user.ID)
+		if string(request) != string(duplicate) {
+			t.Fatal("install did not deduplicate queued requests")
+		}
+		if err := h.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// In the production worker a separate ticker refreshes the heartbeat during deployment.
+		if err := write(h.public("heartbeat.json"), 0644, false, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do("PUT", "/admin/updates/settings", `{"enabled":false}`, cookie, user.ID)
+	if err := h.tick(ctx); err != nil || h.status.Auto {
+		t.Fatal("auto install was not disabled", err)
+	}
+	update(good)
 	if h.status.Operation.Phase != "succeeded" {
 		t.Fatalf("%+v", h.status.Operation)
 	}
-	current, err = d.current(ctx)
+	current, err := d.current(ctx)
 	if err != nil || current.Version != good.Version {
 		t.Fatal(current, err)
 	}
-	if err := h.install(ctx, strings.Repeat("b", 24), current, bad); err != nil {
-		t.Fatal(err)
-	}
+	update(bad)
 	if h.status.Operation.Phase != "rolled-back" || h.blocked != bad.Digest {
 		t.Fatalf("%+v", h.status.Operation)
 	}

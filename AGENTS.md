@@ -1,23 +1,60 @@
 # HomeScore
 
-Commit only changes within the task's scope. Push the completed commit directly to `origin/main` and verify that it is on remote `main` before replying. Follow the user's current instruction if it specifies a different publishing method or local-only work.
+## Delivery and verification
 
-For a GitHub issue supplied by the user, comment with the changes, verification results and commit link after completing the work. Close the issue as completed and confirm its state before replying.
+- Commit only task-scoped changes. After local verification, publish to `origin/main`
+  and verify the remote commit. Follow explicit task instructions and repository
+  protection rules for the branch and publishing method.
+- For a supplied GitHub issue, post the changes, verification results and commit
+  link after completing the work. Close it as completed and confirm its state.
+- Start with focused local tests and builds. Verify visible UI changes in a local
+  browser and deployment changes in an isolated Compose project when Docker is
+  available. Report actual coverage and gaps. See [development](docs/DEVELOPMENT.md).
+- Keep PR checks fast and retain Go tests, the API contract check, lint and type
+  checking. Wait for GitHub Actions when the task, repository rules or a required
+  GitHub-dependent check calls for it. Run the full Docker build, upgrade,
+  rollback and GHCR pull rehearsal as requested for release or diagnosis.
+  Require a passing rehearsal for the exact release SHA before publishing.
 
-## Local verification and CI
+## API and authorization
 
-- Start routine fixes with local tests and builds that cover the change. Verify visible UI changes in a local browser. Verify deployment changes with an isolated Compose project when Docker is available. Report the actual coverage and any gaps.
-- Push after appropriate local verification and confirm the commit on remote `main`. Wait for GitHub Actions when the task, repository rules or an important GitHub-dependent check requires it.
-- Keep PR workflow checks fast and retain Go tests, the API contract check, lint and type checking. Run the full Docker build, upgrade, rollback and GHCR pull rehearsal on request before a public release or during diagnosis. Confirm the full rehearsal for the exact release SHA before publishing.
-
-## API and completion criteria
-
-- Assess API impact before changing behavior. Expose business capabilities through the existing REST `/api` or extend its contract. The UI and integrations share domain logic, validation and authorization.
-- Specify access for each operation. Public access needs a rationale. Other operations require a member or owner session, an explicit Bearer scope, or CLI or host access. Deny Bearer by default. Check resource rights, roles, scopes, `X-HomeScore-User` and cross-origin protections. Treat secrets as write-only except when issuing a credential once. Limit requests and minimize data.
-- Visual changes, internal mechanisms and host operations need no endpoint. Document other exceptions in the issue and repository. Preserve clients, stable codes and semantics. A breaking change requires owner approval, versioning and a migration plan. Verify side effects, concurrency, retries and idempotency where relevant.
-- Update [OpenAPI](docs/openapi.yaml), [the API guide](docs/API.md), implementation and tests together. Run `cd backend && go test ./...` and the API guide's OpenAPI check. Report affected operations, access, compatibility, exceptions and test coverage.
+- Assess API impact before changing behavior. Expose business capabilities
+  through the existing REST `/api` with shared validation, authorization and
+  domain logic for the UI and integrations. Visual changes, internal mechanisms
+  and host operations need no endpoint. Record other exceptions in the issue
+  and repository.
+- Specify access for each operation. Justify public access. Otherwise require
+  a member or owner session, an explicit Bearer scope, or CLI or host access.
+  Deny Bearer by default. Check resource rights, roles, scopes,
+  `X-HomeScore-User` and cross-origin protections. Limit requests and minimize
+  data. Treat secrets as write-only except when issuing a credential once.
+- Preserve clients, stable codes and semantics. Breaking changes require owner
+  approval, versioning and a migration plan. Verify side effects, concurrency,
+  retries and idempotency where relevant.
+- Update the implementation, tests, [OpenAPI](docs/openapi.yaml) and the
+  [API guide and route/access tables](docs/API.md) together. Run the full Go
+  suite and the documented API contract check. Report affected operations,
+  access, compatibility, exceptions and coverage.
 
 ## Documentation and localization
 
-- Write all new and changed repository documentation in English, including README, API contracts, operational and developer guides, and agent instructions.
-- Provide complete Polish and English catalogs for every new or changed user-facing feature. Keep UI copy in translation resources and run locale checks before merging. Intentional literals include brand names, user content and technical identifiers. Follow the [localization guide](docs/I18N.md) for UI text, formatting, server errors and email.
+- Keep README to the product overview and quick start. Edit it only for material
+  changes to the product proposition, major capabilities, supported startup,
+  important compatibility or safety notices, or documentation navigation.
+  Prefer consolidating existing bullets to adding more.
+- Find the audience and canonical page in the [docs index](docs/README.md).
+  Read the relevant pages, code and tests. Update the canonical page in
+  place, remove stale text and link to it from elsewhere. Use the index for
+  ownership and size guidance. Keep permanent rules here and issue-specific
+  plans and reports in GitHub.
+- Update relevant docs, contracts and tests with behavior changes. For a refactor
+  or visual fix with unchanged documented behavior, record the reason for
+  leaving the docs as-is in the completion summary. Investigate discrepancies
+  between docs and code. Preserve application behavior during docs-only work.
+- Write repository documentation in concise English with consistent names.
+  Use verified commands, paths and prerequisites, and synthetic examples
+  free of secrets, household records and internal deployment identifiers.
+- Provide complete Polish and English catalogs for user-facing changes and run
+  locale checks before merging. Keep UI text in translations. Follow the
+  [localization guide](docs/I18N.md) for formatting, stable errors, email and
+  intentional literals such as brand names, user content and identifiers.

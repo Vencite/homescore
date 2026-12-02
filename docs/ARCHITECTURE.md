@@ -1,0 +1,65 @@
+# HomeScore architecture
+
+Use this guide when changing storage, scoring, catalogue behavior, language
+preferences or the boundary between the UI, API and host.
+
+## Modules and data ownership
+
+- [Server](../backend/cmd/homescore/) wires the HTTP routes and serves the
+  compiled frontend alongside the REST API. [Auth](../backend/internal/auth/)
+  owns accounts, sessions, tokens and household preferences.
+- [Database](../backend/internal/database/) opens SQLite and owns the schema,
+  backup verification and restoration. The [migrations](../backend/internal/database/migrations/)
+  record exact schema changes and legacy compatibility behavior.
+- [Tasks](../backend/internal/tasks/) owns catalogue and status logic.
+  [Completions](../backend/internal/completions/) records who did the work
+  and when. [Scoring](../backend/internal/scoring/) calculates totals and
+  periods. [Recommendations](../backend/internal/recommendations/) ranks
+  suggested tasks using catalogue and completion data.
+- The [frontend](../frontend/src/) assembles screens in `views`, places
+  feature workflows in `features` and calls the same REST API that
+  integrations use.
+
+## Completions and scoring weeks
+
+A completion has an execution date and a Monday-based accounting week.
+The server uses the instance timezone for today's date. The accounting
+week defaults to the week containing the execution date and can be
+chosen independently. A future entry contributes to scores once its
+execution date arrives.
+
+Logging a catalogue chore saves a snapshot of its name, points, category
+and goal eligibility. Changes to the catalogue leave earlier entries
+intact. The default weekly goal is 20 points per person. Only eligible
+points contribute to that goal. The secondary score excludes the category
+selected in household scoring settings, using the category on the
+completion.
+
+Completion writes check ownership. A create is idempotent for a key and
+payload scoped to the caller. See the [completion API](API.md#completions-scores-and-goals)
+for retries, deletion and the compatibility contract.
+
+## Catalogue and recommendations
+
+Tasks either recur at an interval or can be done as needed. Room, estimated
+duration and minimum gap are optional. Catalogue status uses the latest
+actual household completion. Members can flag as-needed tasks. A completion
+within the minimum gap requires confirmation. Archived tasks are excluded
+from recommendations. Task type and priority remain available for older
+records and clients. See the [catalogue API](API.md#catalogue) for filtering,
+status and recommendations.
+
+## Locale and security boundaries
+
+Before sign-in, the UI uses the locally selected language, browser preference
+and Polish fallback in that order. After sign-in, the account override takes
+precedence over the household default. Date formatting can change with the
+language while accounting dates and weeks retain their instance semantics.
+See [language preferences](API.md#language-preferences) and the
+[localization guide](I18N.md).
+
+The server enforces session roles, ownership and explicitly allowed
+[Bearer scopes](API.md#authentication-and-permissions). Administrative
+backup and update routes require an owner session. The application queues
+update requests. The [privileged host updater](UPDATES.md) owns Docker and
+revalidates each target before changing images.

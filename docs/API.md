@@ -1,8 +1,8 @@
 # HomeScore REST API
 
-See the [OpenAPI contract](openapi.yaml). Validate the schema, documented route tables and route registration with `cd backend && go test ./cmd/homescore -run TestAPIContract`.
+Use this guide to build integrations and check route access. See the [OpenAPI contract](openapi.yaml). Validate the schema, documented route tables and route registration with `cd backend && go test ./cmd/homescore -run TestAPIContract`.
 
-Use the instance address, such as `https://homescore.example.test`, with the `/api` prefix. Use private HTTPS over LAN or Tailscale. See the [README](../README.md) for setup. Existing paths and field names form part of the contract. Clients should tolerate new response fields. Breaking changes require a separate versioned contract.
+Use the instance address, such as `https://homescore.example.test`, with the `/api` prefix. Use private HTTPS over LAN or Tailscale. See the [deployment guide](DEPLOYMENT.md) for setup. Existing paths and field names form part of the contract. Clients should tolerate new response fields. Breaking changes require a separate versioned contract.
 
 ## Authentication and permissions
 
@@ -182,8 +182,7 @@ Error responses contain JSON `{code, message}`.
 - `409 maintenance_busy` while a maintenance operation or download holds the lock. Retry after the operation finishes. Following an ambiguous network error on POST, refresh the list before retrying to avoid duplicate backups.
 - `409 backup_budget_exceeded` when the budget conflicts with protected copies, `507 insufficient_storage` for insufficient free space, and `500 internal_error` for another failure. If ZIP transfer fails after headers, the connection closes.
 
-Manual restore and export to a chosen path are CLI operations. See [backup and restore](../README.md#backup-and-restore).
-
+Manual restore and export to a chosen path are CLI operations. See [backup and restore](BACKUPS.md).
 
 ## Updates
 

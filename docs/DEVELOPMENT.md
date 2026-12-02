@@ -1,0 +1,59 @@
+# Develop HomeScore
+
+Use this guide to run HomeScore from source and verify a change before publishing it.
+
+## Local setup
+
+Use Node.js 24 with npm, as in CI and the Docker build. The Go module requires
+Go 1.25 or newer. CI uses the version selected from [`go.mod`](../backend/go.mod)
+and the [Docker build](../Dockerfile) uses Go 1.26.
+
+From the repository root:
+
+```bash
+./dev.sh
+```
+
+Open [localhost:5173](http://127.0.0.1:5173). The script starts Vite with hot
+reload, rebuilds the backend when Go code or migrations change and proxies
+`/api` to the Go server on `HOMESCORE_PORT`. It installs frontend dependencies
+if needed and keeps development data in `.data/` by default. The script
+loads and executes the root `.env` as shell input. Use a file you trust and
+keep the development configuration separate from production data.
+
+Use the [localization guide](I18N.md) when changing interface text,
+formatting, errors or language preferences.
+
+## Local checks and CI
+
+Run the checks relevant to the change from the repository root:
+
+```bash
+(cd backend && go test ./... && go build ./...)
+(cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build)
+```
+
+The Go suite includes the [API contract check](API.md). The frontend suite
+includes locale checks. For UI changes, exercise the affected flow in a
+local browser using synthetic data.
+
+For deployment changes, validate Compose and test in a separate project
+with private test volumes and a free loopback port. For a full local
+container rehearsal, use this sequence with Docker and Compose available:
+
+```bash
+docker compose config --quiet
+bash ops/check-build-context.sh
+docker compose build
+bash ops/test-update-compose.sh
+```
+
+The upgrade and rollback test uses synthetic volumes and runs the integration
+test with `sudo`. Keep release rehearsal separate from routine edits and
+follow the [release procedure](UPDATES.md#release-with-github-actions) for
+GHCR verification of the exact release SHA.
+
+[GitHub Actions CI](../.github/workflows/ci.yml) runs the backend and frontend
+checks, validates the Compose configuration and build context, builds the
+deployment image, and exercises upgrade and rollback. Report which checks
+ran locally and which ran in CI.

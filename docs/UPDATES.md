@@ -1,6 +1,6 @@
 # Aktualizacje HomeScore
 
-Instalacja produkcyjna używa prywatnego obrazu `ghcr.io/vencite/homescore@sha256:…` dla Linux amd64. Updater działa jako usługa systemd na hoście z lokalnym Docker Engine i Compose v2. Backend działa z UID/GID 65532. Dostęp do Dockera daje uprawnienia równoważne root, dlatego zaufany updater, jednostki i zamrożona konfiguracja Compose należą do root. Dwa podmontowania w aplikacji zawierają wyłącznie status do odczytu i kolejkę żądań. Ścieżki, repozytorium i argumenty Docker określa kod hosta.
+Instalacja produkcyjna używa publicznego obrazu `ghcr.io/vencite/homescore@sha256:…` dla Linux amd64. Updater działa jako usługa systemd na hoście z lokalnym Docker Engine i Compose v2. Backend działa z UID/GID 65532. Dostęp do Dockera daje uprawnienia równoważne root, dlatego zaufany updater, jednostki i zamrożona konfiguracja Compose należą do root. Dwa podmontowania w aplikacji zawierają wyłącznie status do odczytu i kolejkę żądań. Ścieżki, repozytorium i argumenty Docker określa kod hosta.
 
 ## Jednorazowe przejście z `build: .`
 
@@ -14,17 +14,7 @@ Wymagania hosta to Linux amd64, rootful Docker pod `/var/run/docker.sock`, Compo
    sudo install -d -o root -g root -m 0700 /var/lib/homescore-updater
    ```
 
-2. Zapisz wartości w trzech plikach tekstowych należących do root, z trybem `0600`. Możesz przygotować pliki przez `sudo install -m 0600 /dev/null /var/lib/homescore-updater/NAZWA` przy pierwszej instalacji, a następnie użyć `sudoedit`. Przechowuj po jednej wartości. Host wysyła poświadczenie wyłącznie do właściwej usługi wychodzącej po HTTPS. GHCR otrzymuje ograniczony token pobierania przez chronioną konfigurację Dockera w `/run`.
-
-   | Nazwa | Wartość |
-   | --- | --- |
-   | `github-token` | Fine-grained PAT dla wyłącznie `Vencite/homescore`, z dostępem **Contents: Read-only** i domyślnym **Metadata: Read-only**. Służy do odczytu wydań, zasobów i referencji tagów. |
-   | `ghcr-user` | Login konta mającego dostęp **Read** do prywatnego pakietu. |
-   | `ghcr-token` | PAT **classic** z `read:packages`. Konto ma dostęp tylko do niezbędnych pakietów, najlepiej jest osobnym kontem z dostępem Read. Zakres classic obejmuje pakiety, do których konto ma dostęp, więc nie przypina tokenu do pojedynczego pakietu. |
-
-   Ustaw daty wygaśnięcia i zaplanuj rotację. Przy rotacji zatrzymaj usługę po zakończeniu bieżącej operacji, wymień zawartość plików z zachowaniem `0600`, uruchom usługę i użyj **Sprawdź teraz**. Odwołaj poprzednie tokeny w GitHub. [Prywatność pakietu i dostęp](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) · [Zakresy tokenów rejestru](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages)
-
-3. Podłącz updater. Pierwsze uruchomienie instalatora odtwarza kontener z **tym samym** obrazem i dwoma katalogami updatera. Zaplanowane sprawdzanie rozpoczyna się od razu. Automatyczna instalacja jest początkowo włączona. Panel pojawi się w wydaniach zawierających tę wersję kodu.
+2. Podłącz updater. Pierwsze uruchomienie instalatora odtwarza kontener z **tym samym** obrazem i dwoma katalogami updatera. Zaplanowane sprawdzanie rozpoczyna się od razu. Automatyczna instalacja jest początkowo włączona. Panel pojawi się w wydaniach zawierających tę wersję kodu.
 
    ```bash
    docker compose ls
@@ -55,18 +45,18 @@ Ustawienia pierwotnego Compose są zapisane w `/var/lib/homescore-updater/compos
 
 Jeżeli wznowienie nie pomaga, zostaw usługę zatrzymaną, zachowaj dane i skorzystaj z procedury [ręcznego odtworzenia na świeżej instancji](../README.md#odtworzenie-na-świeżej-instancji). Polecenie `maintenance rollback ID` jest przeznaczone dla operatora z zatrzymanym serwerem i przypiętym snapshotem. Jego ręczne uruchomienie nadpisuje aktywną bazę. Zachowaj istniejące pliki przed ręczną operacją.
 
-**Wyłączenie i usunięcie.** Wyłączenie auto-update w UI zachowuje sprawdzanie i ręczne wdrożenie. Aby wstrzymać cały updater, po zakończeniu transakcji wykonaj `sudo systemctl disable --now homescore-updater.timer` i `sudo systemctl stop homescore-updater.service`. HomeScore dalej korzysta z ostatniego obrazu. Przy usuwaniu odwołaj tokeny, usuń ich trzy pliki oraz jednostki, plik `/etc/homescore-updater` i binarium, po czym wykonaj `sudo systemctl daemon-reload`. Zachowaj oba pliki Compose i katalogi montowane aż do przeniesienia ich konfiguracji lub odtworzenia serwisu bez bindów updatera.
+**Wyłączenie i usunięcie.** Wyłączenie auto-update w UI zachowuje sprawdzanie i ręczne wdrożenie. Aby wstrzymać cały updater, po zakończeniu transakcji wykonaj `sudo systemctl disable --now homescore-updater.timer` i `sudo systemctl stop homescore-updater.service`. HomeScore dalej korzysta z ostatniego obrazu. Przy usuwaniu usuń jednostki, plik `/etc/homescore-updater` i binarium, po czym wykonaj `sudo systemctl daemon-reload`. Zachowaj oba pliki Compose i katalogi montowane aż do przeniesienia ich konfiguracji lub odtworzenia serwisu bez bindów updatera.
 
 ## Wydawanie z GitHub Actions
 
-W **Settings → Actions → General** włącz GitHub-hosted Actions dla prywatnego repo i pozostaw domyślne uprawnienia workflow tylko do odczytu. CI na push/PR testuje Go, kontrakt API, frontend, Docker i cykl zmiany obrazu na syntetycznych wolumenach. Przed pierwszym wydaniem sprawdź dostęp pakietu w **Packages → HomeScore → Package settings**. Wymagana jest widoczność **Private**, połączenie z `Vencite/homescore` i dostęp Actions z tego repo. GHCR domyślnie tworzy prywatny pakiet przy pierwszym pushu. Workflow sprawdza metadane prywatnego pakietu przed i po publikacji, odmowę anonimowego pobrania i pobranie po digescie tokenem Actions z tego repozytorium. Sprawdza też etykietę źródła obrazu. Pole `repository` w odpowiedzi GitHub Packages REST jest opcjonalne. Jeżeli API zwróci inne repozytorium, workflow przerwie publikację. Ustawienie **Repository source** potwierdź w panelu pakietu, a skuteczny dostęp repozytorium do pakietu potwierdza próba Release. [Schemat GitHub Packages REST](https://github.com/github/rest-api-description/blob/main/descriptions/api.github.com/api.github.com.json)
+W **Settings → Actions → General** pozostaw domyślne uprawnienia workflow tylko do odczytu. CI na push/PR testuje Go, kontrakt API, frontend, Docker i cykl zmiany obrazu na syntetycznych wolumenach. Release wymaga publicznego repozytorium i publicznego pakietu GHCR połączonego z `Vencite/homescore`, z dostępem Actions z tego repo. Workflow sprawdza widoczność pakietu, odrzuca jawnie wskazane inne repozytorium i pobiera opublikowany obraz anonimowo po digescie. Sprawdza też etykietę źródła obrazu. Pole `repository` w odpowiedzi GitHub Packages REST jest opcjonalne. **Repository source** potwierdź w panelu pakietu. [Konfiguracja widoczności i dostępu](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
 
-Jeśli pierwsza próba pozostawi pakiet bez połączenia, otwórz **Packages → HomeScore**, wybierz **Connect repository → Vencite/homescore**, a w **Package settings → Manage Actions access** dodaj repozytorium z uprawnieniem **Write**, jeśli pakiet nie dziedziczy dostępu. Zachowaj **Private** i uruchom próbę ponownie. [Konfiguracja widoczności i dostępu](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+Host sprawdza publiczne GitHub Releases i pobiera obrazy z GHCR bez poświadczeń. Jeżeli skonfigurowano wcześniej pliki `github-token`, `ghcr-user` i `ghcr-token`, zaktualizowany updater ich nie odczytuje. Możesz odwołać te tokeny i usunąć odpowiednie pliki z katalogu updatera.
 
 Przygotuj i przejrzyj zmiany na main, zależności oraz workflow, wybierz nową wersję i określ minimalną wersję aplikacji w `ops/release-manifest.sh`. Podniesienie wymagań zatrzymuje starszego klienta z informacją o wersji pośredniej. Workflow wymaga aktualnego SHA main, braku istniejącej wersji i pozytywnego CI dla tego SHA.
 
 ```bash
-# Próba CI i prywatnego GHCR z nieprodukcyjnym tagiem obrazu rehearsal-*
+# Próba CI i publicznego GHCR z nieprodukcyjnym tagiem obrazu rehearsal-*
 gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=false
 gh run list --workflow release.yml
 
@@ -78,7 +68,7 @@ Próba nie tworzy taga Git ani GitHub Release. Na właściwym wydaniu workflow t
 
 ### Ręczne polecenia awaryjne dla wydawcy
 
-Na zaufanej stacji użyj konta z uprawnieniami wydawcy, nowej wersji i dokładnego zweryfikowanego SHA. Zweryfikuj prywatność i powiązanie pakietu przed i po publikacji obrazu. Wykonaj test anonimowego pull w pustej konfiguracji Dockera oraz autoryzowany pull po digescie.
+Na zaufanej stacji użyj konta z uprawnieniami wydawcy, nowej wersji i dokładnego zweryfikowanego SHA. Zweryfikuj publiczną widoczność i powiązanie pakietu przed i po publikacji obrazu. Wykonaj anonimowy pull po digescie w pustej konfiguracji Dockera.
 
 ```bash
 git fetch origin main
@@ -99,7 +89,9 @@ docker build --platform linux/amd64 --provenance=false --build-arg HOMESCORE_VER
 docker push "$image:$version"
 # Wstaw digest zwrócony przez push i zweryfikowany przez pull poniżej.
 digest=sha256:...
-docker pull --platform linux/amd64 "$image@$digest"
+anonymous=$(mktemp -d)
+printf '{"auths":{"ghcr.io":{}}}\n' > "$anonymous/config.json"
+docker --config "$anonymous" pull --platform linux/amd64 "$image@$digest"
 docker run --rm "$image@$digest" version
 bash ops/release-manifest.sh "$version" "$commit" "$digest" > /tmp/homescore-release.json
 jq . /tmp/homescore-release.json
@@ -111,4 +103,4 @@ gh release edit "$version" --draft=false --latest
 
 Po awarii workflow sprawdź rzeczywiste zasoby. Jeśli obraz, tag Git i draft już istnieją i wskazują ten sam sprawdzony digest/commit, dokończ od brakującego kroku. Jeśli publikację trzeba rozpocząć ponownie, użyj kolejnej wolnej wersji. Przed usunięciem jakiegokolwiek nieudanego artefaktu potwierdź, że wydanie nadal jest draftem, porównaj SHA taga i identyfikator wersji pakietu z konkretnym przebiegiem i usuń tylko te własne, nieopublikowane artefakty w ustawieniach GitHub. Zachowaj działające wersje i wszystkie wdrożone digesty.
 
-**Granica zaufania.** Digest zapewnia niezmienność konkretnego obrazu. Zaufanie do jego zawartości opiera się na przeglądzie kodu, Actions, zależności i wydania przez właściciela. Ogranicz dostęp do repozytorium i pakietu, stosuj 2FA. W razie przejęcia konta lub wydania zatrzymaj updater i odwołaj tokeny.
+**Granica zaufania.** Digest zapewnia niezmienność konkretnego obrazu. Zaufanie do jego zawartości opiera się na przeglądzie kodu, Actions, zależności i wydania przez właściciela. Ogranicz uprawnienia zapisu w repozytorium i pakiecie oraz stosuj 2FA. W razie przejęcia konta lub wydania zatrzymaj updater i odwołaj tokeny.

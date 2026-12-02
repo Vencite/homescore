@@ -48,7 +48,7 @@ type deployment interface {
 type host struct {
 	root     string
 	deploy   deployment
-	lookup   func(string) (*releases, error)
+	lookup   func() *releases
 	status   Status
 	blocked  string
 	backoff  time.Time
@@ -185,16 +185,13 @@ func (h *host) check(ctx context.Context, req Request, manual bool) error {
 			err = errors.New("GitHub ograniczył liczbę zapytań; spróbuj po upływie limitu")
 			next = h.backoff
 		} else {
-			var g *releases
-			g, err = h.lookup(h.root)
-			if err == nil {
-				h.status.Available, err = g.latest(ctx, current.Version, "linux/amd64")
-				if g.retryAfter > 0 {
-					next = now.Add(g.retryAfter)
-					h.backoff = next
-					if err := write(filepath.Join(h.root, "backoff.json"), 0600, false, next); err != nil {
-						return err
-					}
+			g := h.lookup()
+			h.status.Available, err = g.latest(ctx, current.Version, "linux/amd64")
+			if g.retryAfter > 0 {
+				next = now.Add(g.retryAfter)
+				h.backoff = next
+				if err := write(filepath.Join(h.root, "backoff.json"), 0600, false, next); err != nil {
+					return err
 				}
 			}
 		}

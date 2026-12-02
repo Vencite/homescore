@@ -10,7 +10,7 @@ check_package() {
   jq -c '{name, type:.package_type, visibility, owner:.owner.login, repository:.repository.full_name}' <<< "$1"
   # The Packages API may omit repository. Confirm effective repository access by pushing and pulling the labeled digest.
   jq -e --arg repo "$GITHUB_REPOSITORY" '
-    .name == "homescore" and .package_type == "container" and .visibility == "private" and
+    .name == "homescore" and .package_type == "container" and .visibility == "public" and
     ((.owner.login // "") | ascii_downcase) == "vencite" and
     (.repository == null or ((.repository.full_name // "") | ascii_downcase) == ($repo | ascii_downcase))
   ' <<< "$1" >/dev/null
@@ -19,7 +19,7 @@ check_package() {
 if meta=$(gh api "$package" 2>&1); then
   echo 'GitHub Packages preflight HTTP 200:'
   if ! check_package "$meta"; then
-    echo 'Expected the private Vencite/homescore container package and no conflicting repository source.' >&2
+    echo 'Expected the public Vencite/homescore container package and no conflicting repository source.' >&2
     exit 1
   fi
   tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
@@ -27,8 +27,8 @@ if meta=$(gh api "$package" 2>&1); then
     echo 'The OCI tag already exists. Review the release recovery procedure.' >&2
     exit 1
   fi
-elif [[ $meta != *'HTTP 404'* ]]; then
-  echo 'Cannot read GHCR package settings with the workflow token.' >&2
+else
+  echo 'Cannot read the public GHCR package settings with the workflow token.' >&2
   exit 1
 fi
 
@@ -52,16 +52,11 @@ if ! meta=$(gh api "$package"); then
 fi
 echo 'GitHub Packages after push HTTP 200:'
 if ! check_package "$meta"; then
-  echo 'GHCR did not confirm private package identity or returned a different source repository.' >&2
+  echo 'GHCR did not confirm public package identity or returned a different source repository.' >&2
   exit 1
 fi
-if anonymous=$(docker --config "$temp/anonymous" pull --platform linux/amd64 "$ref" 2>&1) ||
-   ! grep -Eqi 'unauthorized|denied|authentication required|status code: (401|403)' <<< "$anonymous"; then
-  echo 'Anonymous pull was not explicitly denied.' >&2
-  exit 1
-fi
-echo 'Anonymous registry pull denied.'
-docker --config "$temp/auth" pull --platform linux/amd64 "$ref"
+docker --config "$temp/anonymous" pull --platform linux/amd64 "$ref"
+echo 'Anonymous registry pull succeeded.'
 docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep -Fx "$ref"
 [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$ref") == "https://github.com/$GITHUB_REPOSITORY" ]]
 [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref") == linux/amd64 ]]

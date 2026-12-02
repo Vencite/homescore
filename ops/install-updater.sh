@@ -21,12 +21,6 @@ if [[ -f $state/project && $(<"$state/project") != "$project" ]]; then
   echo 'Updater został skonfigurowany dla innego projektu Compose.' >&2
   exit 1
 fi
-for file in github-token ghcr-user ghcr-token; do
-  [[ -f $state/$file && ! -L $state/$file && $(stat -c '%u:%a' "$state/$file") == 0:600 ]] || {
-    echo "Wymagany plik $state/$file (root, 0600)." >&2; exit 1;
-  }
-done
-
 tmp=$(mktemp -d "$state/install.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 if [[ ! -f $state/compose.json ]]; then

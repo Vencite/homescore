@@ -42,7 +42,7 @@ func TestReleaseContract(t *testing.T) {
 	}{
 		{name: "highest SemVer", current: "v1.2.0", want: newer.Version},
 		{name: "older and equal", current: "v1.10.0"},
-		{name: "auth expired", status: 401, want: "token"},
+		{name: "anonymous access denied", status: 401, want: "publicznego dostępu"},
 		{name: "rate limited", status: 429, want: "ograniczył"},
 		{name: "host mismatch", platform: "linux/arm64", want: "platformy"},
 		{name: "wrong digest", edit: func(m *Manifest) { m.Digest = "latest" }, want: "nieprawidłowy"},
@@ -93,8 +93,8 @@ func choose(a, b string) string {
 func fixtureReleases(t *testing.T, m Manifest, status int) *releases {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer fixture" {
-			t.Error("missing fixture authentication")
+		if r.Header.Get("Authorization") != "" {
+			t.Error("public request sent credentials")
 		}
 		switch path := strings.TrimPrefix(r.URL.Path, "/repos/"+Repository); path {
 		case "/releases":
@@ -121,7 +121,7 @@ func fixtureReleases(t *testing.T, m Manifest, status int) *releases {
 		}
 	}))
 	t.Cleanup(server.Close)
-	return &releases{base: server.URL, client: server.Client(), token: "fixture"}
+	return &releases{base: server.URL, client: server.Client()}
 }
 
 type fakeDeployment struct {

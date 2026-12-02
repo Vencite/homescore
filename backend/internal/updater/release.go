@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,35 +54,16 @@ func compare(a, b string) int {
 type releases struct {
 	base       string
 	client     *http.Client
-	token      string
 	retryAfter time.Duration
 }
 
-func github(root string) (*releases, error) {
-	token, err := secret(filepath.Join(root, "github-token"))
-	if err != nil {
-		return nil, errors.New("brak prywatnego tokenu GitHub Releases")
-	}
-	return &releases{base: "https://api.github.com", token: token, client: &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+func github() *releases {
+	return &releases{base: "https://api.github.com", client: &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) != 1 || r.URL.Scheme != "https" || r.URL.Host != "release-assets.githubusercontent.com" && r.URL.Host != "objects.githubusercontent.com" || via[0].Header.Get("Accept") != "application/octet-stream" {
 			return http.ErrUseLastResponse
 		}
-		r.Header.Del("Authorization")
 		return nil
-	}}}, nil
-}
-
-func secret(path string) (string, error) {
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 4096 {
-		return "", errors.New("nieprawidłowy plik poświadczenia")
-	}
-	data, err := os.ReadFile(path)
-	value := strings.TrimSpace(string(data))
-	if err != nil || value == "" || strings.ContainsAny(value, "\r\n") {
-		return "", errors.New("nieprawidłowe poświadczenie")
-	}
-	return value, nil
+	}}}
 }
 
 func (g *releases) get(ctx context.Context, path, accept string, result any) error {
@@ -93,7 +72,6 @@ func (g *releases) get(ctx context.Context, path, accept string, result any) err
 		return err
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("Authorization", "Bearer "+g.token)
 	res, err := g.client.Do(req)
 	if err != nil {
 		return errors.New("nie można połączyć się z GitHub Releases")
@@ -118,9 +96,9 @@ func (g *releases) get(ctx context.Context, path, accept string, result any) err
 			}
 			return errors.New("GitHub ograniczył liczbę zapytań")
 		}
-		return errors.New("GitHub odrzucił token. Sprawdź uprawnienia i ważność")
+		return errors.New("GitHub odmówił publicznego dostępu do wydania")
 	case 404:
-		return errors.New("wydanie lub prywatne repozytorium jest niedostępne")
+		return errors.New("wydanie lub publiczne repozytorium jest niedostępne")
 	default:
 		return fmt.Errorf("GitHub Releases odpowiedział HTTP %d", res.StatusCode)
 	}

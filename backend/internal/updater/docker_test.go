@@ -117,7 +117,7 @@ func TestComposeUpdateCycle(t *testing.T) {
 	update := func(target Candidate) {
 		t.Helper()
 		fixture := fixtureReleases(t, Manifest{target, 1, Image, []string{"linux/amd64"}, 1, "sqlite-backup", "v9.0.1"}, 0)
-		h.lookup = func(string) (*releases, error) { return fixture, nil }
+		h.lookup = func() *releases { return fixture }
 		do("POST", "/admin/updates/check", "", cookie, user.ID)
 		if err := h.tick(ctx); err != nil || h.status.Available == nil || *h.status.Available != target {
 			t.Fatal("check failed", err, h.status)

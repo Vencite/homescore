@@ -97,7 +97,7 @@ func TestOwnerUpdateContract(t *testing.T) {
 	call("POST", base+"/install", string(other), ownerCookie, owner, "", "", 409)
 
 	fixture := fixtureReleases(t, Manifest{want, 1, Image, []string{"linux/amd64"}, 1, "sqlite-backup", "v1.0.0"}, 0)
-	h.lookup = func(string) (*releases, error) { return fixture, nil }
+	h.lookup = func() *releases { return fixture }
 	schemaCheck := func(method, path string, w *httptest.ResponseRecorder) {
 		t.Helper()
 		op := spec.Paths.Find("/api" + path).GetOperation(method)

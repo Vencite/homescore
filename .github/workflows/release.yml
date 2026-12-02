@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       publish:
-        description: Publish a stable release (off rehearses with an isolated private OCI tag)
+        description: Publish a stable release (off rehearses with an isolated OCI tag)
         type: boolean
         default: false
 
@@ -33,7 +33,7 @@ jobs:
           [[ $VERSION =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           [[ $GITHUB_SHA =~ ^[a-f0-9]{40}$ ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .private) == true ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility) == public ]]
           if result=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" 2>&1) || [[ $result != *'HTTP 404'* ]]; then
             echo "Tag exists or its absence could not be verified." >&2
             exit 1
@@ -57,7 +57,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Build, push and verify private OCI image
+      - name: Build, push and verify public OCI image
         id: image
         env:
           GH_TOKEN: ${{ github.token }}

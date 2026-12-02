@@ -2,7 +2,6 @@ package updater
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -149,26 +148,17 @@ func (d docker) current(ctx context.Context) (activeImage, error) {
 }
 
 func (d docker) pull(ctx context.Context, c Candidate) error {
-	dir, err := os.MkdirTemp("/run/homescore-updater", "docker-auth-")
+	dir, err := os.MkdirTemp("/run/homescore-updater", "docker-anonymous-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	// An explicit config prevents use of the host's default credentials.
-	user, err := secret(filepath.Join(d.root, "ghcr-user"))
-	if err != nil || !regexp.MustCompile("^[A-Za-z0-9-]{1,39}$").MatchString(user) {
-		return errors.New("brak poprawnego loginu GHCR")
-	}
-	token, err := secret(filepath.Join(d.root, "ghcr-token"))
-	if err != nil {
-		return errors.New("brak prywatnego tokenu GHCR")
-	}
-	// Supply both basic-auth values through a protected Docker config, never argv.
-	if err := registryAuth(dir, user, token); err != nil {
+	// An explicit empty registry entry disables discovery of the host's credential store.
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"auths":{"ghcr.io":{}}}`), 0600); err != nil {
 		return err
 	}
 	if _, err := d.run(ctx, 10*time.Minute, "", "--config", dir, "pull", "--platform", "linux/amd64", c.ref()); err != nil {
-		return errors.New("nie udało się pobrać obrazu GHCR; sprawdź dostęp read:packages, miejsce i sieć")
+		return errors.New("nie udało się pobrać obrazu GHCR; sprawdź publiczną dostępność pakietu, miejsce i sieć")
 	}
 	out, err := d.run(ctx, 10*time.Second, "", "image", "inspect", "--format", `{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.source"}} {{json .RepoDigests}}`, c.ref())
 	imageInfo := strings.SplitN(out, " ", 5)
@@ -185,12 +175,6 @@ func (d docker) pull(ctx context.Context, c Candidate) error {
 		}
 	}
 	return errors.New("digest obrazu nie zgadza się z manifestem")
-}
-
-func registryAuth(dir, user, token string) error {
-	return write(filepath.Join(dir, "config.json"), 0600, false, map[string]any{
-		"auths": map[string]any{"ghcr.io": map[string]string{"auth": base64.StdEncoding.EncodeToString([]byte(user + ":" + token))}},
-	})
 }
 
 func (d docker) space(ctx context.Context, c Candidate) error {

@@ -94,7 +94,7 @@ Jeżeli masz dane starego prototypu w `pocketbase/pb_data/`, zachowaj cały kata
 
 ## Aktualizacje produkcyjne
 
-Instalacja produkcyjna może korzystać z prywatnych obrazów GHCR i aktualizować się przez hostową usługę systemd. Właściciel znajdzie sterowanie w **Ustawienia → Aktualizacje**. Deweloperski workflow z lokalnym buildem pozostaje dostępny.
+Instalacja produkcyjna może korzystać z publicznych obrazów GHCR i aktualizować się przez hostową usługę systemd. Właściciel znajdzie sterowanie w **Ustawienia → Aktualizacje**. Deweloperski workflow z lokalnym buildem pozostaje dostępny.
 
 [Przygotowanie release, instalacja updatera i procedury awaryjne](docs/UPDATES.md)
 

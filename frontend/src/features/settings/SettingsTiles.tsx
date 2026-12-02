@@ -1,3 +1,5 @@
+import { Maintenance } from './Maintenance'
+import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
 import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, ChevronRight } from 'lucide-react'
@@ -33,6 +35,10 @@ export function SettingsTiles({
       </div>
     )
   if (path === '/ustawienia/api') return <IntegrationTokens />
+  const isOwner = user.role === 'owner'
+  if (maintenanceTabs.some((tab) => tab.path === path)) {
+    return isOwner ? <Maintenance path={path} onNavigate={onNavigate} /> : <p role="alert">Ta strona wymaga konta administratora.</p>
+  }
   const groups = [
     {
       name: 'Gospodarstwo',
@@ -42,6 +48,7 @@ export function SettingsTiles({
         { label: 'API i integracje', icon: KeyRound, path: '/ustawienia/api' },
       ],
     },
+    ...(isOwner ? [{ name: 'Administracja', rows: maintenanceTabs }] : []),
     {
       name: 'Katalog',
       rows: [

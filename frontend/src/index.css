@@ -227,6 +227,15 @@ button.settings-tile svg:last-child { margin-left: auto }
 .settings-links svg { width:20px; color:var(--primary) }
 .settings-links svg:last-child { margin-left:auto; width:16px }
 .settings-page { max-width:720px }
+.maintenance-tabs a,.maintenance-download { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:6px 12px; border-radius:9px; font-size:.88rem; font-weight:650; color:var(--primary) }
+.maintenance-tabs a[aria-current=page],.maintenance-tabs a:hover,.maintenance-download:hover { background:var(--selected) }
+.maintenance-download { border:1px solid var(--border); flex:none }
+.maintenance-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px 20px; margin:0 }
+.maintenance-metrics dt { color:var(--muted); font-size:.88rem }
+.maintenance-metrics dd { margin:2px 0 0; font-weight:600 }
+.maintenance-list { list-style:none; margin:0; padding:0 }
+.maintenance-list .journal-row { flex-wrap:wrap }
+.maintenance-list .row-copy { flex-basis:min(160px,100%) }
 .settings-page .member-row:first-child,.settings-page .preference { border:0; padding-top:0 }
 .icon-picker-grid { grid-template-columns:repeat(auto-fill,minmax(46px,1fr)); gap:6px }
 .icon-picker-option { position:relative; justify-content:center; border-radius:9px; border:1px solid var(--border); cursor:pointer; padding:4px }

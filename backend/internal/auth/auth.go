@@ -96,6 +96,15 @@ func (s *Service) Require(handler web.Handler) http.Handler {
 	})
 }
 
+func (s *Service) RequireOwner(handler web.Handler) http.Handler {
+	return s.Require(sessionOnly(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if Current(r).Role != "owner" {
+			return nil, forbidden
+		}
+		return handler(w, r)
+	}))
+}
+
 func checkActor(r *http.Request, user User) error {
 	if r.Header.Get("X-HomeScore-User") != user.ID {
 		return web.Error{Status: http.StatusPreconditionFailed, Message: "Sesja zmieniła się. Sprawdź konto i zapisz ponownie."}

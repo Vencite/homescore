@@ -46,23 +46,49 @@ Otwórz prywatny adres HTTPS. W Androidzie wybierz instalację aplikacji z menu 
 
 ## Kopia i odtworzenie
 
-Kopię można wykonać w trakcie pracy. Polecenie tworzy samodzielny, spójny plik SQLite z bieżącymi danymi. Kopia zawiera prywatne dane i skróty haseł domowników.
+Administrator znajdzie harmonogram, retencję i listę kopii w **Ustawienia → Kopie zapasowe**. Kliknij **Utwórz kopię teraz** albo **Pobierz ZIP** przy istniejącej kopii. Pobranie nie zapisuje dodatkowej kopii na serwerze. ZIP zawiera prywatne dane, skróty haseł i dane sesji. Archiwum jest niezaszyfrowane, dlatego przechowuj je z ograniczonym dostępem.
+
+Domyślnie HomeScore tworzy kopię codziennie o **03:00 w strefie instancji**. Po przerwie nadrabia najwyżej ostatni zaległy termin. Zachowuje 14 kopii dziennych, 5 ręcznych i 3 sprzed aktualizacji, z łącznym budżetem 1 GiB i rezerwą wolnego miejsca 64 MiB. Limity i godzinę można zmienić w ustawieniach, a harmonogram wyłączyć. Jeśli ostatnia zweryfikowana kopia i przypięte kopie uniemożliwiają dotrzymanie budżetu, HomeScore zgłasza błąd. Budżet uwzględnia pliki bazy oraz rezerwę na metadane. Podczas tworzenia nowej kopii potrzebne jest także miejsce na plik tymczasowy.
+
+Compose montuje osobny wolumen `homescore-backups` pod `/backups`. Aby użyć innego dysku, utwórz na nim prywatny katalog i ustaw jego bezwzględną ścieżkę w `HOMESCORE_BACKUP_VOLUME`. Na Linuksie możesz przygotować katalog tym poleceniem.
 
 ```bash
-backup="homescore-$(date +%Y%m%d-%H%M%S).sqlite"
-docker compose exec -T homescore homescore backup "/data/$backup"
-(umask 077; docker compose cp "homescore:/data/$backup" "./$backup")
+sudo install -d -m 700 -o 65532 -g 65532 /mnt/backup-disk/homescore
+HOMESCORE_BACKUP_VOLUME=/mnt/backup-disk/homescore docker compose up -d --build
 ```
 
-Odtworzenie wymaga pustego wolumenu i unieważnia sesje i tokeny API z kopii. Poniżej nowy projekt Compose dostaje własny wolumen. Podstaw ścieżkę do właściwej kopii w zmiennej `backup`.
+Po zmianie miejsca dotychczasowe kopie i ustawienia pozostają w poprzednim wolumenie. Domyślny wolumen na tym samym dysku nie chroni przed jego awarią. Poza Compose `HOMESCORE_BACKUP_DIR` wskazuje prywatny katalog poza katalogiem danych. Jego katalog nadrzędny musi istnieć. Domyślna ścieżka powstaje przez dopisanie `-backups` do ścieżki danych.
+
+### Odtworzenie na świeżej instancji
+
+Zapisz ZIP z interfejsu do prywatnego katalogu. Zatrzymaj zapisy przed przełączeniem instancji i zachowaj oryginalny wolumen. Przywracaj do nowego projektu Compose z osobnymi wolumenami danych i kopii. Podstaw ścieżkę ZIP-a w zmiennej `backup`. Używaj osobnego katalogu kopii przy każdym dalszym uruchomieniu projektu odtworzonego.
 
 ```bash
-docker compose -p homescore-restored run --rm --no-deps --build -T homescore restore - < "$backup"
+backup=/path/to/homescore-backup-20261202-030000.zip
+HOMESCORE_BACKUP_VOLUME=homescore-backups docker compose -p homescore-restored run --rm --no-deps --build -T homescore restore - < "$backup"
 docker compose stop homescore
-docker compose -p homescore-restored up -d
+HOMESCORE_BACKUP_VOLUME=homescore-backups docker compose -p homescore-restored up -d
 ```
 
-Po zalogowaniu sprawdź historię i katalog zadań. Od tej pory komendy dla odtworzonej instancji uruchamiaj z `-p homescore-restored`. Powrót do poprzedniego wolumenu jest możliwy po zatrzymaniu odtworzonej instancji i ponownym uruchomieniu pierwotnego projektu.
+CLI przyjmuje ścieżkę do ZIP-a albo `-` dla standardowego wejścia. Sprawdza format archiwum, SHA-256, integralność SQLite i zgodność migracji przed publikacją. Obsługuje maksymalnie 4 GiB nieskompresowanej bazy. Przekazanie ścieżki do ZIP-a pozwala uniknąć tymczasowego zapisu samego archiwum. CLI przyjmuje również wcześniejsze pliki SQLite. Ich integralność i schemat są sprawdzane bez manifestu. Ręczne odtwarzanie unieważnia sesje i tokeny API.
+
+ZIP obejmuje katalog, wykonania, punkty, konta, awatary i ustawienia gospodarstwa z SQLite. Osobno zachowaj prywatną konfigurację instancji, w tym `.env`, strefę czasową, ustawienia HTTPS i montowania. Ustawienia harmonogramu i retencji są w `settings.json` w katalogu kopii. Możesz skonfigurować je ponownie albo przenieść ten plik podczas postoju z zachowaniem uprawnień 0600. Przed przełączeniem ruchu zaloguj się i sprawdź katalog, historię, punkty, domowników i ustawienia. W razie potrzeby zatrzymaj odtworzoną instancję i uruchom poprzedni projekt z jego wolumenem.
+
+### Obsługa z CLI i integracja updatera
+
+```bash
+docker compose exec -T homescore homescore maintenance backup manual
+docker compose exec -T homescore homescore maintenance backup pre-update
+docker compose exec -T homescore homescore maintenance unpin ID
+```
+
+Zarządzana kopia wypisuje ID na standardowe wyjście, a szczegóły operacji kieruje na standardowe wyjście błędów. Kody wyjścia to `0` dla sukcesu, `1` dla błędu, `2` dla błędnego użycia i `3` dla pominięcia z powodu zajętej blokady. ID może pojawić się również przy kodzie `1`, jeśli zapisano zweryfikowaną kopię, a później zawiódł zapis statusu lub retencja. Wtedy updater powinien zatrzymać aktualizację i sprawdzić podaną kopię. Typ `pre-update` przypina kopię przy publikacji. Zwolnij ją poleceniem `maintenance unpin ID` po zakończeniu aktualizacji lub rollbacku. Identyfikator wskazuje pliki `ID/homescore.sqlite` i `ID/manifest.json` w katalogu kopii.
+
+`homescore maintenance lock COMMAND [ARGS...]` trzyma wyłączną blokadę `.homescore-maintenance.lock` na tym samym lokalnym wolumenie danych. Hostowy updater musi wskazać katalogi tych samych wolumenów przez `HOMESCORE_DATA_DIR` i `HOMESCORE_BACKUP_DIR` oraz mieć uprawnienia użytkownika instancji. Uruchamiaj zagnieżdżone polecenia kopii i odpięcia bezpośrednio jako procesy potomne, z zachowaniem deskryptora 3 i zmiennej `HOMESCORE_MAINTENANCE_FD`. Przejście przez `docker exec` nie przekazuje tego deskryptora. Przed uruchomieniem procesu, który otworzy bazę i wykona migracje, zwolnij blokadę. Istniejący serwer może nadal obsługiwać zapisy podczas tworzenia snapshotu. Przed podmianą plików lub rollbackiem updater musi zatrzymać serwer i utrzymać blokadę do końca operacji na danych. Polecenie `restore` służy do odtwarzania ręcznego. Ścieżka rollbacku aktualizacji ma użyć dokładnego snapshotu bez zmian sesji i bez uruchamiania migracji nowszym binarium.
+
+`maintenance update-event STAGE` zapisuje do wspólnego dziennika jeden ze statusów `started`, `succeeded`, `failed` i `rolled-back`. Hostowy updater powinien również ograniczać własne logi. HomeScore zapisuje redagowany dziennik w wolumenie danych, zachowując do 100 zdarzeń przez 30 dni. Administrator może go pobrać w **Ustawienia → Diagnostyka**. Pełne logi procesu są dostępne przez `docker compose logs homescore`, z rotacją do trzech plików po 10 MB.
+
+Starsze polecenie `homescore backup DESTINATION` nadal eksportuje spójny i sprawdzony plik SQLite do podanej ścieżki. Ten eksport pozostaje poza zarządzaną listą i retencją.
 
 Jeżeli masz dane starego prototypu w `pocketbase/pb_data/`, zachowaj cały katalog wraz z plikami PocketBase. Ten format wymaga osobnego importu do nowej bazy.
 

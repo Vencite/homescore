@@ -19,41 +19,55 @@ import (
 	"homescore/internal/auth"
 	"homescore/internal/completions"
 	"homescore/internal/database"
+	"homescore/internal/maintenance"
 	"homescore/internal/recommendations"
 	"homescore/internal/scoring"
 	"homescore/internal/tasks"
 	"homescore/internal/web"
 )
 
+var version = "0.2.0-dev"
+
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if err := run(); err != nil {
-		slog.Error("HomeScore", "error", err)
-		os.Exit(1)
+		if len(os.Args) > 1 {
+			fmt.Fprintln(os.Stderr, err)
+		} else {
+			slog.Error("HomeScore nie mógł kontynuować pracy", "module", "server", "operation_id", maintenance.NewID(), "error", err)
+		}
+		switch {
+		case errors.Is(err, errUsage):
+			os.Exit(2)
+		case errors.Is(err, maintenance.ErrBusy):
+			os.Exit(3)
+		default:
+			os.Exit(1)
+		}
 	}
 }
 
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	data := env("HOMESCORE_DATA_DIR", "/data")
+	data, err := filepath.Abs(env("HOMESCORE_DATA_DIR", "/data"))
+	if err != nil {
+		return err
+	}
+	directory, err := filepath.Abs(env("HOMESCORE_BACKUP_DIR", data+"-backups"))
+	if err != nil {
+		return err
+	}
 	path := filepath.Join(data, "homescore.sqlite")
+	ops := &maintenance.Service{Database: path, Directory: directory, Version: version}
 	if len(os.Args) > 1 {
-		if len(os.Args) != 3 {
-			return errors.New("usage: homescore [backup DESTINATION | restore SOURCE]")
-		}
-		switch os.Args[1] {
-		case "backup":
-			return database.BackupFile(ctx, path, os.Args[2])
-		case "restore":
-			return database.Restore(ctx, path, os.Args[2])
-		default:
-			return errors.New("usage: homescore [backup DESTINATION | restore SOURCE]")
-		}
+		return command(ctx, ops, os.Args[1:])
 	}
 	location, err := time.LoadLocation(env("TZ", "Europe/Warsaw"))
 	if err != nil {
 		return err
 	}
+	ops.Location = location
 	port, err := strconv.Atoi(env("HOMESCORE_PORT", "8080"))
 	if err != nil || port < 1 || port > 65535 {
 		return errors.New("invalid HOMESCORE_PORT")
@@ -68,17 +82,30 @@ func run() error {
 			return err
 		}
 	}
-	if err := os.MkdirAll(data, 0700); err != nil {
+	if err := ops.WithLock(false, func() error {
+		var err error
+		ops.DB, err = database.Open(ctx, path)
+		return err
+	}); err != nil {
+		if !errors.Is(err, maintenance.ErrBusy) {
+			ops.Record("error", "database", maintenance.NewID(), "Nie udało się otworzyć bazy lub wykonać migracji.")
+		}
 		return err
 	}
-	db, err := database.Open(ctx, path)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
+	defer ops.DB.Close()
+	scheduleCtx, stopSchedule := context.WithCancel(ctx)
+	scheduleDone := make(chan struct{})
+	go func() {
+		defer close(scheduleDone)
+		ops.RunSchedule(scheduleCtx)
+	}()
+	defer func() {
+		stopSchedule()
+		<-scheduleDone
+	}()
 	server := &http.Server{
 		Addr:              env("HOMESCORE_HOST", "0.0.0.0") + ":" + strconv.Itoa(port),
-		Handler:           handler(db, location, secure, assets),
+		Handler:           handler(ops.DB, location, secure, assets, ops),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	shutdownDone := make(chan struct{})
@@ -88,22 +115,28 @@ func run() error {
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
-			slog.Error("graceful shutdown", "error", err)
+			ops.Record("error", "server", maintenance.NewID(), "Zamykanie serwera przekroczyło limit czasu.")
 			server.Close()
 		}
 	}()
-	slog.Info("HomeScore listening", "address", server.Addr, "timezone", location.String())
+	ops.Record("info", "server", maintenance.NewID(), "Uruchomiono HomeScore.")
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	<-shutdownDone
+	ops.Record("info", "server", maintenance.NewID(), "Zatrzymano HomeScore.")
 	return nil
 }
 
-func handler(db *sql.DB, location *time.Location, secure bool, assets string) http.Handler {
+func handler(db *sql.DB, location *time.Location, secure bool, assets string, operations ...*maintenance.Service) http.Handler {
 	mux := http.NewServeMux()
 	session := &auth.Service{DB: db, SecureCookies: secure}
 	session.Register(mux)
+	var record func(string, string, string, string)
+	if len(operations) > 0 {
+		operations[0].Register(mux, session)
+		record = operations[0].Record
+	}
 	catalog := tasks.Service{DB: db, Location: location}
 	catalog.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
@@ -114,7 +147,7 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string) ht
 		frontend = spa(assets)
 	}
 	protect := http.NewCrossOriginProtection()
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return web.Observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
@@ -127,7 +160,7 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string) ht
 			return
 		}
 		frontend.ServeHTTP(w, r)
-	})
+	}), record)
 }
 
 func spa(directory string) http.Handler {

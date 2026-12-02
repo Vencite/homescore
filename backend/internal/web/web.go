@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -36,6 +35,10 @@ func Decode(w http.ResponseWriter, r *http.Request, destination any) error {
 	return nil
 }
 
+type sentResponse struct{}
+
+var Sent sentResponse
+
 type Handler func(http.ResponseWriter, *http.Request) (any, error)
 
 func (handler Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,13 +54,17 @@ func (handler Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case errors.As(err, &sqliteError) && sqliteError.Code()&255 == 19:
 			failure = BadRequest("Dane naruszają ograniczenia formularza.")
 		default:
-			slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+			if sqliteError != nil {
+				noteFailure(r, "SQLite", sqliteError.Code())
+			}
 			failure = Error{Status: http.StatusInternalServerError, Message: "Nie udało się wykonać operacji."}
 		}
 		WriteError(w, failure)
 		return
 	}
-	writeJSON(w, http.StatusOK, value)
+	if value != Sent {
+		writeJSON(w, http.StatusOK, value)
+	}
 }
 
 var statusCodes = map[int]string{
@@ -108,9 +115,7 @@ func (w *apiFallback) Write(p []byte) (int, error) {
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		slog.Error("write JSON", "error", err)
-	}
+	_ = json.NewEncoder(w).Encode(value)
 }
 
 // Read projection shared by DB-backed API endpoints returning rows as JSON.

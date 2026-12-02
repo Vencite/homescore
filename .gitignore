@@ -11,6 +11,7 @@ frontend/dist/
 frontend/.vite/
 
 .data/
+.data-backups/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

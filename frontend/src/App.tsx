@@ -19,6 +19,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { loadSession, logout, type SessionState } from './lib/homescore'
 import { AuthShell, BrandLockup, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
+import { maintenanceTabs } from './features/settings/maintenanceTabs'
 import { SettingsTiles } from './features/settings/SettingsTiles'
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
@@ -218,6 +219,7 @@ function App() {
     '/ustawienia/punktacja': 'Punktacja',
     '/ustawienia/api': 'API i integracje',
     '/ustawienia/uzytkownicy': 'Użytkownicy',
+    ...(session.user.role === 'owner' ? Object.fromEntries(maintenanceTabs.map(({ path, label }) => [path, label])) : {}),
   }
   const title = settingsTitles[path] ?? activeRoute.title
   const shell = (

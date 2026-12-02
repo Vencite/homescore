@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -96,18 +97,41 @@ func migrate(ctx context.Context, db *sql.DB) error {
 }
 
 func Backup(ctx context.Context, db *sql.DB, destination string) error {
+	_, err := VerifiedBackup(ctx, db, destination)
+	return err
+}
+
+func VerifiedBackup(ctx context.Context, db *sql.DB, destination string) (string, error) {
 	// SQLite builds a consistent standalone database before any output is published.
 	dir, err := os.MkdirTemp(filepath.Dir(destination), ".homescore-backup-*")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer os.RemoveAll(dir)
 	snapshot := filepath.Join(dir, "snapshot.sqlite")
 	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", snapshot); err != nil {
-		return err
+		return "", err
 	}
 	if err := os.Chmod(snapshot, 0600); err != nil {
-		return err
+		return "", err
 	}
-	return os.Link(snapshot, destination)
+	schema, err := SnapshotSchema(ctx, snapshot)
+	if err != nil {
+		return "", err
+	}
+	file, err := os.Open(snapshot)
+	if err != nil {
+		return "", err
+	}
+	if err := errors.Join(file.Sync(), file.Close()); err != nil {
+		return "", err
+	}
+	if err := os.Link(snapshot, destination); err != nil {
+		return "", err
+	}
+	parent, err := os.Open(filepath.Dir(destination))
+	if err != nil {
+		return schema, err
+	}
+	return schema, errors.Join(parent.Sync(), parent.Close())
 }

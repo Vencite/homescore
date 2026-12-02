@@ -1,0 +1,225 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
+import type { FormEvent } from 'react'
+import { ApiError, api, errorMessage } from '../../lib/api'
+
+import { maintenanceTabs } from './maintenanceTabs'
+
+const kinds = { daily: 'Automatyczna', manual: 'Ręczna', 'pre-update': 'Przed aktualizacją' }
+type Kind = keyof typeof kinds
+type Backup = { id: string; created: string; kind: Kind; bytes: number; pinned: boolean; verification: 'ok' }
+type Config = {
+  enabled: boolean
+  time: string
+  daily: number
+  manual: number
+  preUpdate: number
+  budgetMiB: number
+  reserveMiB: number
+}
+type Status = {
+  config: Config
+  backups: Backup[]
+  last: { time: string; kind: Kind; outcome: 'ok' | 'error'; message: string } | null
+  lastSuccess: string | null
+  next: string | null
+  problem?: string
+  bytes: number
+  timezone: string
+}
+type Event = { time: string; level: 'info' | 'error'; module: string; id: string; message: string }
+
+const statusKey = ['admin', 'backups']
+const quantityFields = [
+  { key: 'daily', label: 'Kopie automatyczne', max: 365 },
+  { key: 'manual', label: 'Kopie ręczne', max: 365 },
+  { key: 'preUpdate', label: 'Kopie przed aktualizacją', max: 365 },
+  { key: 'budgetMiB', label: 'Budżet kopii (MiB)', max: 1048576 },
+  { key: 'reserveMiB', label: 'Min. wolne miejsce (MiB)', max: 1048576 },
+] as const
+
+const numberFormat = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 })
+function size(bytes: number) {
+  return bytes >= 1048576 ? numberFormat.format(bytes / 1048576) + ' MiB' : numberFormat.format(bytes / 1024) + ' KiB'
+}
+
+function date(value: string | null, zone?: string) {
+  if (!value) return '—'
+  return new Date(value).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone === 'Local' ? undefined : zone })
+}
+
+export function Maintenance({ path, onNavigate }: { path: string; onNavigate: (path: string) => void }) {
+  return (
+    <div className="stack settings-page">
+      <nav className="segments maintenance-tabs" aria-label="Administracja">
+        {maintenanceTabs.map(({ path: target, label, icon: Icon }) => (
+          <a
+            key={target}
+            href={target}
+            aria-current={path === target ? 'page' : undefined}
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+              event.preventDefault()
+              onNavigate(target)
+            }}
+          >
+            <Icon size={17} aria-hidden="true" />
+            {label}
+          </a>
+        ))}
+      </nav>
+      {path === maintenanceTabs[0].path ? <Backups /> : <Diagnostics />}
+    </div>
+  )
+}
+
+function Backups() {
+  const cache = useQueryClient()
+  const status = useQuery({
+    queryKey: statusKey,
+    queryFn: () => api<Status>('/admin/backups'),
+    retry: (count, error) => count < 2 && error instanceof ApiError && error.status === 409,
+    refetchInterval: 30000,
+  })
+  const create = useMutation({
+    mutationFn: () => api<Backup>('/admin/backups', 'POST'),
+    onSettled: () => cache.invalidateQueries({ queryKey: statusKey }),
+  })
+  const data = status.data
+  const backups = data ? [...data.backups].reverse() : []
+  if (create.data && !backups.some(({ id }) => id === create.data.id) && (status.isFetching || status.isError)) {
+    backups.unshift(create.data)
+  }
+
+  return (
+    <>
+      <section className="card">
+        <h2>Stan kopii</h2>
+        {status.isPending && <p role="status">Sprawdzam stan kopii…</p>}
+        {status.isError && (
+          <p className="form-error" role="alert">
+            {errorMessage(status.error, 'Nie udało się odczytać kopii.')} <button onClick={() => void status.refetch()}>Ponów</button>
+          </p>
+        )}
+        {data && (
+          <dl className="maintenance-metrics">
+            <div><dt>Ostatnia udana</dt><dd>{date(data.lastSuccess, data.timezone)}</dd></div>
+            <div><dt>Następny termin ({data.timezone})</dt><dd>{data.config.enabled ? date(data.next, data.timezone) : 'Wyłączony'}</dd></div>
+            <div><dt>Zapisane kopie</dt><dd>{data.backups.length} · {size(data.bytes)}</dd></div>
+            <div>
+              <dt>Ostatnia próba</dt>
+              <dd className={data.last?.outcome === 'error' ? 'form-error' : undefined}>
+                {data.last ? `${date(data.last.time, data.timezone)} · ${kinds[data.last.kind]} · ${data.last.message}` : '—'}
+              </dd>
+            </div>
+          </dl>
+        )}
+        {data?.problem && <p className="form-error" role="alert">{data.problem}</p>}
+        <div>
+          <button className="primary-button" disabled={create.isPending || status.isPending} onClick={() => create.mutate()}>
+            {create.isPending ? 'Tworzenie kopii…' : 'Utwórz kopię teraz'}
+          </button>
+        </div>
+        {create.isSuccess && <p role="status">Kopia jest gotowa do pobrania.</p>}
+        {create.isError && <p className="form-error" role="alert">{errorMessage(create.error, 'Nie udało się utworzyć kopii.')}</p>}
+      </section>
+      <section className="card">
+        <h2>Zapisane kopie</h2>
+        <p>ZIP zawiera prywatne dane i nie jest szyfrowany.</p>
+        {data && backups.length === 0 && <p>Brak kopii.</p>}
+        {backups.length > 0 && (
+          <ul className="maintenance-list">
+            {backups.map((backup) => (
+              <li className="journal-row" key={backup.id}>
+                <div className="row-copy">
+                  <strong>{date(backup.created, data?.timezone)}</strong>
+                  <p>{kinds[backup.kind]} · {size(backup.bytes)} · Zweryfikowana{backup.pinned && ' · Przypięta'}</p>
+                </div>
+                <a className="maintenance-download" href={`/api/admin/backups/${backup.id}/zip`} download
+                  aria-label={`Pobierz ZIP · ${date(backup.created, data?.timezone)} · ${kinds[backup.kind]}`}>
+                  <Download size={17} aria-hidden="true" /> Pobierz ZIP
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {data && <BackupSettings config={data.config} />}
+    </>
+  )
+}
+
+function BackupSettings({ config }: { config: Config }) {
+  const cache = useQueryClient()
+  const save = useMutation({
+    mutationFn: (next: Config) => api<Config>('/admin/backup-settings', 'PUT', next),
+    onSuccess: () => cache.invalidateQueries({ queryKey: statusKey }),
+  })
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    save.mutate({
+      enabled: form.has('enabled'),
+      time: String(form.get('time')),
+      daily: Number(form.get('daily')),
+      manual: Number(form.get('manual')),
+      preUpdate: Number(form.get('preUpdate')),
+      budgetMiB: Number(form.get('budgetMiB')),
+      reserveMiB: Number(form.get('reserveMiB')),
+    })
+  }
+  return (
+    <section className="card">
+      <h2>Harmonogram i retencja</h2>
+      <form className="profile-form" key={JSON.stringify(config)} onSubmit={submit}>
+        <label><input name="enabled" type="checkbox" defaultChecked={config.enabled} /> Włącz kopie automatyczne</label>
+        <div className="maintenance-metrics">
+          <label>Godzina kopii <input name="time" type="time" required defaultValue={config.time} /></label>
+          {quantityFields.map(({ key, label, max }) => (
+            <label key={key}>{label} <input name={key} type="number" min={1} max={max} required defaultValue={config[key]} /></label>
+          ))}
+        </div>
+        <div><button disabled={save.isPending} type="submit">{save.isPending ? 'Zapisywanie…' : 'Zapisz ustawienia'}</button></div>
+        {save.isSuccess && <p role="status">Zapisano ustawienia kopii.</p>}
+        {save.isError && <p className="form-error" role="alert">{errorMessage(save.error, 'Nie udało się zapisać ustawień.')}</p>}
+      </form>
+    </section>
+  )
+}
+
+function Diagnostics() {
+  const log = useQuery({
+    queryKey: ['admin', 'diagnostics'],
+    queryFn: () => api<Event[]>('/admin/diagnostics'),
+    refetchInterval: 30000,
+  })
+  return (
+    <section className="card">
+      <div className="section-head">
+        <h2>Ostatnie zdarzenia</h2>
+        <a className="maintenance-download" href="/api/admin/diagnostics/download" download>
+          <Download size={17} aria-hidden="true" /> Pobierz log
+        </a>
+      </div>
+      {log.isPending && <p role="status">Pobieranie zdarzeń…</p>}
+      {log.isError && (
+        <p className="form-error" role="alert">
+          {errorMessage(log.error, 'Nie udało się odczytać diagnostyki.')} <button onClick={() => void log.refetch()}>Ponów</button>
+        </p>
+      )}
+      {log.data?.length === 0 && <p>Brak ostatnich zdarzeń.</p>}
+      {log.data && log.data.length > 0 && (
+        <ul className="maintenance-list">
+          {log.data.map((event) => (
+            <li className="journal-row" key={event.id + event.time}>
+              <div className="row-copy">
+                <strong className={event.level === 'error' ? 'form-error' : undefined}>{event.message}</strong>
+                <p>{date(event.time)} · {event.level === 'error' ? 'Błąd' : 'Informacja'} · {event.module}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

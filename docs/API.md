@@ -148,6 +148,35 @@ hs -X DELETE "$BASE_URL/api/completions/$entry"
 hs "$BASE_URL/api/tokens"
 ```
 
-## Kopie i dalsze zmiany
+## Kopie zapasowe i diagnostyka
 
-Backup i restore wykonuje CLI zgodnie z [README](../README.md). Prace nad kopiami i logami ([#6](https://github.com/Vencite/homescore/issues/6)) oraz aktualizatorem ([#7](https://github.com/Vencite/homescore/issues/7)) mają osobny zakres. Zmieniając API, zaktualizuj dokumentację i testy kontraktu równocześnie.
+Trasy pod `/api/admin` wymagają aktywnej sesji właściciela (`owner`). Goście, domownicy i integracje Bearer mają zablokowany dostęp, również gdy właściciel wystawił token ze wszystkimi zakresami. Obowiązują te same reguły cross-origin co w pozostałym API. Przy zapisie `X-HomeScore-User` jest wymagany i musi wskazywać użytkownika sesji. Przy odczycie ten nagłówek jest opcjonalny. Wszystkie odpowiedzi mają `Cache-Control: no-store`.
+
+| Metoda i trasa | Wejście | Odpowiedź 200 i skutki operacji |
+| --- | --- | --- |
+| `GET /api/admin/backups` | Bez parametrów | Status, ustawienia i lista kopii. Odczyt nie tworzy snapshotu. |
+| `POST /api/admin/backups` | Bez treści | Metadane nowej kopii ręcznej. Tworzy i weryfikuje snapshot SQLite, następnie wykonuje retencję. |
+| `PUT /api/admin/backup-settings` | `application/json`, pełny obiekt `config` z opisanymi niżej polami | Zapisuje ustawienia i zwraca zaakceptowany obiekt `config`. Harmonogram odczytuje je najpóźniej przy kolejnym sprawdzeniu, co minutę. |
+| `GET /api/admin/backups/{id}/zip` | `id` z listy kopii, 24 małe cyfry szesnastkowe | Strumień `application/zip` i `Content-Disposition: attachment; filename="homescore-backup-YYYYMMDD-HHMMSS.zip"`. Weryfikuje SHA-256 źródła i przesyła `homescore.sqlite`, `manifest.json` i `README.txt`. Kopia jest chroniona przed retencją w trakcie przesyłania. |
+| `GET /api/admin/diagnostics` | Bez parametrów | Tablica maksymalnie 100 zredagowanych zdarzeń z 30 dni, od najnowszego. |
+| `GET /api/admin/diagnostics/download` | Bez parametrów | Te same zdarzenia w kolejności zapisu jako `application/json` z `Content-Disposition: attachment; filename="homescore-diagnostyka.json"`. |
+
+### Pola statusu kopii
+
+- `config` z polami `enabled` (boolean), `time` (`HH:mm` w strefie instancji), `daily`, `manual`, `preUpdate` (liczby całkowite od 1 do 365) oraz `budgetMiB` i `reserveMiB` (liczby całkowite od 1 do 1048576). Domyślne wartości to `true`, `03:00`, `14`, `5`, `3`, `1024` i `64`. Nieznane pola JSON są odrzucane.
+- `backups` od najstarszej kopii, `bytes` z ich łącznym rozmiarem SQLite oraz `timezone` z nazwą strefy instancji. Przy przekroczonym budżecie chronionych kopii pojawia się `problem`.
+- `lastSuccess` i `next` z czasem RFC 3339 lub `null`. `last` to `null` albo obiekt `{time, kind, outcome, message}` ostatniej próby. `outcome` przyjmuje `ok` lub `error`.
+
+Każda pozycja kopii zawiera `format` (obecnie `1`), `id`, `created` (UTC), `kind` (`daily`, `manual`, `pre-update`), `appVersion`, `schema`, `bytes`, `sha256`, `verification` (`ok`) i boolean `pinned`. Manifest ZIP ma te same pola bez `pinned`. Zdarzenie diagnostyczne ma pola `time` (UTC), `level` (`info` lub `error`), `module`, `id` i `message`. ZIP jest niezaszyfrowany i zawiera prywatne dane.
+
+### Błędy i ponawianie
+
+Odpowiedzi błędów mają format JSON `{code, message}`.
+
+- `400 invalid_request` dla nieprawidłowego JSON lub ustawień i `415 unsupported_media_type` dla zapisu ustawień bez `application/json`.
+- `401 unauthenticated` bez aktywnej sesji, `403 forbidden` przy braku uprawnień lub zapisie cross-origin oraz `412 session_changed` przy niezgodności `X-HomeScore-User`.
+- `404 not_found` dla nieznanego albo nieprawidłowego identyfikatora kopii.
+- `409 maintenance_busy` gdy blokadę trzyma inna operacja konserwacyjna lub trwa pobieranie. Można ponowić po zakończeniu bieżącej operacji. Po niejednoznacznym błędzie sieci podczas `POST` odśwież listę przed ponowieniem, żeby nie tworzyć kolejnej kopii.
+- `409 backup_budget_exceeded` gdy budżet koliduje z ochroną kopii, `507 insufficient_storage` przy zbyt małej ilości wolnego miejsca, `500 internal_error` przy innym błędzie operacji. Jeśli transfer ZIP przerwie się po wysłaniu nagłówków, połączenie zostanie zamknięte.
+
+Ręczne odtwarzanie i eksport na dowolną ścieżkę są dostępne przez CLI. [Instrukcje CLI, retencji i odtwarzania](../README.md#kopia-i-odtworzenie)

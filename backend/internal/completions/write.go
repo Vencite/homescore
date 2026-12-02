@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"homescore/internal/auth"
+	"homescore/internal/reminders"
 	"homescore/internal/scoring"
 	"homescore/internal/web"
 )
@@ -48,6 +49,7 @@ func (d *details) validate(today string) error {
 func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	var input struct {
 		details
+		Reminder     string `json:"reminder,omitempty"`
 		ConfirmEarly bool   `json:"confirm_early,omitempty"`
 		Key          string `json:"idempotency_key"`
 		Task         string `json:"task"`
@@ -59,6 +61,9 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if !web.Text(input.Key, 128) {
 		return nil, web.BadRequest("Brak identyfikatora zapisu.")
+	}
+	if input.Reminder != "" && !auth.AllowsScope(r, "reminders:write") {
+		return nil, web.Error{Status: 403, Message: "Token nie ma dostępu do przypomnień."}
 	}
 	confirmEarly := input.ConfirmEarly
 	input.ConfirmEarly = false
@@ -90,7 +95,15 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := input.details.validate(today); err != nil {
 		return nil, err
 	}
+	if input.Reminder != "" && (input.Task == "" || input.Date > today) {
+		return nil, web.Error{Status: 400, Reason: "reminder_actual_required", Message: "Przypomnienie wymaga rzeczywistego wykonania zadania."}
+	}
 	id = rand.Text()
+	if input.Reminder != "" {
+		if err := reminders.LinkCompletion(ctx, tx, input.Reminder, user, input.Task, id); err != nil {
+			return nil, err
+		}
+	}
 	const insert = `INSERT INTO completions (id,task,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note) `
 	var result sql.Result
 	if input.Task != "" {
@@ -131,6 +144,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if count == 0 {
 		return nil, web.Error{Status: 409, Message: "Zadanie, kategoria lub pomieszczenie jest niedostępne."}
 	}
+
 	if _, err = tx.ExecContext(ctx, "INSERT INTO completion_requests VALUES (?,?,?,?)", user, input.Key, hash[:], id); err != nil {
 		return nil, err
 	}

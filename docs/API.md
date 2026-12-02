@@ -17,6 +17,8 @@ Use the instance address, such as `https://homescore.example.test`, with the `/a
 | `completions:write` | Create, edit and delete your own completions |
 | `catalog:write` | Write tasks, categories and rooms, and delete categories subject to their rules |
 | `goals:write` | Set weekly goals |
+| `reminders:read` | Read reminders where the token actor is a participant |
+| `reminders:write` | Send and manage reminders as the token actor |
 | Session only | Tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
 
 ## Response format
@@ -131,6 +133,21 @@ The completion date defaults to the instance timezone, typically `Europe/Warsaw`
 | `GET /api/recommendations?minutes=15` | Session or `read`. Optional `minutes` of 5, 15 or 30. Omit for no limit | `[{"task":{"id":"t","name":"Okno"},"reasons":["brak historii"]}]`. Ranked by the server. A limit excludes tasks without estimates |
 
 The required idempotency key is a string up to 128 characters. After losing a response, retry with the same key and payload. Use a new key for each intentional entry. Reusing the key with a different payload returns 409. Repeating the original after deletion returns 404. After a user confirms a 422 warning, retry with the same key and `confirm_early:true`. This idempotency contract applies only to completion POSTs. Only eligible points count towards the goal. The secondary score excludes the selected historical category ID.
+
+## Household reminders
+
+Only the sender and recipient can see a reminder. A cookie session uses the normal actor guard. A token must explicitly opt in to each applicable scope. Existing tokens gain no reminder access.
+
+| Request | Access and input | Response and effect |
+| --- | --- | --- |
+| `GET /api/reminders` | Session or `reminders:read`. Optional `direction=received\|sent`, `status=pending\|history\|done\|dismissed\|cancelled` and zero-based `offset` | `{items, pending, more}` with at most 50 items, active first by deadline and newest first on ties. Pending counts the actor's entire active inbox. Advance offset by the page length |
+| `GET /api/reminders/{id}` | Participant session or `reminders:read` | Reminder with participant display-name snapshots, content, status, timestamps and optional linked completion. No email addresses |
+| `POST /api/reminders` | Session or `reminders:write`. Requires active `recipient`, `kind` and `idempotency_key`. Use `text` of up to 500 characters for `text` kind, or active `task` and optional `note` of up to 500 characters for `catalogue`. Both accept optional ISO date-only `due` | Created reminder. An identical retry with the same key returns the existing reminder. A different payload for that key returns 409. At most 30 new reminders per actor per minute |
+| `PATCH /api/reminders/{id}` | Sender session or sender token with `reminders:write`. Supply replacement content and deadline | Updated pending reminder. Recipient is immutable |
+| `POST /api/reminders/{id}/resolve` | Recipient session or recipient token with `reminders:write`. Body `{"outcome":"done"}` or `{"outcome":"dismissed"}` | Terminal reminder without a scoring entry |
+| `POST /api/reminders/{id}/cancel` | Sender session or sender token with `reminders:write`. No body | Terminal cancelled reminder |
+
+Inaccessible resources return 404. A transition on a terminal reminder returns 409. To resolve a catalogue reminder with points, submit its ID as optional `reminder` in the matching `POST /api/completions` request as the recipient. Tokens need both `reminders:write` and `completions:write`. The two writes commit together. Future dates return `reminder_actual_required` without changes. Correction retains the link. Deleting the linked completion reopens only that reminder, or cancels it if the recipient is inactive.
 
 ## curl examples
 

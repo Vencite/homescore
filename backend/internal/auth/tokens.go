@@ -47,7 +47,7 @@ func (s *Service) apiToken(w http.ResponseWriter, r *http.Request) (any, error) 
 	scopes := []string{"read"}
 	for _, scope := range input.Scopes {
 		switch scope {
-		case "read", "completions:write", "catalog:write", "goals:write":
+		case "read", "completions:write", "catalog:write", "goals:write", "reminders:read", "reminders:write":
 			if !slices.Contains(scopes, scope) {
 				scopes = append(scopes, scope)
 			}
@@ -113,11 +113,20 @@ func (s *Service) bearer(r *http.Request) (User, error) {
 	if required == "" || !slices.Contains(scopes, required) {
 		return User{}, web.Error{Status: 403, Message: "Token nie ma dostępu do tej operacji."}
 	}
+	user.tokenScopes = scopes
 	return user, nil
+}
+
+func AllowsScope(r *http.Request, scope string) bool {
+	return r.Header.Get("Authorization") == "" || slices.Contains(Current(r).tokenScopes, scope)
 }
 
 func tokenScope(pattern string) string {
 	switch pattern {
+	case "GET /api/reminders", "GET /api/reminders/{id}":
+		return "reminders:read"
+	case "POST /api/reminders", "PATCH /api/reminders/{id}", "POST /api/reminders/{id}/resolve", "POST /api/reminders/{id}/cancel":
+		return "reminders:write"
 	case "GET /api/session", "GET /api/tasks", "GET /api/tasks/{id}", "GET /api/categories", "GET /api/categories/{id}",
 		"GET /api/rooms", "GET /api/rooms/{id}", "GET /api/recommendations", "GET /api/scores", "GET /api/weekly-goals/{week}",
 		"GET /api/completions", "GET /api/completions/{id}":

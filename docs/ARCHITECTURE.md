@@ -20,6 +20,17 @@ preferences or the boundary between the UI, API and host.
   feature workflows in `features` and calls the same REST API that
   integrations use.
 
+## Household reminders
+
+Reminders live in their own tables and retain participant names and catalogue
+labels as snapshots. Only participants can access them. A recipient can resolve
+a reminder without a scoring entry. A catalogue completion can resolve a
+pending reminder for its own actor and task in the same transaction. Completion
+correction retains the link. A deletion trigger reopens the linked reminder or
+cancels it when its recipient is inactive. Deactivating a member cancels their
+pending incoming reminders in the same transaction. The database backup
+includes reminder records, links and idempotency keys.
+
 ## Completions and scoring weeks
 
 A completion has an execution date and a Monday-based accounting week.

@@ -23,6 +23,7 @@ import (
 	"homescore/internal/database"
 	"homescore/internal/maintenance"
 	"homescore/internal/recommendations"
+	"homescore/internal/reminders"
 	"homescore/internal/scoring"
 	"homescore/internal/tasks"
 	"homescore/internal/updater"
@@ -207,6 +208,7 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	updater.API{Directory: updater.Mount, Version: version, Commit: buildCommit}.Register(mux, session)
 	catalog := tasks.Service{DB: db, Location: location}
 	catalog.Register(mux, session.Require)
+	reminders.Service{DB: db}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
 	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)

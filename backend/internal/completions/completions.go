@@ -3,6 +3,7 @@ package completions
 import (
 	"database/sql"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ type Service struct {
 
 func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/completions", require(s.list))
+	mux.Handle("GET /api/statistics", require(s.statistics))
 	mux.Handle("GET /api/completions/{id}", require(s.detail))
 	mux.Handle("POST /api/completions", require(s.create))
 	mux.Handle("PATCH /api/completions/{id}", require(s.correct))
@@ -72,7 +74,39 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 			args = append(args, filter.value)
 		}
 	}
-	return web.List(s.DB.QueryContext(r.Context(), logProjection(r)+where+" ORDER BY l.completed_at DESC,l.created DESC,l.rowid DESC", args...))
+	limit := 0
+	if raw := query.Get("limit"); raw != "" {
+		var err error
+		limit, err = strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > 100 {
+			return nil, web.BadRequest("Limit musi mieścić się w zakresie od 1 do 100.")
+		}
+	}
+	if before := query.Get("before"); before != "" {
+		if limit == 0 || len(before) > 160 {
+			return nil, web.BadRequest("Nieprawidłowy kursor historii.")
+		}
+		var anchor struct {
+			day, created string
+			rowID        int64
+		}
+		err := s.DB.QueryRowContext(r.Context(), "SELECT completed_at, created, rowid FROM completions WHERE id=?", before).
+			Scan(&anchor.day, &anchor.created, &anchor.rowID)
+		if err == sql.ErrNoRows {
+			return nil, web.BadRequest("Wpis wskazany przez kursor historii już nie istnieje.")
+		}
+		if err != nil {
+			return nil, err
+		}
+		where += " AND (l.completed_at, l.created, l.rowid) < (?, ?, ?)"
+		args = append(args, anchor.day, anchor.created, anchor.rowID)
+	}
+	statement := logProjection(r) + where + " ORDER BY l.completed_at DESC,l.created DESC,l.rowid DESC"
+	if limit > 0 {
+		statement += " LIMIT ?"
+		args = append(args, limit)
+	}
+	return web.List(s.DB.QueryContext(r.Context(), statement, args...))
 }
 
 func (s Service) detail(_ http.ResponseWriter, r *http.Request) (any, error) {

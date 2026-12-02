@@ -309,3 +309,72 @@ docker compose up -d homescore
 ```
 
 The command reads the new password with terminal echo disabled and revokes the owner's sessions, API tokens and pending reset links.
+
+### Upgrade the host updater binary
+
+Application auto-update preference and **Check now** continue to cover
+the application image. The host binary requires explicit root activation.
+Automatic root replacement stays disabled. The original v0.2.0 worker
+cannot verify signatures or pause for a replacement. A privileged,
+isolated activation and power-loss rehearsal is required before unattended
+activation can be supported.
+
+The distribution build reports an updater version independently of the
+application release tag and commit. Signed host metadata declares the
+minimum updater version, minimum application version, host protocol,
+state format, platform and binary digest. Legacy application manifests
+are unchanged. The installer refuses a missing or untrusted signature,
+an incompatible format, and the same or an older updater version.
+
+Obtain the release maintainer's Ed25519 public key and fingerprint through
+an independently authenticated channel. Confirm the fingerprint with the
+maintainer and install the public key as
+`/etc/homescore-updater-trust.pem`, owned by root with mode 0644. The
+private key stays outside GitHub, CI, application containers and deployed
+hosts. Rotation requires an independent verification and a deliberate
+root-side key replacement. Revoke a compromised key by removing its
+trust file on each host. There is no remote revocation or key rotation.
+A compromised signing key remains trusted until the operator revokes it.
+
+Confirm that the application update status is idle and the updater inbox
+is empty. Stop the timer and service, then use a verified installer for
+the signed release. Include `--legacy-updater` only when bootstrapping
+the original updater, which has no independent version switch.
+
+```bash
+sudo systemctl stop homescore-updater.timer homescore-updater.service
+sudo bash ./install.sh --version "$version" --upgrade-updater --legacy-updater
+```
+
+The installer locks out the worker and refuses an active application
+transaction. It records the previous executable and activation marker in
+`/var/lib/homescore-updater/host-activation`, then replaces the binary
+atomically. The candidate cannot process application requests while the
+marker exists. The installer verifies the systemd process, version, fresh
+heartbeat, application readiness, original image and mounts before
+committing activation. On a failed start it restores the prior executable
+and checks its heartbeat. The application Compose files, volumes and
+update settings remain in place.
+
+After interruption, stop the updater service and timer again and rerun
+the same verified installer. An offline recovery can run the previously
+authenticated helper directly as root. The following example uses project
+`homescore` and requires an existing pending marker.
+
+```bash
+sudo bash /var/lib/homescore-updater/host-activation/tools/activate-updater.sh / homescore false
+```
+An existing pending activation restores the
+previous binary before any subsequent upgrade. Keep the staging directory
+and inspect `journalctl -u homescore-updater.service` if recovery cannot
+restart the previous service. Do not remove the marker to bypass a
+failed recovery. After a successful activation the installer restarts the
+timer if it is enabled.
+
+For a signed host release, retain the workflow's verified draft with
+`retain_draft=true`. Fetch its assets on the trusted signing host, confirm
+the release commit and binary identities, and run
+`bash ops/sign-updater.sh ASSET_DIR UPDATER_VERSION MIN_UPDATER_VERSION PRIVATE_KEY`.
+Upload the resulting `homescore-updater.json` and
+`homescore-updater.json.sig` to that draft and verify both again using
+the trusted public key before the owner's separate publication decision.

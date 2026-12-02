@@ -55,7 +55,7 @@ type host struct {
 	reported error
 }
 
-func Run(ctx context.Context, root, project string) error {
+func Run(ctx context.Context, root, project, version string) error {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" || os.Geteuid() != 0 || !projectPattern.MatchString(project) || !filepath.IsAbs(root) {
 		return errors.New("updater wymaga Linux amd64, lokalnego Dockera i poprawnej nazwy projektu")
 	}
@@ -78,6 +78,13 @@ func Run(ctx context.Context, root, project string) error {
 		return err
 	}
 	if err := read(filepath.Join(root, "backoff.json"), &h.backoff); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	// Activation compares this private startup record against the new process.
+	// Keep it out of the application-readable status schema.
+	if err := write(filepath.Join(root, "worker-start.json"), 0600, false, map[string]any{
+		"version": version, "protocol": Protocol, "pid": os.Getpid(),
+	}); err != nil {
 		return err
 	}
 	ticker := time.NewTicker(3 * time.Second)
@@ -104,6 +111,15 @@ func Run(ctx context.Context, root, project string) error {
 	}()
 	defer func() { <-done }()
 	for ctx.Err() == nil {
+		// During binary activation the candidate may prove startup and keep a heartbeat.
+		// Only the host operator can commit or abort the pending replacement.
+		if _, err := os.Lstat(filepath.Join(root, "host-activation", "pending.json")); !errors.Is(err, os.ErrNotExist) {
+			select {
+			case <-ctx.Done():
+			case <-ticker.C:
+			}
+			continue
+		}
 		if err := h.tick(ctx); err != nil && (h.reported == nil || h.reported.Error() != err.Error()) {
 			slog.Error("Updater HomeScore", "error", err)
 			h.reported = err

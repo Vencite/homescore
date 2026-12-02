@@ -12,6 +12,10 @@ on:
         description: Publish a stable release (off rehearses with an isolated OCI tag)
         type: boolean
         default: false
+      retain_draft:
+        description: Keep verified assets in a draft for offline updater signing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -99,6 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          RETAIN_DRAFT: ${{ inputs.retain_draft }}
         run: |
           set -euo pipefail
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
@@ -119,4 +124,4 @@ jobs:
             ' "$RUNNER_TEMP/homescore-draft-assets.json" >/dev/null
           done
           (cd "$fetched" && sha256sum --strict -c SHA256SUMS)
-          gh release edit "$VERSION" --draft=false --latest
+          if [[ $RETAIN_DRAFT != true ]]; then gh release edit "$VERSION" --draft=false --latest; fi

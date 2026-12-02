@@ -63,3 +63,25 @@ The server enforces session roles, ownership and explicitly allowed
 backup and update routes require an owner session. The application queues
 update requests. The [privileged host updater](OPERATIONS.md#host-updates-and-releases) owns Docker and
 revalidates each target before changing images.
+
+## Host updater trust boundary
+
+The privileged worker owns the frozen Compose configuration and Docker
+socket. Application requests can select only operations in the existing
+host protocol. The shared inbox grants no authority over the root binary,
+activation files, unit or key. Application releases still use their
+existing public OCI manifest and SHA-256 integrity checks.
+
+Host binary replacement is an explicit root operation. An independently
+provisioned Ed25519 trust anchor authenticates release metadata that binds
+the executable digest, version, host protocol, state format, platform and activation helper digests.
+A compromised GitHub account can withhold signed files and make them
+unavailable. Possession of that account alone does not grant signing
+authority for an installed host. Compromise of the signing key or the
+host's root filesystem is outside that protection. Root operators verify
+installer and helper sources separately and manage key revocation locally.
+Root activation waits for a stopped worker and an idle application
+transaction, retains the previous binary, and gates processing while a
+replacement is pending. Activation leaves application state and units in
+place. The current bootstrap requires an operator, including after a
+host restart interrupts activation.

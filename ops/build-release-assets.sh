@@ -8,10 +8,12 @@ out=$(realpath -m -- "$4")
 mkdir -p -- "$out"
 bash ops/release-manifest.sh "$version" "$commit" "$digest" > "$out/homescore-release.json"
 install -m 0755 ops/install.sh "$out/install.sh"
-tar -C ops -czf "$out/homescore-install-support.tar.gz" install-updater.sh homescore-updater.service homescore-updater.timer tailscale-serve.sh
+tar -C ops -czf "$out/homescore-install-support.tar.gz" install-updater.sh homescore-updater.service homescore-updater.timer tailscale-serve.sh updater-signature.sh activate-updater.sh
+updater_version=$(<ops/updater-version)
 (cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-    -ldflags "-X main.version=$version -X main.commit=$commit" -o "$out/homescore-updater-linux-amd64" ./cmd/homescore-updater)
+    -ldflags "-X main.version=$version -X main.commit=$commit -X main.updaterVersion=$updater_version" -o "$out/homescore-updater-linux-amd64" ./cmd/homescore-updater)
 [[ $("$out/homescore-updater-linux-amd64" --version) == "$version $commit" ]]
+[[ $("$out/homescore-updater-linux-amd64" --updater-version) == "$updater_version" ]]
 bash -n "$out/install.sh"
 (
   cd -- "$out"

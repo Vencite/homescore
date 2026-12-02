@@ -12,6 +12,8 @@ Usage: sudo bash install.sh --version vX.Y.Z [OPTIONS]
   --timezone ZONE        IANA timezone for fresh installations (default Europe/Warsaw)
   --auto on|off          Automatic installation for fresh installs (default off)
   --https                Use secure cookies for HTTPS clients on a fresh install
+  --upgrade-updater      Activate a signed updater on an existing managed installation
+  --legacy-updater       Explicitly identify an original v0.2.0 updater for bootstrap
   --adopt                Attach to an existing running HomeScore Compose service
   --tailscale NAME       Configure a named Tailscale Service on request
   --yes                  Non-interactive confirmation
@@ -21,10 +23,12 @@ HELP
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 invalid() { printf '%s\n' "$*" >&2; usage >&2; exit 2; }
 version='' directory=/srv/homescore project=homescore port=8080 timezone=Europe/Warsaw auto=off secure=false
-adopt=false yes=false serve='' fresh_options=false project_given=false
+adopt=false upgrade=false legacy=false yes=false serve='' fresh_options=false project_given=false
 while (($#)); do
   case $1 in
     --help|-h) usage; exit 0 ;;
+    --legacy-updater) legacy=true; shift ;;
+    --upgrade-updater) upgrade=true; shift ;;
     --adopt) adopt=true; shift ;;
     --https) secure=true; fresh_options=true; shift ;;
     --yes) yes=true; shift ;;
@@ -49,6 +53,10 @@ if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then invalid 'Port mu
 [[ $timezone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f /usr/share/zoneinfo/$timezone ]] || invalid 'Choose an installed IANA timezone.'
 [[ $auto == on || $auto == off ]] || invalid '--auto must be on or off.'
 [[ -z $serve || $serve =~ ^[a-z][a-z0-9-]{0,61}[a-z0-9]$ || $serve =~ ^[a-z]$ ]] || invalid 'Use a valid Tailscale Service name without the svc: prefix.'
+[[ $legacy == false || $upgrade == true ]] || invalid '--legacy-updater requires --upgrade-updater.'
+if [[ $upgrade == true && ( $adopt == true || $fresh_options == true || -n $serve ) ]]; then
+  invalid 'Host updater activation is a separate operation.'
+fi
 [[ $adopt == false || $fresh_options == false ]] || invalid 'An adoption preserves the port, timezone, cookies and update preference.'
 
 [[ $EUID == 0 ]] || fail 'Review the installer and run it with sudo.'
@@ -145,12 +153,47 @@ digest=$(jq -er --arg v "$version" --arg s "$commit" '
   .digest | select(test("^sha256:[a-f0-9]{64}$"))' "$tmp/homescore-release.json") || fail 'Unsupported or inconsistent release manifest.'
 ref=ghcr.io/vencite/homescore@$digest
 mkdir "$tmp/support"
-for name in install-updater.sh homescore-updater.service homescore-updater.timer tailscale-serve.sh; do
+support=(install-updater.sh homescore-updater.service homescore-updater.timer tailscale-serve.sh)
+if [[ $upgrade == true ]]; then support+=(updater-signature.sh activate-updater.sh); fi
+for name in "${support[@]}"; do
   tar -xOzf "$tmp/homescore-install-support.tar.gz" "$name" > "$tmp/support/$name"
   [[ -s $tmp/support/$name ]] || fail "Missing installer support file $name."
 done
 
 chmod 0755 "$tmp/homescore-updater-linux-amd64"
+if [[ $upgrade == true ]]; then
+  [[ -f $state/image.json ]] || fail 'The app must already be managed by the host updater.'
+  activation=$state/host-activation
+  tools=$activation/tools
+  if [[ ! -f $activation/pending.json ]]; then
+    command -v openssl >/dev/null || fail 'OpenSSL with Ed25519 support is required.'
+    key=/etc/homescore-updater-trust.pem
+    [[ -f $key && ! -L $key && $(stat -c '%u:%a' -- "$key") =~ ^0:(400|444|600|644)$ ]] ||
+      fail 'Provision the independently verified Ed25519 public key first.'
+    for asset in homescore-updater.json homescore-updater.json.sig; do
+      download "$repo/releases/download/$version/$asset" "$tmp/$asset" || fail "Could not download $asset."
+      verify_asset "$asset" "$tmp/$asset"
+    done
+    signed=$tmp/homescore-updater.json
+    [[ $(stat -c %s -- "$signed") -le 16384 && $(stat -c %s -- "$signed.sig") == 64 ]] ||
+      fail 'Invalid host signature or metadata size.'
+    openssl pkey -pubin -in "$key" -text -noout | grep -Fxq 'ED25519 Public-Key:' ||
+      fail 'Expected an Ed25519 trust anchor.'
+    openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$signed" -sigfile "$signed.sig" >/dev/null ||
+      fail 'The signature on the host release is untrusted.'
+    [[ $(jq -er .release "$signed") == "$version" && $(jq -er .commit "$signed") == "$commit" ]] ||
+      fail 'Signed updater metadata refers to another release.'
+    for item in activate-updater.sh:activationSha256 updater-signature.sh:verifierSha256; do
+      name=${item%:*}
+      [[ $(sha256sum -- "$tmp/support/$name" | cut -d ' ' -f1) == "$(jq -er --arg key "${item#*:}" '.[$key]' "$signed")" ]] ||
+        fail 'The host helper does not match the signed release.'
+    done
+    install -d -o 0 -g 0 -m 0700 "$activation" "$tools"
+    install -o 0 -g 0 -m 0700 "$tmp/support/activate-updater.sh" "$tmp/support/updater-signature.sh" "$tools/"
+  fi
+  bash "$tools/activate-updater.sh" "$tmp" "$project" "$legacy"
+  exit
+fi
 [[ $("$tmp/homescore-updater-linux-amd64" --version) == "$version $commit" ]] || fail 'Updater binary reports a different release identity.'
 
 if [[ ! -f $state/image.json && ! -d $state/attach && $adopt == false ]]; then

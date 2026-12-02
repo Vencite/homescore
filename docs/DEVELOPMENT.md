@@ -57,3 +57,7 @@ GHCR verification of the exact release SHA.
 checks, validates the Compose configuration and build context, builds the
 deployment image, and exercises upgrade and rollback. Report which checks
 ran locally and which ran in CI.
+
+Run `bash ops/test-install.sh` for installer argument, artifact failure, port,
+transaction and Tailscale checks against synthetic command fixtures. This
+does not install systemd services or build release assets.

@@ -31,7 +31,9 @@ Install Docker with Compose v2. HomeScore publishes a public
 linux/amd64 image at `ghcr.io/vencite/homescore` — no account or
 token is needed to pull it.
 
-Run the stable release:
+For Linux amd64 with systemd, use the [verified release installer](docs/OPERATIONS.md#install-from-an-official-release) to set up backups and the host updater.
+
+For image-only installations, use Compose:
 
 ```bash
 mkdir homescore && cd homescore

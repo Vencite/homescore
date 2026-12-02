@@ -1,4 +1,5 @@
 name: Release
+run-name: ${{ inputs.publish && 'Publish' || 'Rehearse' }} ${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -21,10 +22,14 @@ concurrency:
 
 jobs:
   verify:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ inputs.version }}
+      PUBLISH: ${{ inputs.publish }}
     steps:
       - name: Verify dispatch and unused tag
         run: |
@@ -39,6 +44,11 @@ jobs:
             exit 1
           fi
           [[ -z $(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\") | .id") ]]
+          if [[ $PUBLISH == true ]]; then
+            gh run list --workflow release.yml --branch main --commit "$GITHUB_SHA" --status success               --json displayTitle,headSha --limit 50 |
+              jq -e --arg title "Rehearse $VERSION" --arg sha "$GITHUB_SHA" 'any(.[]; .displayTitle==$title and .headSha==$sha)' >/dev/null ||
+              { echo 'A successful rehearsal for this tag and exact commit is required.' >&2; exit 1; }
+          fi
 
   ci:
     needs: verify
@@ -66,7 +76,6 @@ jobs:
         run: bash ops/publish-image.sh
 
   stable:
-    if: inputs.publish
     needs: image
     runs-on: ubuntu-latest
     permissions:
@@ -76,17 +85,38 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Publish stable release with verified manifest
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Prepare and verify assets for the exact release commit
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: bash ops/build-release-assets.sh "$VERSION" "$GITHUB_SHA" "$DIGEST" "$RUNNER_TEMP/homescore-assets"
+      - name: Verify the draft assets and publish
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-          DIGEST: ${{ needs.image.outputs.digest }}
         run: |
           set -euo pipefail
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]]
-          bash ops/release-manifest.sh "$VERSION" "$GITHUB_SHA" "$DIGEST" > "$RUNNER_TEMP/homescore-release.json"
+          assets="$RUNNER_TEMP/homescore-assets"
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
-          gh release create "$VERSION" "$RUNNER_TEMP/homescore-release.json" --verify-tag --draft --title "$VERSION" --generate-notes
-          gh release view "$VERSION" --json assets --jq '.assets[].name' | grep -Fx homescore-release.json
+          gh release create "$VERSION" "$assets/"* --verify-tag --draft --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\" and .draft) | .id")
+          [[ $release_id =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" > "$RUNNER_TEMP/homescore-draft-assets.json"
+          fetched=$(mktemp -d)
+          gh release download "$VERSION" --pattern '*' --dir "$fetched"
+          for file in "$assets/"*; do
+            cmp -- "$file" "$fetched/${file##*/}"
+            sha=$(sha256sum -- "$file" | cut -d ' ' -f1)
+            jq -e --arg file "${file##*/}" --arg sha "sha256:$sha" '
+              [.[] | select(.name==$file and .state=="uploaded" and .digest==$sha)] | length==1
+            ' "$RUNNER_TEMP/homescore-draft-assets.json" >/dev/null
+          done
+          (cd "$fetched" && sha256sum --strict -c SHA256SUMS)
           gh release edit "$VERSION" --draft=false --latest

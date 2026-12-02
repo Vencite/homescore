@@ -96,6 +96,101 @@ The older command `homescore backup DESTINATION` still exports a consistent and 
 
 A released installation uses a public Linux amd64 image pinned as `ghcr.io/vencite/homescore@sha256:…`. The updater runs as a systemd service on a host with local Docker Engine and Compose v2. The backend runs as UID/GID 65532. Docker access is equivalent to root access, so root owns the trusted updater, units and frozen Compose configuration. The app has two updater mounts, one for read-only status and one for the request queue. The host code defines paths, the repository and Docker arguments. Limit host updater logs separately.
 
+### Install from an official release
+
+Use Linux amd64 with rootful Docker Engine on `/var/run/docker.sock`,
+Compose v2 and systemd. The installer also needs Bash, `curl`, `jq`,
+`tar`, `sha256sum`, `flock`, and `ss` (from `iproute2` on Debian).
+Debian LXC must already run Docker and systemd. Use an official stable
+release that lists all installer assets. Earlier image-only releases still
+use the [Compose quick start](../README.md#quick-start).
+
+In a private working directory, set `version` to an exact tag from
+[HomeScore Releases](https://github.com/Vencite/homescore/releases).
+Download and verify the script as your regular user before reading and
+executing it as root.
+
+```bash
+read -r -p 'Official stable tag: ' version
+[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+repo=https://github.com/Vencite/homescore
+curl -qfsSL --proto '=https' --proto-redir '=https' "$repo/releases/download/$version/install.sh" -o install.sh &&
+  expected=$(curl -qfsS --proto '=https' "https://api.github.com/repos/Vencite/homescore/releases/tags/$version" |
+    jq -er --arg tag "$version" 'select(.tag_name==$tag and .draft==false and .prerelease==false) |
+      [.assets[] | select(.name=="install.sh" and .state=="uploaded") | .digest] |
+      select(length==1) | .[0] | select(test("^sha256:[a-f0-9]{64}$")) | ltrimstr("sha256:")') &&
+  printf '%s  install.sh
+' "$expected" | sha256sum --strict -c -
+```
+
+Continue only after `install.sh: OK`. Review the downloaded source,
+then run `sudo bash ./install.sh --version "$version"`. Add `--yes`
+for automation. The default listens on `127.0.0.1:8080`, installs to
+`/srv/homescore`, uses project `homescore` and timezone `Europe/Warsaw`,
+and leaves automatic installation off. Automatic checks and backups are
+available. Set `--directory`, `--project`, `--port`, `--timezone`
+or `--auto on` on a fresh install. Exit codes are 0 for success, 1 for
+an operational failure and 2 for invalid usage. Create the first household
+account yourself in a browser.
+
+Use `--https` when putting a new installation behind an HTTPS reverse
+proxy. Secure cookies require clients to reach it over HTTPS. Local HTTP
+setup is available on installations without that flag. To use a preinstalled,
+authenticated Tailscale client, add `--https --tailscale SERVICE` for fresh
+installation or `--tailscale SERVICE` for an existing HTTPS configuration.
+The installer targets the named Tailscale Service and reports if its host
+still needs approval. An existing service configuration is preserved.
+[Tailscale Services](https://tailscale.com/docs/features/tailscale-services)
+
+GitHub release metadata obtained over HTTPS is the trust anchor for this
+installation. SHA-256 checks detect corruption and inconsistency. A
+compromised repository or release publisher can replace artifacts and their
+checksums together. The installer also checks the release tag commit, OCI
+digest, Linux amd64 platform, source and build labels, and updater binary
+identity. A reviewed official release has five assets, `install.sh`,
+`homescore-updater-linux-amd64`, `homescore-install-support.tar.gz`,
+`homescore-release.json`, and `SHA256SUMS`.
+
+### Adopt an existing SQLite deployment
+
+Start from the currently running v0.2.0 or later Compose deployment. Save
+a separate verified backup and review the original Compose file and its
+environment. The directory, Compose file and `.env` must be root-owned and
+protected against writes by other users. Run the verified installer:
+
+```bash
+sudo bash ./install.sh --version "$version" --adopt --directory /srv/homescore
+```
+
+The installer detects the running project from its Compose labels. Supply
+`--project` if needed. The supported layout is one HomeScore service in one
+Compose file, with a named data volume and a separate named backup volume or
+bind. Both standard Compose filenames work. The original configuration and
+environment must match the running service. The installer keeps the active
+image, mounts, ports, network and environment, creates a verified pinned
+backup, and attaches the existing updater. Reruns preserve managed
+settings. Use the existing reverse proxy address. PostgreSQL and PocketBase
+layouts are outside this SQLite adoption path.
+
+For an interrupted new installation, retry the same verified installer with
+the original version, directory, project and options. For an interrupted
+attachment, the root-only `/var/lib/homescore-updater/attach/` retains the
+pinned image, frozen Compose config and backup reference. Retry once the
+reported fault is resolved. If you need the original service first, stop the
+updater after confirming there is no update transaction, then start the
+original Compose configuration with the exact image from `attach/image.json`
+as an override. For example, with `compose.yaml` and project `homescore`:
+
+```bash
+sudo docker compose --project-directory /srv/homescore -p homescore \
+  -f /srv/homescore/compose.yaml -f /var/lib/homescore-updater/attach/image.json \
+  up -d --no-deps --no-build --pull never homescore
+```
+
+Keep the backup and both volume IDs. Any restore of SQLite is
+a separate recovery operation. Use the source-build procedure below only for
+trusted source deployments.
+
 ### One-time migration from `build: .`
 
 The host needs Linux amd64, rootful Docker at `/var/run/docker.sock`, Compose v2, systemd and `jq`. Use the current Compose directory and the **same project name** shown by `docker compose ls`. The running container must support verified backups. Save a separate ZIP and configuration on trusted storage before installation. For a customized Compose installation, check the port, timezone, environment and mount IDs first. The installer supports one instance with a named `/data` volume and a separate named volume or directory for `/backups`.
@@ -147,7 +242,7 @@ Keep default workflow permissions read-only in **Settings → Actions → Genera
 
 The host reads public GitHub Releases and pulls from GHCR without credentials. The current updater ignores legacy `github-token`, `ghcr-user` and `ghcr-token` files. Revoke those tokens and remove the corresponding files if they were configured.
 
-Review changes, dependencies and workflows on main, choose the new version and specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The v0.2.0 minimum is `v0.2.0`: the published v0.1.0 tree is the legacy PocketBase application and is not an upgrade source, so keep its volumes and import that data separately. Supported 0.2.0-development builds of the Go and SQLite application count as compatible. The workflow requires the current main SHA, an unused version and passing CI for that SHA.
+Review changes, dependencies and workflows on main, choose the new version and specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The v0.2.0 minimum is `v0.2.0`: the published v0.1.0 tree is the legacy PocketBase application and is not an upgrade source, so keep its volumes and import that data separately. Supported 0.2.0-development builds of the Go and SQLite application count as compatible. The workflow requires the current main SHA, an unused version and passing CI for that SHA. Publication also requires a successful rehearsal for the same tag and SHA.
 
 ```bash
 # Rehearse CI and public GHCR with the non-production rehearsal-* image tag
@@ -158,7 +253,7 @@ gh run list --workflow release.yml
 gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=true
 ```
 
-A rehearsal creates neither a Git tag nor a GitHub Release. Publication pushes the image, builds the manifest locally, tags the verified commit, prepares a release draft with notes and publishes it after confirming the attachment. The updater skips drafts and prereleases. Actions uses `GITHUB_TOKEN` and synthetic data. Production SQLite, ZIPs, logs, keys and tokens stay on the host.
+A rehearsal creates neither a Git tag nor a GitHub Release. Both modes prepare and verify all release assets at the exact SHA. Publication pushes the image, tags the verified commit and downloads the draft assets for byte-for-byte and checksum verification. The recorded GitHub asset digests must match before the workflow makes the release public. The updater skips drafts and prereleases. Actions uses `GITHUB_TOKEN` and synthetic data. Production SQLite, ZIPs, logs, keys and tokens stay on the host.
 
 #### Manual release recovery commands
 
@@ -182,11 +277,14 @@ anonymous=$(mktemp -d)
 printf '{"auths":{"ghcr.io":{}}}\n' > "$anonymous/config.json"
 docker --config "$anonymous" pull --platform linux/amd64 "$image@$digest"
 docker run --rm "$image@$digest" version
-bash ops/release-manifest.sh "$version" "$commit" "$digest" > /tmp/homescore-release.json
-jq . /tmp/homescore-release.json
+assets=$(mktemp -d)
+bash ops/build-release-assets.sh "$version" "$commit" "$digest" "$assets"
 gh api repos/Vencite/homescore/git/refs -f ref="refs/tags/$version" -f sha="$commit"
-gh release create "$version" /tmp/homescore-release.json --draft --verify-tag --generate-notes
-gh release view "$version" --json isDraft,assets,tagName
+gh release create "$version" "$assets/"* --draft --verify-tag --target "$commit" --generate-notes
+fetched=$(mktemp -d)
+gh release download "$version" --pattern '*' --dir "$fetched"
+for file in "$assets/"*; do cmp -- "$file" "$fetched/${file##*/}" || exit 1; done
+(cd "$fetched" && sha256sum --strict -c SHA256SUMS) || exit 1
 gh release edit "$version" --draft=false --latest
 ```
 

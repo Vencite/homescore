@@ -40,7 +40,7 @@ mkdir homescore && cd homescore
 cat > compose.yaml <<'YAML'
 services:
   homescore:
-    image: ghcr.io/vencite/homescore:v0.2.0
+    image: ghcr.io/vencite/homescore:v0.2.1
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

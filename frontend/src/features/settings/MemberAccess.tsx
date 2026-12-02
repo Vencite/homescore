@@ -1,5 +1,8 @@
+import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { AnchoredPopover } from '../../components/ui/AnchoredPopover'
 import { Dialog } from '../../components/ui/Dialog'
 import { UserAvatar } from '../../components/UserAvatar'
 import type { AuthUser } from '../../lib/homescore'
@@ -11,13 +14,14 @@ import { useHouseholdMembers } from '../../lib/taskLogs'
 export function MemberAccess({
   user,
   onSession,
-  addForm,
+  onAdd,
 }: {
   user: AuthUser
   onSession: () => Promise<void>
-  addForm: React.ReactNode
+  onAdd: () => void
 }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const members = useHouseholdMembers('home')
   const cache = useQueryClient()
   const [action, setAction] = useState<{
@@ -27,7 +31,6 @@ export function MemberAccess({
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   function open(target: AuthUser, mode: 'password' | 'remove' | 'avatar' | 'profile') {
     setError('')
     setDirty(false)
@@ -54,13 +57,13 @@ export function MemberAccess({
       }
       await cache.invalidateQueries({ queryKey: ['taskLogs'] })
       setAction(null)
-      setNotice(
+      void cache.invalidateQueries({ queryKey: ['statistics'] })
+      notify({ text:
         action.mode === 'remove'
           ? t('members.removed')
           : action.mode === 'password'
             ? t('members.passwordChanged')
-            : t('members.profileSaved'),
-      )
+            : t('members.profileSaved') })
       if (action.target.id === user.id) await onSession()
     } catch (err) {
       setError(errorMessage(err, t('members.saveFailed')))
@@ -70,6 +73,7 @@ export function MemberAccess({
   }
   return (
     <section className="card settings-page">
+      {user.role === 'owner' && <div><button className="primary-button" onClick={onAdd}>{t('members.add')}</button></div>}
       {members.isError && <p role="alert">{t('members.loadFailed')}</p>}
       {members.data?.map((m) => {
         const target = m.expand?.user
@@ -85,34 +89,23 @@ export function MemberAccess({
                 </small>
               </div>
             </div>
-            {(user.role === 'owner' || target.id === user.id) && (
-              <details>
-                <summary>{target.id === user.id ? t('members.myAccount') : t('members.manage')}</summary>
-                <div className="ref-links">
-                  {target.id === user.id ? (
-                    <button onClick={() => open(target, 'profile')}>{t('members.edit')}</button>
-                  ) : (
-                    <button onClick={() => open(target, 'avatar')}>{t('members.avatar')}</button>
+            <div className="task-actions">
+              {target.id === user.id && <button onClick={() => open(target, 'profile')}>{t('members.edit')}</button>}
+              {user.role === 'owner' && (
+                <AnchoredPopover trigger={<MoreHorizontal />} label={t('members.manage')} iconOnly>
+                  {(close) => (
+                    <>
+                      {target.id !== user.id && <button onClick={() => { close(); open(target, 'avatar') }}>{t('members.avatar')}</button>}
+                      <button onClick={() => { close(); open(target, 'password') }}>{t('members.setPassword')}</button>
+                      {m.role !== 'owner' && <button onClick={() => { close(); open(target, 'remove') }}>{t('members.remove')}</button>}
+                    </>
                   )}
-                  {user.role === 'owner' && (
-                    <button onClick={() => open(target, 'password')}>{t('members.setPassword')}</button>
-                  )}
-                  {user.role === 'owner' && m.role !== 'owner' && (
-                    <button onClick={() => open(target, 'remove')}>{t('members.remove')}</button>
-                  )}
-                </div>
-              </details>
-            )}
+                </AnchoredPopover>
+              )}
+            </div>
           </div>
         )
       })}
-      {user.role === 'owner' && members.isSuccess && (
-        <details>
-          <summary>{t('members.add')}</summary>
-          {addForm}
-        </details>
-      )}
-      {notice && <p role="status">{notice}</p>}
       {action && (
         <Dialog
           title={

@@ -1,6 +1,8 @@
+import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { DoorOpen, ListChecks, Pencil, Plus, Power } from 'lucide-react'
+import { DoorOpen, ListChecks, MoreHorizontal, Pencil, Plus } from 'lucide-react'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { RoomIcon } from '../components/RoomIcon'
 import { useRoomsAll, useUpdateRoom, type Room } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
@@ -11,6 +13,7 @@ type RoomsManagerProps = {
 
 export function RoomsManager({ householdId }: RoomsManagerProps) {
   const { t } = useTranslation()
+  const notify = useToast()
   const roomsQuery = useRoomsAll(householdId)
   const updateMutation = useUpdateRoom(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -34,17 +37,20 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
   }
 
   const handleToggle = (room: Room) => {
-    updateMutation.mutate({ roomId: room.id, patch: { is_active: !room.is_active } })
+    updateMutation.mutate({ roomId: room.id, patch: { is_active: !room.is_active } }, {
+      onSuccess: () => notify({ text: t('catalog.roomSaved') }),
+      onError: () => notify({ text: t('catalog.saveFailed'), variant: 'error' }),
+    })
   }
 
   return (
     <div className="task-catalog">
-      <div className="catalog-toolbar">
+      {(rooms.length > 0 || !roomsQuery.isSuccess) && <div className="catalog-toolbar">
         <button className="primary-button catalog-add" type="button" onClick={openCreate}>
           <Plus aria-hidden="true" />
           <span>{t('catalog.addRoom')}</span>
         </button>
-      </div>
+      </div>}
 
       {roomsQuery.isLoading ? (
         <p className="catalog-status">{t('catalog.loadingRooms')}</p>
@@ -88,15 +94,11 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                 >
                   <Pencil aria-hidden="true" /> {' ' + t('common.edit')}
                 </button>
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={room.is_active ? t('catalog.disableRoom') : t('catalog.enableRoom')}
-                  disabled={updateMutation.isPending}
-                  onClick={() => handleToggle(room)}
-                >
-                  <Power aria-hidden="true" /> {room.is_active ? t('common.disable') : t('common.enable')}
-                </button>
+                <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: room.name })} iconOnly>
+                  {(close) => <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>
+                    {room.is_active ? t('common.disable') : t('common.enable')}
+                  </button>}
+                </AnchoredPopover>
               </div>
             </li>
           ))}

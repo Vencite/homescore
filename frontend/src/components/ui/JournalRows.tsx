@@ -7,7 +7,7 @@ import type { TaskLog, HouseholdMemberUser } from '../../lib/taskLogs'
 import { formatPoints, type ScoreSummary } from '../../lib/weekScore'
 import { useCompleteTask } from '../../lib/useCompleteTask'
 import { UserAvatar } from '../UserAvatar'
-import { getUserDisplayName } from '../../lib/userDisplay'
+import { getMemberColor, getUserDisplayName, memberColorIndex } from '../../lib/userDisplay'
 
 export function TaskRow({
   task,
@@ -100,7 +100,7 @@ export function ScoreCards({ summary, members }: { summary: ScoreSummary; member
         const earned = score?.goalPoints ?? 0
         const goal = summary.target
         return (
-          <article className="score-card" key={user}>
+          <article className="score-card" key={user} style={{ borderTopColor: getMemberColor(memberColorIndex(user)) }}>
             <div className="person">
               <UserAvatar user={expand?.user} />
               <strong>{getUserDisplayName(expand?.user, t('common.member'))}</strong>

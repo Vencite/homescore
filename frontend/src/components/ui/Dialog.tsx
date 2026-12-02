@@ -9,6 +9,8 @@ export function Dialog({
   pending = false,
   dirty = false,
   finishLabel,
+  compact = false,
+  drawer = false,
 }: {
   title: string
   children: ReactNode
@@ -16,6 +18,8 @@ export function Dialog({
   pending?: boolean
   dirty?: boolean
   finishLabel?: string
+  compact?: boolean
+  drawer?: boolean
 }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
@@ -24,9 +28,27 @@ export function Dialog({
   const id = useId()
   useLayoutEffect(() => {
     const dialog = ref.current!
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const mobile = window.matchMedia('(max-width: 767px)')
+    const viewport = window.visualViewport
+    function fitVisibleViewport() {
+      if (!viewport || !mobile.matches) return
+      dialog.style.setProperty('--visible-height', Math.round(viewport.height) + 'px')
+      dialog.style.setProperty('--visible-bottom', Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) + 'px')
+    }
+    fitVisibleViewport()
+    viewport?.addEventListener('resize', fitVisibleViewport)
+    viewport?.addEventListener('scroll', fitVisibleViewport)
     dialog.showModal()
-    dialog.querySelector<HTMLElement>('[data-initial-focus="true"]')?.focus()
-    return () => dialog.close()
+    if (dialog.classList.contains('compact-dialog') && mobile.matches) {
+      dialog.querySelector<HTMLButtonElement>('.sheet-header button')?.focus()
+    } else dialog.querySelector<HTMLElement>('[data-initial-focus="true"]')?.focus()
+    return () => {
+      viewport?.removeEventListener('resize', fitVisibleViewport)
+      viewport?.removeEventListener('scroll', fitVisibleViewport)
+      dialog.close()
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+    }
   }, [])
   function dismiss() {
     if (pending) return
@@ -36,6 +58,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      className={drawer ? 'filter-drawer' : compact ? 'compact-dialog' : undefined}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault()
@@ -58,23 +81,23 @@ export function Dialog({
       <header
         className="sheet-header"
         onPointerDown={(event) => {
-          if (event.pointerType === 'touch' && !(event.target as Element).closest('button')) {
+          if (!drawer && event.pointerType === 'touch' && !(event.target as Element).closest('button')) {
             drag.current = event.clientY
             event.currentTarget.setPointerCapture(event.pointerId)
           }
         }}
         onPointerMove={(event) => {
           if (drag.current !== null)
-            ref.current?.style.setProperty('--drag', Math.max(0, event.clientY - drag.current) + 'px')
+            ref.current?.style.setProperty('--drag-transform', 'translateY(' + Math.max(0, event.clientY - drag.current) + 'px)')
         }}
         onPointerCancel={() => {
           drag.current = null
-          ref.current?.style.removeProperty('--drag')
+          ref.current?.style.removeProperty('--drag-transform')
         }}
         onPointerUp={(event) => {
           if (drag.current !== null && event.clientY - drag.current > 72) dismiss()
           drag.current = null
-          ref.current?.style.removeProperty('--drag')
+          ref.current?.style.removeProperty('--drag-transform')
         }}
       >
         <h2 id={id}>{title}</h2>

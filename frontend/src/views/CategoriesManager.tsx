@@ -1,10 +1,12 @@
+import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../lib/api'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { Dialog } from '../components/ui/Dialog'
 import { RoomIcon } from '../components/RoomIcon'
 import { useState } from 'react'
-import { ListChecks, Pencil, Plus, Power, Tag } from 'lucide-react'
+import { ListChecks, MoreHorizontal, Pencil, Plus, Tag } from 'lucide-react'
 import { categoryName, categoryKindLabels, useCategoriesAll, useUpdateCategory, type TaskCategory } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
 
@@ -14,14 +16,16 @@ type CategoriesManagerProps = {
 
 export function CategoriesManager({ householdId }: CategoriesManagerProps) {
   const { t } = useTranslation()
+  const notify = useToast()
   const cache = useQueryClient()
   const [removing, setRemoving] = useState<TaskCategory | null>(null)
   const remove = useMutation({
     mutationFn: (id: string) => api('/categories/' + encodeURIComponent(id), 'DELETE'),
     onSuccess: async () => {
       await Promise.all(
-        ['tasks', 'recommendations', 'scores'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
+        ['tasks', 'recommendations', 'scores', 'statistics'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
       )
+      notify({ text: t('catalog.categoryRemoved') })
       setRemoving(null)
     },
   })
@@ -51,17 +55,20 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
     updateMutation.mutate({
       categoryId: category.id,
       patch: { is_active: !category.is_active },
+    }, {
+      onSuccess: () => notify({ text: t('catalog.categorySaved') }),
+      onError: () => notify({ text: t('catalog.saveFailed'), variant: 'error' }),
     })
   }
 
   return (
     <div className="task-catalog">
-      <div className="catalog-toolbar">
+      {(categories.length > 0 || !categoriesQuery.isSuccess) && <div className="catalog-toolbar">
         <button className="primary-button catalog-add" type="button" onClick={openCreate}>
           <Plus aria-hidden="true" />
           <span>{t('catalog.addCategory')}</span>
         </button>
-      </div>
+      </div>}
 
       {categoriesQuery.isLoading ? (
         <p className="catalog-status">{t('catalog.loadingCategories')}</p>
@@ -116,25 +123,16 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                       <Pencil aria-hidden="true" /> {' ' + t('common.edit')}
                     </button>
                     {category.id !== 'other' && (
-                      <>
-                        <button
-                          className="icon-button"
-                          type="button"
-                          aria-label={category.is_active ? t('catalog.disableCategory') : t('catalog.enableCategory')}
-                          disabled={updateMutation.isPending}
-                          onClick={() => handleToggle(category)}
-                        >
-                          <Power aria-hidden="true" /> {category.is_active ? t('common.disable') : t('common.enable')}
-                        </button>
-                        <button
-                          onClick={() => {
-                            remove.reset()
-                            setRemoving(category)
-                          }}
-                        >
-                          {t('common.remove')}
-                        </button>
-                      </>
+                      <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: categoryName(category) })} iconOnly>
+                        {(close) => (
+                          <>
+                            <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(category) }}>
+                              {category.is_active ? t('common.disable') : t('common.enable')}
+                            </button>
+                            <button onClick={() => { close(); remove.reset(); setRemoving(category) }}>{t('common.remove')}</button>
+                          </>
+                        )}
+                      </AnchoredPopover>
                     )}
                   </div>
                 }

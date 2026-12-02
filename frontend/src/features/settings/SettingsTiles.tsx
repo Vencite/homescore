@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelect } from '../../locales/LanguageSelect'
 import type { Language } from '../../locales/language'
@@ -13,6 +14,7 @@ import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
 import { taskLogsKeys } from '../../lib/taskLogs'
 import { HouseholdPreferences } from './HouseholdPreferences'
+import { Dialog } from '../../components/ui/Dialog'
 import { MemberAccess } from './MemberAccess'
 import { AccountFields } from '../auth/AccountFields'
 
@@ -35,7 +37,7 @@ export function SettingsTiles({
 }) {
   const { t } = useTranslation()
   if (path === '/ustawienia/uzytkownicy')
-    return <MemberAccess user={user} onSession={onProfileSaved} addForm={<MemberForm />} />
+    return <MembersPage user={user} onSession={onProfileSaved} />
   if (path === '/ustawienia/punktacja')
     return (
       <div className="card settings-page">
@@ -121,7 +123,17 @@ export function SettingsTiles({
   )
 }
 
-function MemberForm() {
+function MembersPage({ user, onSession }: { user: AuthUser; onSession: () => Promise<void> }) {
+  const [adding, setAdding] = useState(false)
+  return <>
+    <MemberAccess user={user} onSession={onSession} onAdd={() => setAdding(true)} />
+    {adding && <MemberForm onClose={() => setAdding(false)} />}
+  </>
+}
+
+function MemberForm({ onClose }: { onClose: () => void }) {
+  const notify = useToast()
+  const [dirty, setDirty] = useState(false)
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [error, setError] = useState('')
@@ -129,6 +141,7 @@ function MemberForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     const form = event.currentTarget
     setError('')
     setPending(true)
@@ -136,6 +149,9 @@ function MemberForm() {
       await addMember(accountInput(new FormData(form)))
       form.reset()
       await queryClient.invalidateQueries({ queryKey: taskLogsKeys.members('home') })
+      void queryClient.invalidateQueries({ queryKey: ['statistics'] })
+      notify({ text: t('members.added') })
+      onClose()
     } catch (error) {
       setError(errorMessage(error, t('settings.addMemberFailed')))
     } finally {
@@ -144,7 +160,8 @@ function MemberForm() {
   }
 
   return (
-    <form className="profile-form" onSubmit={submit}>
+    <Dialog title={t('members.add')} dirty={dirty} pending={pending} onClose={onClose}>
+    <form className="sheet-body profile-form" onChange={() => setDirty(true)} onSubmit={submit}>
       <AccountFields />
       {error && (
         <p className="form-error" role="alert">
@@ -155,6 +172,7 @@ function MemberForm() {
         {pending ? t('settings.addingMember') : t('settings.addMember')}
       </button>
     </form>
+    </Dialog>
   )
 }
 
@@ -170,12 +188,15 @@ function LanguagePreference({ label, value, inherit, actor, path, onSaved }: {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
+  const notify = useToast()
+
   async function save(locale: Language | '') {
     setPending(true)
     setError('')
     try {
       await api(path, 'PUT', { locale }, actor)
       await onSaved()
+      notify({ text: t('settings.languageSaved') })
     } catch (error) {
       setError(errorMessage(error, t('settings.languageFailed')))
     } finally {

@@ -6,9 +6,9 @@ import { WeekPicker } from './WeekPicker'
 import { monday, range } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
 import { TaskRow, QueryState } from '../../components/ui/JournalRows'
-import { Feedback } from '../../components/ui/Feedback'
+import { useToast } from '../../lib/toast'
 import { useCompleteTask } from '../../lib/useCompleteTask'
-import { matchesTask } from '../../lib/taskSearch'
+import { rankTaskMatch } from '../../lib/taskSearch'
 import { errorMessage } from '../../lib/api'
 import { useCorrectTaskLog, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
 import { useCategories, useRooms, useTasks } from '../../lib/tasks'
@@ -25,6 +25,7 @@ export function CompletionSheet({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const notify = useToast()
   const nameInput = useRef<HTMLInputElement>(null)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
@@ -49,9 +50,18 @@ export function CompletionSheet({
   const categories = useCategories(householdId)
   const today = useScores().data?.today
   const selectedDate = date || today
+  const active = tasks.data?.filter((task) => task.is_active && !task.archived_at) ?? []
+  const activeById = new Map(active.map((task) => [task.id, task]))
+  const suggested = (suggestions.data ?? []).flatMap(({ task }) => {
+    const current = activeById.get(task.id)
+    return current ? [current] : []
+  })
   const matching = search.trim()
-    ? tasks.data?.filter((task) => matchesTask(task, search))
-    : (suggestions.data?.length ? suggestions.data.map((item) => item.task) : tasks.data)?.slice(0, 4)
+    ? active.map((task) => ({ task, rank: rankTaskMatch(task, search) }))
+        .filter(({ rank }) => rank > 0)
+        .sort((a, b) => b.rank - a.rank || a.task.name.localeCompare(b.task.name) || a.task.id.localeCompare(b.task.id))
+        .map(({ task }) => task)
+    : (suggested.length ? suggested : active).slice(0, 4)
   const dirty =
     Boolean(catalogNote) ||
     name !== (entry?.task_name_snapshot ?? '') ||
@@ -96,6 +106,7 @@ export function CompletionSheet({
     }
     try {
       await correct.mutateAsync({ id: entry.id, input })
+      notify({ text: t('completion.corrected') })
       onClose()
     } catch (failure) {
       setError(errorMessage(failure, t('completion.updateFailed')))
@@ -105,11 +116,12 @@ export function CompletionSheet({
     <Dialog
       title={entry ? t('completion.editCompletion') : t('navigation.addCompletion')}
       finishLabel={!entry && !oneOff ? t('tokens.done') : undefined}
+      compact={!entry && !oneOff}
       dirty={dirty}
       pending={busy || correct.isPending}
       onClose={onClose}
     >
-      <form className="sheet-body" onChange={() => setFieldError('')} onSubmit={submit}>
+      <form className="sheet-body completion-body" onChange={() => setFieldError('')} onSubmit={submit}>
         {!entry && (
           <div className="segments">
             {[t('completion.fromCatalog'), t('completion.oneOff')].map((label, index) => (
@@ -123,6 +135,13 @@ export function CompletionSheet({
               </button>
             ))}
           </div>
+        )}
+        {!oneOff && !entry && Boolean(date || week || catalogNote) && (
+          <p className="completion-context">
+            {selectedDate === today || !selectedDate ? t('date.today') : selectedDate}
+            {' · '}{week ? range(week) : t('completion.dateWeek')}
+            {catalogNote && ' · ' + t('completion.noteAttached')}
+          </p>
         )}
         {entry?.task && (
           <strong>
@@ -180,6 +199,43 @@ export function CompletionSheet({
               />
             </label>
           )
+        )}
+        {!oneOff && !entry && (
+          <>
+            {tasks.isPending || (tasks.isError && !tasks.data) ? (
+              <QueryState failed={tasks.isError} retry={tasks.refetch} />
+            ) : matching.length ? (
+              <ul>
+                {matching.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onSave={async () => {
+                      const saved = await save({ ...dates, note: catalogNote, task: task.id })
+                      if (saved) setCatalogNote('')
+                      return saved
+                    }}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div>
+                <p>{t(active.length ? 'completion.noMatchingTasks' : 'catalog.emptyTasks')}</p>
+                {search.trim() && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      if (!name) setName(search.trim())
+                      setOneOff(true)
+                    }}
+                  >
+                    {t('completion.addOneOff')}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
         <details open={entry ? true : undefined}>
           <summary>
@@ -244,39 +300,6 @@ export function CompletionSheet({
             />
           </label>
         </details>
-        {!oneOff && !entry && (
-          <>
-            {!tasks.isSuccess ? (
-              <QueryState failed={tasks.isError} retry={tasks.refetch} />
-            ) : matching?.length ? (
-              <ul>
-                {matching.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onSave={async () => {
-                      const saved = await save({ ...dates, note: catalogNote, task: task.id })
-                      if (saved) setCatalogNote('')
-                      return saved
-                    }}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p>{t('completion.noMatchingTasks')}</p>
-            )}
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                if (!name) setName(search)
-                setOneOff(true)
-              }}
-            >
-              {t('completion.addOneOff')}
-            </button>
-          </>
-        )}
         {error && (
           <p role="alert" className="form-error">
             {error}
@@ -295,7 +318,6 @@ export function CompletionSheet({
           </div>
         )}
       </form>
-      <Feedback />
     </Dialog>
   )
 }

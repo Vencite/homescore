@@ -20,8 +20,9 @@ export function DashboardView({
   const suggestions = useRecommendations(minutes)
   const members = useHouseholdMembers(householdId)
   const scores = useScores()
-  const logs = useTaskLogs(householdId)
-  const recent = logs.data?.filter((log) => !log.planned).slice(0, 4)
+  const today = scores.data?.today
+  const logs = useTaskLogs(householdId, { dateTo: today, limit: '4' }, { enabled: Boolean(today) })
+  const recent = logs.data
   return (
     <div className="stack">
       <button className="search-launch" onClick={onSearch}>
@@ -76,7 +77,7 @@ export function DashboardView({
         <section className="card">
           <h2>{t('dashboard.recent')}</h2>
           {!logs.isSuccess ? (
-            <QueryState failed={logs.isError} retry={logs.refetch} />
+            <QueryState failed={logs.isError || scores.isError} retry={scores.isError ? scores.refetch : logs.refetch} />
           ) : recent?.length ? (
             <ul>
               {recent.map((log) => (

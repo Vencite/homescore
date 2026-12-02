@@ -35,6 +35,13 @@ points contribute to that goal. The secondary score excludes the category
 selected in household scoring settings, using the category on the
 completion.
 
+The Statistics view shows actual activity by completion date and defaults
+to the last 30 days through household today. It reads bounded member-session
+aggregates with category snapshot IDs. The selected week links to the same
+calendar dates. Weekly scores and goal accounting use the accounting week
+independently. History sends member, date, room and category filters to the
+completion API and loads older entries in pages.
+
 Completion writes check ownership. A create is idempotent for a key and
 payload scoped to the caller. See the [completion API](API.md#completions-scores-and-goals)
 for retries, deletion and the compatibility contract.

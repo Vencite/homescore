@@ -2,10 +2,11 @@ import { decimalInput, parseDecimal } from '../lib/decimal'
 import { categoryName } from '../lib/tasks'
 import { useTranslation } from 'react-i18next'
 import { Field } from '../components/ui/Field'
-import { useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { RefCreateSheet } from './RefCreateSheet'
 import { Dialog } from '../components/ui/Dialog'
 import { errorMessage } from '../lib/api'
+import { useToast } from '../lib/toast'
 import { normalizeTaskName } from '../lib/taskSearch'
 import {
   useCreateTask,
@@ -23,10 +24,17 @@ interface Props {
   rooms: Room[]
   categories: TaskCategory[]
   onClose: () => void
+  inline?: boolean
 }
 
-export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onClose }: Props) {
+export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onClose, inline = false }: Props) {
   const { t } = useTranslation()
+  const notify = useToast()
+  const original = useRef(task).current
+  const focusName = useCallback((field: HTMLInputElement | null) => {
+    if (inline) field?.focus({ preventScroll: true })
+  }, [inline])
+  const submitting = useRef(false)
   const [refKind, setRefKind] = useState<'category' | 'room' | null>(null)
   const [dirty, setDirty] = useState(false)
   const [category, setCategory] = useState(task?.category ?? 'other')
@@ -42,6 +50,7 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current) return
     if (!name.trim()) return setError(t('catalog.enterTaskName'))
     const form = new FormData(event.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '')
@@ -66,28 +75,46 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
       description: value('description').trim(),
       priority: Number(value('priority')),
       counts_toward_weekly_goal: form.has('counts'),
-      is_active: task?.is_active ?? true,
+
     }
     setError('')
+    submitting.current = true
     try {
-      if (task) await update.mutateAsync({ taskId: task.id, patch: input })
-      else await create.mutateAsync(input)
+      if (original) {
+        const baseline = {
+          ...original,
+          aliases: original.aliases ?? '',
+          description: original.description ?? '',
+          priority: original.priority ?? 0,
+        }
+        const patch = Object.fromEntries((Object.keys(input) as (keyof typeof input)[])
+          .filter((key) => input[key] !== baseline[key])
+          .map((key) => [key, input[key]]))
+        if (Object.keys(patch).length) {
+          await update.mutateAsync({ taskId: original.id, patch })
+          notify({ text: t('catalog.taskSaved') })
+        }
+      } else {
+        await create.mutateAsync({ ...input, is_active: true })
+        notify({ text: t('catalog.taskSaved') })
+      }
       onClose()
     } catch (failure) {
       setError(errorMessage(failure, t('catalog.saveTaskFailed')))
+    } finally {
+      submitting.current = false
     }
   }
 
-  return (
-    <Dialog
-      title={task ? t('catalog.editTask') : t('catalog.newTask')}
-      dirty={dirty}
-      pending={create.isPending || update.isPending}
-      onClose={onClose}
-    >
-      <form className="sheet-body task-form" onChange={() => setDirty(true)} onSubmit={save}>
+  const pending = create.isPending || update.isPending
+  const fields = (
+    <>
+      <form className={inline ? "task-form inline-task-form" : "sheet-body task-form"}
+        data-inline-draft={inline ? (pending ? "pending" : dirty ? "dirty" : "clean") : undefined}
+        onChange={() => setDirty(true)} onSubmit={save}>
         <Field label={t('common.name')}>
           <input
+            ref={focusName}
             name="name"
             required
             pattern=".*\S.*"
@@ -196,6 +223,9 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
           </p>
         )}
         <div className="sheet-actions">
+          {inline && <button type="button" disabled={pending} onClick={() => {
+            if (!dirty || window.confirm(t('dialog.discardSummary'))) onClose()
+          }}>{t('common.cancel')}</button>}
           <button className="primary-button" disabled={create.isPending || update.isPending}>
             {create.isPending || update.isPending ? t('common.saving') : t('catalog.saveTask')}
           </button>
@@ -213,6 +243,12 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
           onClose={() => setRefKind(null)}
         />
       )}
+    </>
+  )
+  if (inline) return fields
+  return (
+    <Dialog title={t('catalog.newTask')} dirty={dirty} pending={pending} onClose={onClose}>
+      {fields}
     </Dialog>
   )
 }

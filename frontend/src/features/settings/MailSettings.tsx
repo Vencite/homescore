@@ -1,3 +1,4 @@
+import { useToast } from '../../lib/toast'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -21,11 +22,11 @@ type Settings = {
 
 export function MailSettings({ user }: { user: AuthUser }) {
   const { t, i18n } = useTranslation()
+  const notify = useToast()
   const path = '/settings/mail'
   const settings = useQuery({ queryKey: ['mail-settings', user.id], queryFn: () => api<Settings>(path) })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
   const [dirty, setDirty] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>, test: boolean) {
@@ -33,11 +34,11 @@ export function MailSettings({ user }: { user: AuthUser }) {
     const form = event.currentTarget
     const values = new FormData(form)
     setPending(true)
-    setSaved(false)
     setError('')
     try {
       if (test) {
         await api(path + '/test', 'POST', { email: values.get('email') })
+        notify({ text: t('mail.result.accepted') })
       } else {
         await api(path, 'PUT', {
           ...Object.fromEntries(values),
@@ -49,7 +50,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
         if (password instanceof HTMLInputElement) password.value = ''
         const remove = form.elements.namedItem('removePassword')
         if (remove instanceof HTMLInputElement) remove.checked = false
-        setSaved(true)
+        notify({ text: t('mail.saved') })
         setDirty(false)
       }
       await settings.refetch()
@@ -65,7 +66,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
   return (
     <section className="card settings-page">
       <p role="status">{t(config.configured ? 'mail.configured' : 'mail.disabled')}</p>
-      <form className="profile-form" onChange={() => { setDirty(true); setSaved(false) }} onSubmit={(event) => void submit(event, false)}>
+      <form className="profile-form" onChange={() => { setDirty(true) }} onSubmit={(event) => void submit(event, false)}>
         <label className="checkbox-field"><input type="checkbox" name="enabled" defaultChecked={config.enabled} />{t('mail.enabled')}</label>
         <label className="field">{t('mail.host')}<input name="host" defaultValue={config.host} maxLength={253} /></label>
         <label className="field">{t('mail.port')}<input name="port" type="number" min={1} max={65535} defaultValue={config.port} required /></label>
@@ -85,7 +86,6 @@ export function MailSettings({ user }: { user: AuthUser }) {
         <button type="submit" className="primary-button" disabled={pending || !config.configured || dirty}>{t('mail.sendTest')}</button>
       </form>
       {pending && <p role="status">{t('common.loading')}</p>}
-      {saved && <p role="status">{t('mail.saved')}</p>}
       {config.lastTest && <p role="status">{new Date(config.lastTest).toLocaleString(i18n.language)} · {t('mail.result.' + config.testResult)}</p>}
       {error && <p role="alert" className="form-error">{error}</p>}
     </section>

@@ -10,6 +10,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
   const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState<{ value: unknown } | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -53,11 +54,14 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
             autoComplete="current-password"
             name="password"
             required
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
+        <button type="button" aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>
+          {t(showPassword ? 'mail.hide' : 'mail.show')}
+        </button>
         <label className="checkbox-field">
           <input
             checked={remember}

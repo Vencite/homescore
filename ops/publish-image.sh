@@ -3,29 +3,35 @@ set -euo pipefail
 [[ $GITHUB_REPOSITORY == Vencite/homescore && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
 package='user/packages/container/homescore'
 image='ghcr.io/vencite/homescore'
+tag=$VERSION
+if [[ $PUBLISH != true ]]; then tag="rehearsal-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"; fi
+
+check_package() {
+  jq -c '{name, type:.package_type, visibility, owner:.owner.login, repository:.repository.full_name}' <<< "$1"
+  # The Packages API may omit repository. Confirm effective repository access by pushing and pulling the labeled digest.
+  jq -e --arg repo "$GITHUB_REPOSITORY" '
+    .name == "homescore" and .package_type == "container" and .visibility == "private" and
+    ((.owner.login // "") | ascii_downcase) == "vencite" and
+    (.repository == null or ((.repository.full_name // "") | ascii_downcase) == ($repo | ascii_downcase))
+  ' <<< "$1" >/dev/null
+}
+
 if meta=$(gh api "$package" 2>&1); then
-  if ! jq -e --arg publish "$PUBLISH" '
-    .visibility == "private" and (.owner.login | ascii_downcase) == "vencite" and
-    ((.repository.full_name // "" | ascii_downcase) as $repo |
-      $repo == "vencite/homescore" or ($publish == "false" and $repo == ""))
-  ' <<< "$meta" >/dev/null; then
-    echo 'Confirm Private visibility and connect the GHCR package to Vencite/homescore before publishing.' >&2
+  echo 'GitHub Packages preflight HTTP 200:'
+  if ! check_package "$meta"; then
+    echo 'Expected the private Vencite/homescore container package and no conflicting repository source.' >&2
     exit 1
   fi
-  if [[ $PUBLISH == true ]]; then
-    tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
-    if grep -Fxq "$VERSION" <<< "$tags"; then
-      echo 'The OCI tag already exists. Review the release recovery procedure.' >&2
-      exit 1
-    fi
+  tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
+  if grep -Fxq "$tag" <<< "$tags"; then
+    echo 'The OCI tag already exists. Review the release recovery procedure.' >&2
+    exit 1
   fi
 elif [[ $meta != *'HTTP 404'* ]]; then
-  echo 'Cannot verify GHCR package settings.' >&2
+  echo 'Cannot read GHCR package settings with the workflow token.' >&2
   exit 1
 fi
 
-tag=$VERSION
-if [[ $PUBLISH != true ]]; then tag="rehearsal-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"; fi
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 mkdir "$temp/auth" "$temp/anonymous"
@@ -40,8 +46,13 @@ docker --config "$temp/auth" push "$image:$tag" | tee "$temp/push"
 digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$temp/push")
 [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
 ref=$image@$digest
-if ! gh api "$package" | jq -e '.visibility == "private" and (.repository.full_name // "" | ascii_downcase) == "vencite/homescore"' >/dev/null; then
-  echo 'GHCR did not confirm a private package linked to Vencite/homescore.' >&2
+if ! meta=$(gh api "$package"); then
+  echo 'The workflow token could not read package metadata after publishing.' >&2
+  exit 1
+fi
+echo 'GitHub Packages after push HTTP 200:'
+if ! check_package "$meta"; then
+  echo 'GHCR did not confirm private package identity or returned a different source repository.' >&2
   exit 1
 fi
 if anonymous=$(docker --config "$temp/anonymous" pull --platform linux/amd64 "$ref" 2>&1) ||
@@ -49,7 +60,10 @@ if anonymous=$(docker --config "$temp/anonymous" pull --platform linux/amd64 "$r
   echo 'Anonymous pull was not explicitly denied.' >&2
   exit 1
 fi
+echo 'Anonymous registry pull denied.'
 docker --config "$temp/auth" pull --platform linux/amd64 "$ref"
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep -Fx "$ref"
+[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$ref") == "https://github.com/$GITHUB_REPOSITORY" ]]
 [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref") == linux/amd64 ]]
 [[ $(docker run --rm "$ref" version) == "$VERSION" ]]
 [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref") == "$GITHUB_SHA" ]]

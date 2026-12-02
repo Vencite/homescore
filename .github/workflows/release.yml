@@ -84,6 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]]
           bash ops/release-manifest.sh "$VERSION" "$GITHUB_SHA" "$DIGEST" > "$RUNNER_TEMP/homescore-release.json"
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
           gh release create "$VERSION" "$RUNNER_TEMP/homescore-release.json" --verify-tag --draft --title "$VERSION" --generate-notes

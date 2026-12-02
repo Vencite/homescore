@@ -1425,7 +1425,7 @@ components:
       - {$ref: '#/components/schemas/MailConfig'}
       - type: object
         properties:
-          password: {type: string, writeOnly: true, maxLength: 1024, description: Empty keeps the saved secret}
+          password: {type: string, writeOnly: true, maxLength: 1024, description: Empty keeps the saved secret for the same server identity. Changing host port tls or username requires a new password or removePassword (reason mail_password_binding)}
           removePassword: {type: boolean, description: Explicitly remove the secret. Cannot be combined with a nonempty password.}
     MailSettings:
       allOf:

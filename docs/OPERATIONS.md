@@ -147,7 +147,7 @@ Keep default workflow permissions read-only in **Settings → Actions → Genera
 
 The host reads public GitHub Releases and pulls from GHCR without credentials. The current updater ignores legacy `github-token`, `ghcr-user` and `ghcr-token` files. Revoke those tokens and remove the corresponding files if they were configured.
 
-Review changes, dependencies and workflows on main, choose the new version and specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The workflow requires the current main SHA, an unused version and passing CI for that SHA.
+Review changes, dependencies and workflows on main, choose the new version and specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The v0.2.0 minimum is `v0.2.0`: the published v0.1.0 tree is the legacy PocketBase application and is not an upgrade source, so keep its volumes and import that data separately. Supported 0.2.0-development builds of the Go and SQLite application count as compatible. The workflow requires the current main SHA, an unused version and passing CI for that SHA.
 
 ```bash
 # Rehearse CI and public GHCR with the non-production rehearsal-* image tag

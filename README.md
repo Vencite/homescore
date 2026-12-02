@@ -27,9 +27,32 @@ is doing against their weekly goals.
 
 ## Quick start
 
-Install Docker with Compose v2.
+Install Docker with Compose v2. HomeScore publishes a public
+linux/amd64 image at `ghcr.io/vencite/homescore` — no account or
+token is needed to pull it.
 
-From a checkout of this repository, run:
+Run the stable release:
+
+```bash
+mkdir homescore && cd homescore
+cat > compose.yaml <<'YAML'
+services:
+  homescore:
+    image: ghcr.io/vencite/homescore:v0.2.0
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - data:/data
+      - backups:/backups
+    restart: unless-stopped
+volumes:
+  data:
+  backups:
+YAML
+docker compose up -d
+```
+
+Or build from a checkout of this repository:
 
 ```bash
 docker compose up -d --build
@@ -43,9 +66,11 @@ After setup, add accounts under **Settings → Members**. Each member
 signs in with their own account.
 The owner can enable [password recovery by email](docs/OPERATIONS.md#email-and-account-recovery).
 
-This command builds the app from the checkout. By default HomeScore
-listens on localhost and saves the database in a Docker volume.
-Keep that volume when recreating the container.
+By default HomeScore listens on localhost and saves the database in
+a Docker volume. Keep that volume when recreating the container.
+The host updater manages upgrades of these installations; the legacy
+v0.1.0 PocketBase release needs a separate import. See
+[Operations](docs/OPERATIONS.md#release-with-github-actions).
 
 Finish setup locally before sharing the address. For access from
 other devices, configure private HTTPS and enable secure cookies.
@@ -61,3 +86,7 @@ See [network access and phone setup](docs/OPERATIONS.md#give-household-members-a
 
 See [GitHub Issues](https://github.com/Vencite/homescore/issues) for help,
 bug reports and planned work.
+
+## License
+
+HomeScore is released under the [MIT License](LICENSE).

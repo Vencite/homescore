@@ -15,6 +15,7 @@ ARG HOMESCORE_COMMIT=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${HOMESCORE_VERSION} -X main.buildCommit=${HOMESCORE_COMMIT}" -o /homescore ./cmd/homescore
 
 FROM alpine:3.23
+RUN apk upgrade --no-cache
 RUN install -d -m 700 -o 65532 -g 65532 /data /backups
 COPY --from=backend /homescore /usr/local/bin/homescore
 COPY --from=frontend /src/dist/ /app/

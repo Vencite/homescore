@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $GITHUB_REPOSITORY == Vencite/homescore && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-package='users/Vencite/packages/container/homescore'
+package='user/packages/container/homescore'
 image='ghcr.io/vencite/homescore'
 if meta=$(gh api "$package" 2>&1); then
   jq -e '.visibility == "private" and (.repository.full_name | ascii_downcase) == "vencite/homescore"' <<< "$meta" >/dev/null
   if [[ $PUBLISH == true ]]; then
-    tags=$(gh api --paginate "user/packages/container/homescore/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
+    tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]?')
     if grep -Fxq "$VERSION" <<< "$tags"; then
       echo 'The OCI tag already exists. Review the release recovery procedure.' >&2
       exit 1

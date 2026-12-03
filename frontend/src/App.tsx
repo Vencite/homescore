@@ -187,6 +187,7 @@ function App() {
           actor={session.user.id}
           onReminders={(id) => navigate(id ? '/przypomnienia/' + encodeURIComponent(id) : '/przypomnienia')}
           onSearch={() => setAdding(true)}
+          onSendReminder={() => { if (canLeaveDraft()) setSendingReminder(true) }}
           onNavigate={navigate}
         />
       )
@@ -314,8 +315,8 @@ function App() {
           <header className="page-head">
             <div>{activeRoute.path === '/' ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
             <div className="page-actions">
-              {(activeRoute.path === '/' || activeRoute.path === '/przypomnienia') && (
-                <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={activeRoute.path === '/'}
+              {activeRoute.path === '/przypomnienia' && (
+                <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={false}
                   onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
               )}
               {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (

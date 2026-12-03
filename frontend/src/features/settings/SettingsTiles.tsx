@@ -75,14 +75,6 @@ export function SettingsTiles({
       ],
     },
     {
-      id: 'admin',
-      name: t('settings.administration'),
-      rows: [
-        ...(isOwner ? [...maintenanceTabs, { label: 'mail.title', icon: Mail, path: '/ustawienia/poczta' }] : []),
-        { label: 'common.language', icon: Languages, path: '/ustawienia/jezyk' },
-      ],
-    },
-    {
       id: 'catalog',
       name: t('settings.catalog'),
       rows: [
@@ -90,6 +82,14 @@ export function SettingsTiles({
         { label: 'workload.title', icon: ChartNoAxesCombined, path: '/ustawienia/bilans' },
         { label: 'common.rooms', icon: DoorOpen, path: '/ustawienia/pomieszczenia' },
         { label: 'common.categories', icon: Tag, path: '/ustawienia/kategorie' },
+      ],
+    },
+    {
+      id: 'admin',
+      name: t('settings.administration'),
+      rows: [
+        ...(isOwner ? [...maintenanceTabs, { label: 'mail.title', icon: Mail, path: '/ustawienia/poczta' }] : []),
+        { label: 'common.language', icon: Languages, path: '/ustawienia/jezyk' },
       ],
     },
   ]

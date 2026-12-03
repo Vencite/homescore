@@ -66,7 +66,13 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
       </div>
-      <div className="segments">
+      <select className="history-member-select" aria-label={t('common.members')} value={user} onChange={(event) => setUser(event.target.value)}>
+        <option value="">{t('common.everyone')}</option>
+        {members.data?.map(m => <option key={m.user} value={m.user}>
+          {m.user === userId ? t('common.me') : getUserDisplayName(m.expand?.user, t('common.member'))}
+        </option>)}
+      </select>
+      <div className="segments history-member-tabs">
         <button aria-pressed={!user} onClick={() => setUser('')}>
           {t('common.everyone')}
         </button>

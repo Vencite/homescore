@@ -137,7 +137,7 @@
   "csv.reason.reference_name": "This name is too long to create. Select an existing reference.",
   "csv.reason.invalid_stage": "Check the name, category kind and icon for the staged reference.",
   "csv.reviewChanged": "The catalogue changed. Review the refreshed counts and differences before importing again.",
-  "csv.actions": "Catalogue CSV actions",
+  "catalog.moreActions": "Catalogue actions",
   "csv.import": "Import CSV",
   "csv.export": "Export CSV",
   "csv.exportScope": "Exports the active catalogue. Search, grouping and filters do not affect the download.",

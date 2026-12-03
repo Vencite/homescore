@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Download, FileUp, MoreHorizontal, Upload } from 'lucide-react'
+import { ChartNoAxesCombined, Check, Download, FileUp, MoreHorizontal, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { Dialog } from '../components/ui/Dialog'
@@ -16,8 +16,9 @@ export function CatalogCSV({ householdId }: { householdId: string }) {
   const [archived, setArchived] = useState(false)
   const closeDialog = () => setDialog(undefined)
   return <>
-    <AnchoredPopover label={t('csv.actions')} trigger={<MoreHorizontal aria-hidden="true" />} iconOnly>
+    <AnchoredPopover label={t('catalog.moreActions')} trigger={<MoreHorizontal aria-hidden="true" />} iconOnly>
       {(close) => <>
+        <a className="nav-link" href="/ustawienia/bilans" onClick={close}><ChartNoAxesCombined size={17} aria-hidden="true" />{t('workload.balance')}</a>
         <button type="button" onClick={() => { close(); setDialog('import') }}>
           <Upload aria-hidden="true" />{t('csv.import')}
         </button>

@@ -12,12 +12,14 @@ export function DashboardView({
   actor,
   onReminders,
   onSearch,
+  onSendReminder,
   onNavigate,
 }: {
   householdId: string
   actor: string
   onReminders: (id?: string) => void
   onSearch: () => void
+  onSendReminder: () => void
   onNavigate: (path: string) => void
 }) {
   const { t } = useTranslation()
@@ -52,7 +54,7 @@ export function DashboardView({
           />
         )}
       </section>
-      <ReminderDashboard householdId={householdId} actor={actor} onOpen={onReminders} />
+      <ReminderDashboard householdId={householdId} actor={actor} onOpen={onReminders} onSend={onSendReminder} />
       <div className="dashboard-columns">
         <section className="card">
           <h2>{t('dashboard.haveTime')}</h2>

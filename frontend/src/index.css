@@ -567,3 +567,13 @@ details[open] > summary::before { transform: rotate(45deg) }
   .workload-controls, .workload-metrics { gap: 12px }
   .workload-simulation { padding-top: 16px; gap: 12px }
 }
+
+.history-member-select { display: none }
+@media (max-width: 767px) {
+  .catalog-tools { gap: 8px }
+  .catalog-tools .catalog-search { flex-basis: 145px }
+  .catalog-tools-actions { gap: 8px; flex-wrap: nowrap }
+  .catalog-tools-actions > button,.catalog-tools-actions > .popover-anchor > button { padding-inline: 8px; min-width: 44px }
+  .catalog-filter > span,.view-label-compact,.card > .history-member-tabs { display: none }
+  .history-member-select { display: block }
+}

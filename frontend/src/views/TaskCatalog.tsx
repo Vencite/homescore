@@ -4,7 +4,7 @@ import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap, ChartNoAxesCombined } from 'lucide-react'
+import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
 import { RoomIcon } from '../components/RoomIcon'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { groupKeys, groupRows, readCatalogView, sortCatalog, sortKeys, standardView, type CatalogView } from '../lib/catalogView'
@@ -154,7 +154,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const query = tab === 'todo' ? ranked : tasks
   return (
     <section className={view.density === 'compact' ? 'card catalog-list catalog-compact' : 'card catalog-list'}>
-      <div className="toolbar">
+      <div className="toolbar catalog-tools">
         <div className="catalog-search">
           <Search size={17} aria-hidden="true" />
           <input
@@ -166,37 +166,38 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        {path === '/zadania/bez-czasu' && <a className="nav-link" href="/zadania" aria-label={t('workload.clearMissing')}>{t('workload.missingOnly')} ×</a>}
-        <button onClick={() => setFilters(true)}>
-          <SlidersHorizontal aria-hidden="true" /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
-        </button>
-        <ViewSettings reset={() => changeView(standardView)}>
-              <label>{t('catalog.groupBy')}
-                <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
-                  {groupKeys.map((key) => <option key={key} value={key}>{t('catalog.group.' + key)}</option>)}
-                </select>
-              </label>
-              <label>{t('catalog.sortBy')}
-                <select value={view.sort} onChange={(event) => changeView({ ...view, sort: event.target.value as CatalogView['sort'] })}>
-                  {sortKeys.map((key) => <option key={key} value={key}>{t('catalog.sort.' + key)}</option>)}
-                </select>
-              </label>
-              <label>{t('catalog.order')}
-                <select value={view.direction} disabled={view.sort === 'default'} onChange={(event) => changeView({ ...view, direction: event.target.value as CatalogView['direction'] })}>
-                  <option value="asc">{t('catalog.ascending')}</option>
-                  <option value="desc">{t('catalog.descending')}</option>
-                </select>
-              </label>
-              <label>{t('catalog.density')}
-                <select value={view.density} onChange={(event) => changeView({ ...view, density: event.target.value as CatalogView['density'] })}>
-                  <option value="standard">{t('catalog.standard')}</option>
-                  <option value="compact">{t('catalog.compact')}</option>
-                </select>
-              </label>
-        </ViewSettings>
-        <a className="nav-link" href="/ustawienia/bilans"><ChartNoAxesCombined size={17} />{t('workload.balance')}</a>
-        <CatalogCSV key={userId} householdId={householdId} />
+        <div className="toolbar catalog-tools-actions">
+          <button className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')} onClick={() => setFilters(true)}>
+            <SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count > 0 && <small aria-hidden="true">{count}</small>}
+          </button>
+          <ViewSettings compact reset={() => changeView(standardView)}>
+            <label>{t('catalog.groupBy')}
+              <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
+                {groupKeys.map((key) => <option key={key} value={key}>{t('catalog.group.' + key)}</option>)}
+              </select>
+            </label>
+            <label>{t('catalog.sortBy')}
+              <select value={view.sort} onChange={(event) => changeView({ ...view, sort: event.target.value as CatalogView['sort'] })}>
+                {sortKeys.map((key) => <option key={key} value={key}>{t('catalog.sort.' + key)}</option>)}
+              </select>
+            </label>
+            <label>{t('catalog.order')}
+              <select value={view.direction} disabled={view.sort === 'default'} onChange={(event) => changeView({ ...view, direction: event.target.value as CatalogView['direction'] })}>
+                <option value="asc">{t('catalog.ascending')}</option>
+                <option value="desc">{t('catalog.descending')}</option>
+              </select>
+            </label>
+            <label>{t('catalog.density')}
+              <select value={view.density} onChange={(event) => changeView({ ...view, density: event.target.value as CatalogView['density'] })}>
+                <option value="standard">{t('catalog.standard')}</option>
+                <option value="compact">{t('catalog.compact')}</option>
+              </select>
+            </label>
+          </ViewSettings>
+          <CatalogCSV key={userId} householdId={householdId} />
+        </div>
       </div>
+      {path === '/zadania/bez-czasu' && <a className="nav-link" href="/zadania" aria-label={t('workload.clearMissing')}>{t('workload.missingOnly')} ×</a>}
       <div className="segments">
         {Object.entries({ all: 'common.all', todo: 'catalog.todo', onDemand: 'catalog.onDemand' }).map(([id, label]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>

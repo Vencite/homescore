@@ -272,7 +272,7 @@ export function RemindersView({ householdId, actor, id, onInbox }: Props & { id?
   )
 }
 
-export function ReminderDashboard({ householdId, actor, onOpen }: Props & { onOpen: (id?: string) => void }) {
+export function ReminderDashboard({ householdId, actor, onOpen, onSend }: Props & { onOpen: (id?: string) => void; onSend: () => void }) {
   const { t } = useTranslation()
   const query = useReminderPages(actor, 'received', 'pending')
   const page = query.data?.pages[0]
@@ -280,9 +280,10 @@ export function ReminderDashboard({ householdId, actor, onOpen }: Props & { onOp
     <section className="card">
       <header className="section-head">
         <h2>{t('reminders.received')}{page && ' (' + page.pending + ')'}</h2>
-        <button className="link" onClick={() => onOpen()}>{t('reminders.inboxLink')}</button>
+        <SendReminderButton householdId={householdId} actor={actor} dashboard onClick={onSend} />
       </header>
       {query.isError && !page ? <QueryState failed retry={query.refetch} /> : page?.items.length ? <ReminderRows householdId={householdId} actor={actor} items={page.items.slice(0, 3)} compact onOpen={(item) => onOpen(item.id)} /> : null}
+      <button className="link" onClick={() => onOpen()}>{t('reminders.inboxLink')}</button>
     </section>
   )
 }
@@ -291,13 +292,16 @@ export function SendReminderButton({ householdId, actor, dashboard, onClick }: P
   const { t } = useTranslation()
   const members = useHouseholdMembers(householdId)
   const eligible = members.data?.some(({ active, user }) => active && user !== actor)
+  if (dashboard) return eligible ? <button className="icon-button" type="button" aria-label={t('reminders.dashboardSend')} onClick={onClick}>
+    <Bell aria-hidden="true" />
+  </button> : null
   return (
     <div>
-      <button type="button" className={dashboard ? undefined : 'primary-button'} disabled={!eligible} onClick={onClick}>
-        <Bell aria-hidden="true" /> {t(dashboard ? 'reminders.dashboardSend' : 'reminders.new')}
+      <button type="button" className="primary-button" disabled={!eligible} onClick={onClick}>
+        <Bell aria-hidden="true" /> {t('reminders.new')}
       </button>
-      {members.isSuccess && !eligible && !dashboard && <p>{t('reminders.noRecipient')}</p>}
-      {members.isError && !dashboard && <QueryState failed retry={members.refetch} />}
+      {members.isSuccess && !eligible && <p>{t('reminders.noRecipient')}</p>}
+      {members.isError && <QueryState failed retry={members.refetch} />}
     </div>
   )
 }

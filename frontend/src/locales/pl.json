@@ -137,7 +137,7 @@
   "csv.reason.reference_name": "Nazwa jest za długa, by utworzyć pozycję. Wybierz istniejącą.",
   "csv.reason.invalid_stage": "Sprawdź nazwę, rodzaj kategorii i ikonę planowanej pozycji.",
   "csv.reviewChanged": "Katalog się zmienił. Sprawdź odświeżone liczby i różnice przed ponownym importem.",
-  "csv.actions": "Operacje CSV katalogu",
+  "catalog.moreActions": "Akcje katalogu",
   "csv.import": "Importuj CSV",
   "csv.export": "Eksportuj CSV",
   "csv.exportScope": "Eksport obejmuje aktywny katalog. Wyszukiwanie, grupowanie i filtry nie wpływają na pobrany plik.",

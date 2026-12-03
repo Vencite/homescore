@@ -15,7 +15,7 @@ Use the instance address, such as `https://homescore.example.test`, with the `/a
 | --- | --- |
 | `read` | Own identity and household, shared catalogue and references, history, scores, goals and suggestions |
 | `completions:write` | Create, edit and delete your own completions |
-| `catalog:write` | Write tasks, categories and rooms, and delete categories subject to their rules |
+| `catalog:write` | Write tasks, categories and rooms, and delete individual tasks, rooms and categories |
 | `goals:write` | Set weekly goals |
 | `reminders:read` | Read reminders where the token actor is a participant |
 | `reminders:write` | Send and manage reminders as the token actor |
@@ -108,6 +108,7 @@ icon field to set an icon during reconciliation. The UI displays a neutral fallb
 | `GET /api/tasks/{id}?all=true` | ID, optional `all=true` for archived tasks | Task object as in the list, or 404 if unavailable |
 | `POST /api/tasks` | `{"name":"Okno","category":"cleaning","points":2}` | New task object `{"id":"t","name":"Okno","points":2}` |
 | `PATCH /api/tasks/{id}` | `{"is_active":false}` archives, true restores, and `needs_done` flags a task as needing attention | Updated object `{"id":"t","is_active":false}` |
+| `DELETE /api/tasks/{id}` | Removes the task from the catalogue. Keeps history, cancels pending reminders and clears live needs and coverage | `null` |
 | `GET /api/tasks/csv?all=true` | CSV export independent of catalogue filters. Use `all=true` to include archived tasks or `template=true` for the synthetic template. Bearer scope `read` | UTF-8 CSV attachment |
 | `POST /api/tasks/csv/preview` | Member session or Bearer `catalog:write`. Multipart CSV with optional mappings and reconciliation | Create-only preview or reconciliation review |
 | `POST /api/tasks/csv/import` | Member session or Bearer `catalog:write`. Same multipart data and confirmation | Commit counts for the selected mode |
@@ -115,13 +116,59 @@ icon field to set an icon during reconciliation. The UI displays a neutral fallb
 | `GET /api/categories/{id}` | ID, optional `all=true` includes disabled categories | Category object as in the list, or 404 after deletion |
 | `POST /api/categories` | `{"name":"Ogród","kind":"other","icon":"leaf"}` | `{"id":"c","name":"Ogród","kind":"other","icon":"leaf","sort_order":0,"is_active":true,"builtin":false}` |
 | `PATCH /api/categories/{id}` | `{"name":"Rośliny"}` | Updated object `{"id":"c","name":"Rośliny"}` |
-| `DELETE /api/categories/{id}` | Moves tasks to `other`, clears the preference and preserves snapshots. 404 for `other` or a deleted category | `null` |
+| `DELETE /api/categories/{id}` | Moves tasks to `other`, clears the preference and preserves snapshots. The fallback `other` returns 404 with `catalogue_protected` | `null` |
 | `GET /api/rooms?all=true` | Optional `all=true` includes disabled rooms. Active first, then sort order, name and ID | `[{"id":"r","name":"Salon","icon":"sofa","sort_order":0,"is_active":true}]` |
 | `GET /api/rooms/{id}` | ID, optional `all=true` includes disabled rooms | Room object as in the list, or 404 |
 | `POST /api/rooms` | `{"name":"Salon","icon":"sofa"}` | `{"id":"r","name":"Salon","icon":"sofa","sort_order":0,"is_active":true}` |
 | `PATCH /api/rooms/{id}` | `{"is_active":false}` disables the room, true restores it | Updated object `{"id":"r","is_active":false}` |
+| `DELETE /api/rooms/{id}` | Removes the room from the catalogue and clears its assignment on remaining tasks | `null` |
 
 Tasks return `expand.room`, `expand.category`, `archived_at`, `created_by` and computed `statusInfo` among other fields. The latest completion is shared across the household. Statuses are `no_history`, `ok`, `due`, `needed` and `on_demand`. Catalogue edits preserve saved completions.
+
+### Catalogue deletion
+
+Single deletes accept any active household session and Bearer `catalog:write`.
+Successful deletes return JSON `null`. Missing or already deleted IDs return
+`not_found` (404), including detail requests with `all=true`. Archive and disable
+remain reversible. Deleted IDs cannot be restored, assigned to tasks, or used
+to log new completions or reminders. Existing completions keep their task,
+room and category IDs and snapshots, including for historical filters. Planned
+entries can still be corrected or removed by their author under existing rules.
+Historical coverage stays linked to the completion. Cancelling a pending
+reminder because its task was deleted sets `cancellationReason` to
+`catalog_task_deleted`. Undoing a completion after its task was deleted cancels
+the linked reminder with the same reason.
+
+Built-in categories can be renamed, restyled, reordered, and, except `other`,
+disabled or deleted. Changing a built-in kind or disabling `other` returns
+`catalogue_protected` (409). A CSV reconcile can explicitly stage a replacement
+for a removed reference, including a former built-in label, with a new ID.
+Deleted records never match an import.
+
+### Bulk catalogue deletion
+
+Both POST operations require an owner cookie session and matching
+`X-HomeScore-User`. All Bearer tokens are denied.
+
+| Operation | Access | Body and result |
+| --- | --- | --- |
+| `POST /api/catalog/deletion/preview` | Owner session | Send `{"scope":"tasks"}` and receive affected counts and a preview token |
+| `POST /api/catalog/deletion/apply` | Owner session | Send the same scope and its `token` after confirming. Returns the exact counts committed |
+
+The four scopes are `tasks`, `rooms`, `categories` and `all`. Counts include
+active and archived or disabled entries, affected tasks, cancelled reminders,
+removed live coverage links and any cleared category exclusion. The total for
+each type includes its archived or disabled count. Only tasks that remain
+in the catalogue count toward detached or recategorized tasks.
+The active fallback category `other` is excluded from removal. Accounts,
+goals, completion records and unrelated settings remain intact.
+
+The token binds the actor, scope and affected state. The server verifies it
+inside the write transaction. A changed scope, changed affected state,
+invalid token or server restart returns `catalogue_preview_stale` (409)
+without deleting anything. Fetch a preview and confirm again. Repeating an
+applied nonempty request returns the same conflict. An unchanged empty scope
+can be applied as a no-op.
 
 ### Catalogue CSV v1
 

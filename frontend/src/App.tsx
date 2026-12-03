@@ -23,7 +23,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { loadSession, logout, type SessionState } from './lib/homescore'
 import { AuthShell, BrandLockup, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
-import { maintenanceTabs } from './features/settings/maintenanceTabs'
+import { catalogueAdmin, maintenanceTabs } from './features/settings/maintenanceTabs'
 import { SettingsTiles } from './features/settings/SettingsTiles'
 import { TaskCatalog } from './views/TaskCatalog'
 import { RoomsManager } from './views/RoomsManager'
@@ -275,7 +275,7 @@ function App() {
     '/ustawienia/poczta': t('mail.title'),
     '/ustawienia/jezyk': t('common.language'),
     '/ustawienia/uzytkownicy': t('common.members'),
-    ...(session.user.role === 'owner' ? Object.fromEntries(maintenanceTabs.map(({ path, label }) => [path, t(label)])) : {}),
+    ...(session.user.role === 'owner' ? Object.fromEntries([...maintenanceTabs, catalogueAdmin].map(({ path, label }) => [path, t(label)])) : {}),
   }
   const title = settingsTitles[path] ?? t(activeRoute.title)
   const shell = (

@@ -296,8 +296,8 @@ func (p *csvRefPlanner) resolve(field, name, kind string, row int) (string, stri
 	}
 	group := p.groups[key]
 	if group == nil {
-		canCreate := reason == "reference_missing" && mapped == "" && (kind == "" || kind == "named")
-		// A staged custom category must resolve by name on a subsequent import.
+		canCreate := reason == "reference_missing" && mapped == ""
+		// Stage a missing label only when it also has no unqualified match.
 		_, nameReason := resolveCSVRef(refs, name, "", "")
 		canCreate = canCreate && nameReason == "reference_missing"
 		displayName := strings.TrimSpace(name)
@@ -350,7 +350,7 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 	}
 	p := csvRefPlanner{input: input, refs: map[string][]csvReference{}, snapshot: map[string]resolvedRef{}, groups: map[string]*csvRefGroup{}, stages: map[string]plannedRef{}}
 	for field, query := range map[string]string{
-		"room":     "SELECT id,name,'',is_active,0 FROM rooms",
+		"room":     "SELECT id,name,'',is_active,0 FROM rooms WHERE NOT deleted",
 		"category": "SELECT id,name,kind,is_active,builtin AND system_name FROM categories WHERE NOT deleted",
 	} {
 		refs, err := csvRefs(ctx, db, query)

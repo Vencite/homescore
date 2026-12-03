@@ -82,7 +82,7 @@ func validateSchedule(p taskPatch) error {
 
 func readSchedule(ctx context.Context, tx *sql.Tx, id string) (schedule, error) {
 	var state schedule
-	err := tx.QueryRowContext(ctx, "SELECT scope,cadence_type,active_months FROM tasks WHERE id=?", id).
+	err := tx.QueryRowContext(ctx, "SELECT scope,cadence_type,active_months FROM tasks WHERE id=? AND NOT deleted", id).
 		Scan(&state.Scope, &state.Cadence, &state.Months)
 	return state, err
 }
@@ -158,7 +158,7 @@ func replaceCoverage(ctx context.Context, tx *sql.Tx, parent string, children []
 			return coverageError()
 		}
 		seen[child] = true
-		result, err := tx.ExecContext(ctx, "INSERT INTO task_coverage(parent,child) SELECT ?,id FROM tasks WHERE id=?", parent, child)
+		result, err := tx.ExecContext(ctx, "INSERT INTO task_coverage(parent,child) SELECT ?,id FROM tasks WHERE id=? AND NOT deleted", parent, child)
 		if err != nil {
 			return err
 		}

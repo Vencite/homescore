@@ -11,6 +11,7 @@ export type Reminder = {
   text: string
   task: string | null
   taskAvailable: boolean
+  cancellationReason?: string
   note: string
   due: string
   status: 'pending' | 'done' | 'dismissed' | 'cancelled'

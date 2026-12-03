@@ -27,8 +27,9 @@ labels as snapshots. Only participants can access them. A recipient can resolve
 a reminder without a scoring entry. A catalogue completion can resolve a
 pending reminder for its own actor and task in the same transaction. Completion
 correction retains the link. A deletion trigger reopens the linked reminder or
-cancels it when its recipient is inactive. Deactivating a member cancels their
-pending incoming reminders in the same transaction. The database backup
+cancels it when its recipient is inactive or its task has been deleted.
+Deleting a catalogue task cancels its pending reminders. Deactivating a member
+cancels their pending incoming reminders in the same transaction. The database backup
 includes reminder records, links and idempotency keys.
 
 ## Completions and scoring weeks
@@ -66,6 +67,14 @@ within the minimum gap requires confirmation. Archived tasks are excluded
 from recommendations. Task type and priority remain available for older
 records and clients. See the [catalogue API](API.md#catalogue) for filtering,
 status and recommendations.
+
+Deleted tasks, rooms and categories retain their IDs for historical references.
+Live lookups and CSV matching omit them. Deletion clears current task needs and
+coverage edges, detaches room assignments, or moves remaining tasks to the active
+`other` fallback category. Completion snapshots, planned entries and historical
+coverage keep their original references. Individual and bulk deletion share one
+transactional service. Bulk apply validates the actor, scope and affected state
+before changing catalogue rows.
 
 ## Locale and security boundaries
 

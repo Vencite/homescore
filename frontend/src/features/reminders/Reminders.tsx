@@ -195,6 +195,7 @@ export function ReminderRows({ householdId, actor, items, compact = false, onOpe
                 </p>
                 {!compact && item.note && <p>{item.note}</p>}
                 {!compact && !received && <p>{displayDate((item.resolved ?? item.created).slice(0, 10))}</p>}
+                {item.cancellationReason === 'catalog_task_deleted' && <p>{t('catalogueDeletion.reminderCancelled')}</p>}
                 {!compact && pending && item.kind === 'catalogue' && !item.taskAvailable && <p>{t('errors.reminder_task_unavailable')}</p>}
               </div>
               {!compact && pending && received && (item.kind === 'text' || linkable) && (

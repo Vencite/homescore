@@ -81,6 +81,12 @@ func TestUpgradeCompletionSnapshots(t *testing.T) {
 		t.Fatalf("legacy language or built-in name changed: %q %v %q %v: %v", householdLocale, inherited, categoryName, systemName, err)
 	}
 
+	var liveTask, liveRoom bool
+	err = db.QueryRowContext(ctx, "SELECT NOT t.deleted,NOT r.deleted FROM tasks t JOIN rooms r ON r.id=t.room WHERE t.id='t'").Scan(&liveTask, &liveRoom)
+	if err != nil || !liveTask || !liveRoom {
+		t.Fatalf("existing catalogue disappeared after upgrade: %v %v (%v)", liveTask, liveRoom, err)
+	}
+
 	var violations int
 	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pragma_foreign_key_check").Scan(&violations); err != nil || violations != 0 {
 		t.Fatalf("foreign keys: %d %v", violations, err)

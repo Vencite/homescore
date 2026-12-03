@@ -501,6 +501,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
     patch:
       summary: Update a category
+      description: Returns catalogue_protected (409) when changing a built-in kind or disabling other.
       x-session-role: member
       security:
       - sessionCookie: []
@@ -529,6 +530,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
     delete:
       summary: Delete a category and move its tasks to other
+      description: Returns catalogue_protected (404) for the mandatory other category.
       x-session-role: member
       security:
       - sessionCookie: []
@@ -936,6 +938,55 @@ paths:
         '403': {$ref: '#/components/responses/HTTP403'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/catalog/deletion/preview:
+    post:
+      summary: Preview bulk catalogue deletion
+      x-session-role: owner
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CatalogueDeletionScope'}
+      responses:
+        '200':
+          description: Authoritative counts and actor-bound preview token
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogueDeletionPreview'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/catalog/deletion/apply:
+    post:
+      summary: Apply bulk catalogue deletion
+      x-session-role: owner
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CatalogueDeletionConfirmation'}
+      responses:
+        '200':
+          description: Exact counts committed in one transaction
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogueDeletionImpact'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {description: 'catalogue_preview_stale: preview no longer matches the scope, actor or affected records', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/catalog/workload:
     get:
       summary: Estimate the catalogue workload for a scoring week
@@ -1130,6 +1181,24 @@ paths:
         '409': {$ref: '#/components/responses/HTTP409'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Delete a room and detach its tasks
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Removed from the live catalogue. Historical references are preserved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/reminders:
     get:
@@ -1579,6 +1648,24 @@ paths:
         '409': {$ref: '#/components/responses/HTTP409'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Delete a task and cancel its pending reminders
+      x-session-role: member
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Removed from the live catalogue. Historical references are preserved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/tokens:
     get:
@@ -2107,6 +2194,41 @@ components:
           $ref: '#/components/schemas/TaskStatus'}}, required: [name, room, category, description, aliases, points, task_type,
         cadence_type, interval_days, min_gap_days, estimated_minutes, priority, counts_toward_weekly_goal, is_active, needs_done,
         id, archived_at, created_by, expand, statusInfo]}
+    CatalogueDeletionScope:
+      type: object
+      required: [scope]
+      additionalProperties: false
+      properties:
+        scope: {type: string, enum: [tasks, rooms, categories, all]}
+    CatalogueDeletionConfirmation:
+      type: object
+      required: [scope, token]
+      additionalProperties: false
+      properties:
+        scope: {type: string, enum: [tasks, rooms, categories, all]}
+        token: {type: string, pattern: '^[a-f0-9]{64}$'}
+    CatalogueDeletionImpact:
+      type: object
+      required: [tasks, archived_tasks, rooms, disabled_rooms, categories, disabled_categories, detached_tasks, recategorized_tasks, cancelled_reminders, coverage_links, cleared_exclusion]
+      properties:
+        tasks: {type: integer, minimum: 0}
+        archived_tasks: {type: integer, minimum: 0}
+        rooms: {type: integer, minimum: 0}
+        disabled_rooms: {type: integer, minimum: 0}
+        categories: {type: integer, minimum: 0}
+        disabled_categories: {type: integer, minimum: 0}
+        detached_tasks: {type: integer, minimum: 0}
+        recategorized_tasks: {type: integer, minimum: 0}
+        cancelled_reminders: {type: integer, minimum: 0}
+        coverage_links: {type: integer, minimum: 0}
+        cleared_exclusion: {type: integer, minimum: 0}
+    CatalogueDeletionPreview:
+      allOf:
+      - {$ref: '#/components/schemas/CatalogueDeletionImpact'}
+      - type: object
+        required: [token]
+        properties:
+          token: {type: string, pattern: '^[a-f0-9]{64}$'}
     Reminder:
       type: object
       required: [id, sender, recipient, senderName, recipientName, kind, text, task, taskAvailable, note, due, status, created, updated, resolved, completion]
@@ -2120,6 +2242,7 @@ components:
         text: {type: string}
         task: {type: string, nullable: true}
         taskAvailable: {type: boolean}
+        cancellationReason: {type: string, enum: ['', catalog_task_deleted]}
         note: {type: string}
         due: {type: string, description: 'ISO local date or empty'}
         status: {type: string, enum: [pending, done, dismissed, cancelled]}

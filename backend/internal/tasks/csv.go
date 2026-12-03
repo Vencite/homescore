@@ -566,7 +566,7 @@ func planCSV(ctx context.Context, db taskReader, input csvRequest, now time.Time
 		report.Issues = append(report.Issues, *input.issue)
 		return report, nil, nil
 	}
-	rooms, err := csvRefs(ctx, db, "SELECT id,name,'',is_active,0 FROM rooms")
+	rooms, err := csvRefs(ctx, db, "SELECT id,name,'',is_active,0 FROM rooms WHERE NOT deleted")
 	if err != nil {
 		return report, nil, err
 	}

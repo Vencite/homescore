@@ -209,6 +209,7 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	updater.API{Directory: updater.Mount, Version: version, Commit: buildCommit}.Register(mux, session)
 	taskCatalog := tasks.Service{DB: db, Location: location}
 	taskCatalog.Register(mux, session.Require)
+	taskCatalog.RegisterBulkDeletion(mux, session.RequireOwner)
 	catalog.Service{DB: db, Location: location}.Register(mux, session)
 	reminders.Service{DB: db}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)

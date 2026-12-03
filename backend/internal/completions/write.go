@@ -114,7 +114,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		if !confirmEarly {
 			var lastDate sql.NullString
 			err := tx.QueryRowContext(ctx, `SELECT MAX(l.completed_at) FROM tasks t JOIN task_executions l ON l.task=t.id
-    WHERE t.id=? AND t.is_active AND l.completed_at<=?
+    WHERE t.id=? AND NOT t.deleted AND t.is_active AND l.completed_at<=?
       AND (t.scope='shared' OR l.user_id=?) AND (l.coverage_scope IS NULL OR l.coverage_scope=t.scope)
       AND (ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days OR
            (l.coverage_scope IS NOT NULL AND l.completed_at=?))`, input.Task, today, user, input.Date, input.Date).Scan(&lastDate)
@@ -136,7 +136,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
-   FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
+   FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND NOT t.deleted AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
 	} else {
 		if input.CoveredTasks != nil {
 			return nil, web.BadRequest("Zadania składowe wymagają zadania z katalogu.")
@@ -148,7 +148,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 			input.Category = "other"
 		}
 		result, err = tx.ExecContext(ctx, insert+`SELECT ?,NULL,?,?,?,1,?,?,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
-   FROM categories c LEFT JOIN rooms r ON r.id=? AND r.is_active WHERE c.id=? AND c.is_active AND (?='' OR r.id IS NOT NULL)`, id, user, input.Date, input.Week, *input.Points, input.Name, input.Note, input.Room, input.Category, input.Room)
+   FROM categories c LEFT JOIN rooms r ON r.id=? AND NOT r.deleted AND r.is_active WHERE c.id=? AND NOT c.deleted AND c.is_active AND (?='' OR r.id IS NOT NULL)`, id, user, input.Date, input.Week, *input.Points, input.Name, input.Note, input.Room, input.Category, input.Room)
 	}
 	if err != nil {
 		return nil, err
@@ -222,7 +222,7 @@ func (s Service) correct(w http.ResponseWriter, r *http.Request) (any, error) {
 		if category == "" {
 			category = "other"
 		}
-		if err := tx.QueryRowContext(ctx, "SELECT name,kind FROM categories WHERE id=? AND is_active", category).Scan(&categoryName, &kind); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT name,kind FROM categories WHERE id=? AND NOT deleted AND is_active", category).Scan(&categoryName, &kind); err != nil {
 			return nil, err
 		}
 	}
@@ -230,7 +230,7 @@ func (s Service) correct(w http.ResponseWriter, r *http.Request) (any, error) {
 		room = sql.NullString{String: *input.Room, Valid: *input.Room != ""}
 		roomName, roomIcon = "", ""
 		if room.Valid {
-			if err := tx.QueryRowContext(ctx, "SELECT name,icon FROM rooms WHERE id=? AND is_active", room).Scan(&roomName, &roomIcon); err != nil {
+			if err := tx.QueryRowContext(ctx, "SELECT name,icon FROM rooms WHERE id=? AND NOT deleted AND is_active", room).Scan(&roomName, &roomIcon); err != nil {
 				return nil, err
 			}
 		}

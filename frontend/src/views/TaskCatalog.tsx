@@ -1,3 +1,4 @@
+import { CatalogueDelete } from '../components/ui/CatalogueDelete'
 import { ViewSettings } from '../components/ui/ViewSettings'
 import { useViewSettings } from '../lib/useViewSettings'
 import { categoryName } from '../lib/tasks'
@@ -54,6 +55,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const [applied, setApplied] = useState({ ...defaultFilters, room: path.startsWith('/pomieszczenia/') ? path.slice('/pomieszczenia/'.length) : '', status: path === '/zalegle' ? 'due' : '', quick: path === '/szybkie' || path === '/szybkie-punkty' })
   const { room, category, status, type, quick, archived } = applied
   const [filters, setFilters] = useState(false)
+  const [removing, setRemoving] = useState<Task | null>(null)
   const [action, setAction] = useState<Task | null>(null)
   const [editing, setEditing] = useState<Task | null | undefined>()
   const tasks = useTasks(householdId, true)
@@ -291,6 +293,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                       if (task.is_active) setAction(task)
                       else changeActive(task)
                     }}>{t(task.is_active ? 'catalog.archive' : 'catalog.restore')}</button>
+                    <button type="button" onClick={() => { close(); setRemoving(task) }}>{t('catalogueDeletion.delete')}</button>
                   </>
                 )}
               </AnchoredPopover>
@@ -367,6 +370,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
           )}
         </FilterDrawer>
       )}
+      {removing && <CatalogueDelete resource="tasks" id={removing.id} name={removing.name} onClose={() => setRemoving(null)} />}
       {action && (
         <Dialog
           title={action.name}

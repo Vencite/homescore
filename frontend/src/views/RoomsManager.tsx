@@ -1,3 +1,4 @@
+import { CatalogueDelete } from '../components/ui/CatalogueDelete'
 import { ApiUserContext } from '../lib/api'
 import { ViewSettings } from '../components/ui/ViewSettings'
 import { useViewSettings } from '../lib/useViewSettings'
@@ -20,6 +21,7 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
   const roomsQuery = useRoomsAll(householdId)
   const updateMutation = useUpdateRoom(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [removing, setRemoving] = useState<Room | null>(null)
   const [editing, setEditing] = useState<Room | null>(null)
 
   const actor = useContext(ApiUserContext)
@@ -104,9 +106,10 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                   <Pencil aria-hidden="true" />
                 </button>
                 <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: room.name })} iconOnly>
-                  {(close) => <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>
+                  {(close) => <><button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>
                     {room.is_active ? t('common.disable') : t('common.enable')}
-                  </button>}
+                  </button>
+                  <button type="button" onClick={() => { close(); setRemoving(room) }}>{t('catalogueDeletion.delete')}</button></>}
                 </AnchoredPopover>
               </div>
             </li>
@@ -114,6 +117,7 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
         </ul>
       )}
 
+      {removing && <CatalogueDelete resource="rooms" id={removing.id} name={removing.name} onClose={() => setRemoving(null)} />}
       {sheetOpen && (
         <RefCreateSheet
           kind="room"

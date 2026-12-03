@@ -21,16 +21,15 @@ type referenceInput struct {
 }
 
 func (s Service) registerReferences(mux web.Router, require func(web.Handler) http.Handler) {
-	mux.Handle("DELETE /api/categories/{id}", require(s.deleteCategory))
+	mux.Handle("DELETE /api/categories/{id}", require(s.deleteEntry("categories")))
+	mux.Handle("DELETE /api/rooms/{id}", require(s.deleteEntry("rooms")))
 	for table, extra := range map[string]string{"rooms": "icon", "categories": "kind"} {
 		// Table and column names are selected here, independently of request data.
 		fields := "json_object('id',id,'name',name,'sort_order',sort_order,'is_active',json(CASE is_active WHEN 1 THEN 'true' ELSE 'false' END),'" + extra + "'," + extra + ")"
-		updateWhere := " WHERE id=?"
-		listWhere := " WHERE (? OR is_active)"
+		updateWhere := " WHERE id=? AND NOT deleted"
+		listWhere := " WHERE (? OR is_active) AND NOT deleted"
 		if table == "categories" {
 			fields = strings.TrimSuffix(fields, ")") + ",'icon',icon,'builtin',json(CASE builtin WHEN 1 THEN 'true' ELSE 'false' END),'system_name',json(CASE system_name WHEN 1 THEN 'true' ELSE 'false' END))"
-			updateWhere += " AND NOT deleted"
-			listWhere += " AND NOT deleted"
 		}
 		mux.Handle("GET /api/"+table, require(func(_ http.ResponseWriter, r *http.Request) (any, error) {
 			return web.List(s.DB.QueryContext(r.Context(), "SELECT "+fields+" FROM "+table+listWhere+" ORDER BY is_active DESC,sort_order,name,id", r.URL.Query().Get("all") == "true"))
@@ -51,20 +50,34 @@ func (s Service) registerReferences(mux web.Router, require func(web.Handler) ht
 				value = input.Kind
 			}
 			ctx := r.Context()
+			tx, err := s.DB.BeginTx(ctx, nil)
+			if err != nil {
+				return nil, err
+			}
+			defer tx.Rollback()
 			id := r.PathValue("id")
 			if id == "" {
 				id = rand.Text()
-				if err := insertReference(ctx, s.DB, table, id, input); err != nil {
+				if err := insertReference(ctx, tx, table, id, input); err != nil {
 					return nil, err
 				}
 			} else {
 				query := "UPDATE " + table + " SET name=COALESCE(?,name)," + extra + "=COALESCE(?," + extra + "),sort_order=COALESCE(?,sort_order),is_active=COALESCE(?,is_active)"
 				args := []any{input.Name, value, input.SortOrder, input.Active}
 				if table == "categories" {
+					var builtin bool
+					var kind string
+					err := tx.QueryRowContext(ctx, "SELECT builtin,kind FROM categories WHERE id=? AND NOT deleted", id).Scan(&builtin, &kind)
+					if err != nil {
+						return nil, err
+					}
+					if (builtin && input.Kind != nil && *input.Kind != kind) || (id == "other" && input.Active != nil && !*input.Active) {
+						return nil, catalogueProtected
+					}
 					query = "UPDATE categories SET name=COALESCE(?,name),kind=CASE WHEN builtin THEN kind ELSE COALESCE(?,kind) END,sort_order=COALESCE(?,sort_order),is_active=CASE WHEN id='other' THEN 1 ELSE COALESCE(?,is_active) END,icon=COALESCE(?,icon),system_name=CASE WHEN ? IS NULL THEN system_name ELSE 0 END"
 					args = append(args, input.Icon, input.Name)
 				}
-				result, err := s.DB.ExecContext(ctx, query+updateWhere, append(args, id)...)
+				result, err := tx.ExecContext(ctx, query+updateWhere, append(args, id)...)
 				if err != nil {
 					return nil, err
 				}
@@ -76,38 +89,15 @@ func (s Service) registerReferences(mux web.Router, require func(web.Handler) ht
 					return nil, sql.ErrNoRows
 				}
 			}
-			return web.One(s.DB.QueryRowContext(ctx, "SELECT "+fields+" FROM "+table+" WHERE id=?", id))
+			result, err := web.One(tx.QueryRowContext(ctx, "SELECT "+fields+" FROM "+table+" WHERE id=?", id))
+			if err != nil {
+				return nil, err
+			}
+			return result, tx.Commit()
 		})
 		mux.Handle("POST /api/"+table, save)
 		mux.Handle("PATCH /api/"+table+"/{id}", save)
 	}
-}
-
-func (s Service) deleteCategory(_ http.ResponseWriter, r *http.Request) (any, error) {
-	ctx, id := r.Context(), r.PathValue("id")
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE categories SET deleted=1,is_active=0 WHERE id=? AND id!='other' AND NOT deleted", id)
-	if err != nil {
-		return nil, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return nil, err
-	}
-	if n != 1 {
-		return nil, sql.ErrNoRows
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET category='other' WHERE category=?", id); err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE household_preferences SET excluded_category=NULL WHERE excluded_category=?", id); err != nil {
-		return nil, err
-	}
-	return nil, tx.Commit()
 }
 
 func normalizeReference(table string, input *referenceInput) error {

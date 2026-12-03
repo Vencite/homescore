@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"homescore/internal/web"
 )
 
 type taskValues struct {
@@ -79,12 +81,20 @@ func insertTask(ctx context.Context, db taskWriter, id string, t taskValues, act
 	if t.NeedsDone {
 		needSince = now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano)
 	}
-	_, err := db.ExecContext(ctx, `
+	result, err := db.ExecContext(ctx, `
 		INSERT INTO tasks (id,room,category,name,description,points,task_type,cadence_type,interval_days,
 			counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases,scope,active_months)
-		SELECT ?,NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)`,
+		SELECT ?,NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)
+		AND (?='' OR EXISTS (SELECT 1 FROM rooms WHERE id=? AND NOT deleted))`,
 		id, t.Room, t.Category, t.Name, t.Description, t.Points, t.Type, t.Cadence, t.Interval,
-		t.Counts, t.Priority, t.Active, archivedAt, actor, t.MinGap, t.Minutes, needSince, t.Aliases, t.Scope, t.Months, t.Category)
+		t.Counts, t.Priority, t.Active, archivedAt, actor, t.MinGap, t.Minutes, needSince, t.Aliases, t.Scope, t.Months, t.Category, t.Room, t.Room)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err == nil && count == 0 {
+		return web.BadRequest("Pomieszczenie lub kategoria jest niedostępna.")
+	}
 	return err
 }
 

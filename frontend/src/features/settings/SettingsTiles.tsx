@@ -1,3 +1,5 @@
+import { CatalogueAdministration } from './CatalogueAdministration'
+import { catalogueAdmin } from './maintenanceTabs'
 import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { LanguageSelect } from '../../locales/LanguageSelect'
@@ -61,6 +63,7 @@ export function SettingsTiles({
       </div>
     )
   }
+  if (path === catalogueAdmin.path) return isOwner ? <CatalogueAdministration /> : <p role="alert">{t('settings.ownerRequired')}</p>
   if (maintenanceTabs.some((tab) => tab.path === path)) {
     return isOwner ? <Maintenance path={path} onNavigate={onNavigate} /> : <p role="alert">{t('settings.ownerRequired')}</p>
   }
@@ -88,7 +91,7 @@ export function SettingsTiles({
       id: 'admin',
       name: t('settings.administration'),
       rows: [
-        ...(isOwner ? [...maintenanceTabs, { label: 'mail.title', icon: Mail, path: '/ustawienia/poczta' }] : []),
+        ...(isOwner ? [...maintenanceTabs, catalogueAdmin, { label: 'mail.title', icon: Mail, path: '/ustawienia/poczta' }] : []),
         { label: 'common.language', icon: Languages, path: '/ustawienia/jezyk' },
       ],
     },

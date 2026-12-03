@@ -21,6 +21,7 @@ const refSchema = z.object({
   name: z.string().trim().min(2, 'catalog.nameMinLength'),
   kind: z.enum(['cleaning', 'cooking', 'pets', 'other']).optional(),
   icon: z.string().trim().max(64).optional(),
+  sort_order: z.number().int().safe().optional(),
 })
 
 type RefFormValues = z.infer<typeof refSchema>
@@ -59,6 +60,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
       name: editing?.type === 'category' ? categoryName(editing.record) : editing?.record.name ?? '',
       kind: editing?.type === 'category' ? editing.record.kind : 'cleaning',
       icon: editing?.record.icon ?? '',
+      sort_order: editing?.record.sort_order,
     },
   })
 
@@ -86,7 +88,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         if (editing?.type === 'category') {
           await updateCategoryMutation.mutateAsync({
             categoryId: editing.record.id,
-            patch: { ...(dirtyFields.name ? { name: values.name.trim() } : {}), kind: values.kind, ...(dirtyFields.icon ? { icon: values.icon || '' } : {}) },
+            patch: { ...(dirtyFields.name ? { name: values.name.trim() } : {}), kind: values.kind, ...(dirtyFields.sort_order ? { sort_order: values.sort_order } : {}), ...(dirtyFields.icon ? { icon: values.icon || '' } : {}) },
           })
         } else {
           const category = await createCategoryMutation.mutateAsync({
@@ -146,6 +148,13 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
             </select>
           </label>
         )}
+
+        {editing?.type === 'category' && <label className="field">
+          <span>{t('catalogueDeletion.sortOrder')}</span>
+          <input type="number" step={1} required aria-invalid={Boolean(errors.sort_order)}
+            {...register('sort_order', { valueAsNumber: true })} />
+          {errors.sort_order && <span className="field-error" role="alert">{t('catalogueDeletion.invalidSortOrder')}</span>}
+        </label>}
 
         <IconField value={icon ?? ''} disabled={isSubmitting}
           onChange={(icon) => setValue('icon', icon, { shouldDirty: true })} />

@@ -91,7 +91,7 @@ func readSnapshot(ctx context.Context, tx *sql.Tx, week time.Time) (snapshot, er
 	rows, err := tx.QueryContext(ctx, `SELECT t.id,t.name,COALESCE(t.room,''),COALESCE(r.name,''),t.category,c.name,
 		CASE WHEN c.system_name THEN c.kind ELSE '' END,t.scope,t.active_months,t.interval_days,t.estimated_minutes,t.points,
 		t.is_active,t.counts_toward_weekly_goal,EXISTS(SELECT 1 FROM task_coverage WHERE child=t.id)
-		FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category ORDER BY t.id`)
+		FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE NOT t.deleted ORDER BY t.id`)
 	if err != nil {
 		return data, err
 	}

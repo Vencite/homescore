@@ -96,6 +96,7 @@ func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler
 	mux.Handle("POST /api/tasks/csv/preview", require(s.previewCSV))
 	mux.Handle("POST /api/tasks/csv/import", require(s.importCSV))
 	mux.Handle("PATCH /api/tasks/{id}", require(s.save))
+	mux.Handle("DELETE /api/tasks/{id}", require(s.deleteEntry("tasks")))
 	s.registerReferences(mux, require)
 }
 
@@ -179,7 +180,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s Service) detail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	today := time.Now().In(s.Location)
-	return scanTask(s.DB.QueryRowContext(r.Context(), selectTask+" WHERE t.id=? AND (? OR t.is_active)", today.Format(time.DateOnly), auth.Current(r).ID, r.PathValue("id"), r.URL.Query().Get("all") == "true"), today)
+	return scanTask(s.DB.QueryRowContext(r.Context(), selectTask+" WHERE t.id=? AND NOT t.deleted AND (? OR t.is_active)", today.Format(time.DateOnly), auth.Current(r).ID, r.PathValue("id"), r.URL.Query().Get("all") == "true"), today)
 }
 
 type taskReader interface {
@@ -191,7 +192,7 @@ func (s Service) List(ctx context.Context, all bool, today time.Time, actor stri
 }
 
 func listTasks(ctx context.Context, db taskReader, all bool, today time.Time, actor string) ([]Task, error) {
-	rows, err := db.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), actor, all)
+	rows, err := db.QueryContext(ctx, selectTask+` WHERE NOT t.deleted AND (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), actor, all)
 	if err != nil {
 		return nil, err
 	}
@@ -244,9 +245,6 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	} else {
 		old, err = readSchedule(ctx, tx, id)
-		if err == sql.ErrNoRows {
-			return nil, web.BadRequest("Zadanie lub kategoria jest niedostępna.")
-		}
 		if err != nil {
 			return nil, err
 		}
@@ -279,8 +277,8 @@ func updateTask(ctx context.Context, db taskWriter, id string, input taskInput, 
 			aliases=COALESCE(?,aliases),min_gap_days=COALESCE(?,min_gap_days),estimated_minutes=COALESCE(?,estimated_minutes),
 			is_active=COALESCE(?,is_active),
 			archived_at=CASE WHEN ?=1 THEN '' WHEN ?=0 AND is_active THEN ? ELSE archived_at END
-		WHERE id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted))`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
-		input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id, input.Category, input.Category)
+		WHERE id=? AND NOT deleted AND (COALESCE(?,'')='' OR EXISTS (SELECT 1 FROM rooms WHERE id=? AND NOT deleted)) AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted))`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
+		input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id, input.Room, input.Room, input.Category, input.Category)
 	if err != nil {
 		return err
 	}

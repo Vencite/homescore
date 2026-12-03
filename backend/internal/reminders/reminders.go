@@ -30,8 +30,8 @@ func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler
 
 const projection = `SELECT json_object('id',r.id,'sender',r.sender,'recipient',r.recipient,
  'senderName',r.sender_name,'recipientName',r.recipient_name,'kind',r.kind,'text',r.text,'task',r.task,
- 'taskAvailable',json(CASE WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.id=r.task AND t.is_active AND t.archived_at='') THEN 'true' ELSE 'false' END),
- 'note',r.note,'due',r.due,'status',r.status,'created',r.created,'updated',r.updated,'resolved',r.resolved,'completion',r.completion)
+ 'taskAvailable',json(CASE WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.id=r.task AND NOT t.deleted AND t.is_active AND t.archived_at='') THEN 'true' ELSE 'false' END),
+ 'note',r.note,'due',r.due,'status',r.status,'created',r.created,'updated',r.updated,'resolved',r.resolved,'completion',r.completion,'cancellationReason',r.cancellation_reason)
  FROM reminders r`
 
 func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -117,7 +117,7 @@ func (c content) snapshot(ctx context.Context, tx *sql.Tx) (string, any, error) 
 		return c.Text, nil, nil
 	}
 	var name string
-	err := tx.QueryRowContext(ctx, "SELECT name FROM tasks WHERE id=? AND is_active AND archived_at=''", c.Task).Scan(&name)
+	err := tx.QueryRowContext(ctx, "SELECT name FROM tasks WHERE id=? AND NOT deleted AND is_active AND archived_at=''", c.Task).Scan(&name)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = web.Error{Status: 409, Reason: "reminder_task_unavailable", Message: "Zadanie jest niedostępne."}
 	}

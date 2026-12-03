@@ -577,3 +577,7 @@ details[open] > summary::before { transform: rotate(45deg) }
   .catalog-filter > span,.view-label-compact,.card > .history-member-tabs { display: none }
   .history-member-select { display: block }
 }
+
+.catalogue-administration .task-item { flex-wrap: wrap }
+.catalogue-administration .task-main { flex: 1 1 18rem }
+.catalogue-administration .task-item > button { margin-inline-start: auto; max-width: 100% }

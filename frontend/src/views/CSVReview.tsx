@@ -171,7 +171,7 @@ function ReferenceChoice({ group, draft, rooms, categories, disabled, resolve }:
 }) {
   const { t } = useTranslation()
   const stage = draft.stage[group.key]
-  const [kind, setKind] = useState(stage?.kind ?? '')
+  const [kind, setKind] = useState(stage?.kind ?? (group.kind === 'named' ? '' : group.kind))
   const [icon, setIcon] = useState(stage?.icon ?? '')
   const options = group.field === 'room'
     ? rooms.filter((ref) => ref.is_active).map((ref) => ({ id: ref.id, label: ref.name }))

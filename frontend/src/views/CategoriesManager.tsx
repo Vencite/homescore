@@ -1,9 +1,7 @@
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, errorMessage } from '../lib/api'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
-import { Dialog } from '../components/ui/Dialog'
+import { CatalogueDelete } from '../components/ui/CatalogueDelete'
 import { RoomIcon } from '../components/RoomIcon'
 import { useState } from 'react'
 import { ListChecks, MoreHorizontal, Pencil, Plus, Tag } from 'lucide-react'
@@ -17,18 +15,7 @@ type CategoriesManagerProps = {
 export function CategoriesManager({ householdId }: CategoriesManagerProps) {
   const { t } = useTranslation()
   const notify = useToast()
-  const cache = useQueryClient()
   const [removing, setRemoving] = useState<TaskCategory | null>(null)
-  const remove = useMutation({
-    mutationFn: (id: string) => api('/categories/' + encodeURIComponent(id), 'DELETE'),
-    onSuccess: async () => {
-      await Promise.all(
-        ['tasks', 'recommendations', 'scores', 'statistics'].map((key) => cache.invalidateQueries({ queryKey: [key] })),
-      )
-      notify({ text: t('catalog.categoryRemoved') })
-      setRemoving(null)
-    },
-  })
   const categoriesQuery = useCategoriesAll(householdId)
   const updateMutation = useUpdateCategory(householdId)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -125,7 +112,7 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                             <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(category) }}>
                               {category.is_active ? t('common.disable') : t('common.enable')}
                             </button>
-                            <button onClick={() => { close(); remove.reset(); setRemoving(category) }}>{t('common.remove')}</button>
+                            <button onClick={() => { close(); setRemoving(category) }}>{t('catalogueDeletion.delete')}</button>
                           </>
                         )}
                       </AnchoredPopover>
@@ -138,34 +125,7 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
         </ul>
       )}
 
-      {removing && (
-        <Dialog
-          title={t('catalog.confirmDeleteCategory', { name: categoryName(removing) })}
-          onClose={() => setRemoving(null)}
-          pending={remove.isPending}
-        >
-          <div className="sheet-body">
-            <p>
-              {t('catalog.removeCategoryHint')}
-            </p>
-            {remove.isError && (
-              <p role="alert">{errorMessage(remove.error, t('catalog.removeCategoryFailed'))}</p>
-            )}
-            <div className="sheet-actions">
-              <button disabled={remove.isPending} onClick={() => setRemoving(null)}>
-                {t('common.cancel')}
-              </button>
-              <button
-                className="danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(removing.id)}
-              >
-                {t('catalog.removeCategory')}
-              </button>
-            </div>
-          </div>
-        </Dialog>
-      )}
+      {removing && <CatalogueDelete resource="categories" id={removing.id} name={categoryName(removing)} onClose={() => setRemoving(null)} />}
       {sheetOpen && (
         <RefCreateSheet
           kind="category"

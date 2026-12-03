@@ -19,6 +19,7 @@ type Service struct {
 
 func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/completions", require(s.list))
+	mux.Handle("GET /api/completions/filters", require(s.filters))
 	mux.Handle("GET /api/statistics", require(s.statistics))
 	mux.Handle("GET /api/completions/{id}", require(s.detail))
 	mux.Handle("POST /api/completions", require(s.create))

@@ -1,4 +1,5 @@
 {
+  "history.snapshotReference": "{{name}} (deleted)",
   "catalogueDeletion.title": "Catalogue management",
   "catalogueDeletion.sortOrder": "Sort order",
   "catalogueDeletion.invalidSortOrder": "Enter a whole number.",

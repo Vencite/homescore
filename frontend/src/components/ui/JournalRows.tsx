@@ -156,7 +156,7 @@ export function QueryState({ failed, retry }: { failed: boolean; retry: () => vo
   const { t } = useTranslation()
   return failed ? (
     <p role="alert">
-      {t('common.loadFailed')}{' '} <button onClick={retry}>{t('common.retryShort')}</button>
+      {t('common.loadFailed')}{' '} <button type="button" onClick={retry}>{t('common.retryShort')}</button>
     </p>
   ) : (
     <div className="skeleton" role="status" aria-label={t('common.loading')} />

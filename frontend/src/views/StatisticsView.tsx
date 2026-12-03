@@ -8,7 +8,7 @@ import { QueryState } from '../components/ui/JournalRows'
 import { api } from '../lib/api'
 import { displayDate, monday } from '../lib/calendar'
 import { useHouseholdMembers } from '../lib/taskLogs'
-import { categoryName, useCategoriesAll, useRoomsAll } from '../lib/tasks'
+import { useHistoryFilters } from '../lib/historyFilters'
 import { getMemberColor, memberColorIndex } from '../lib/userDisplay'
 import { formattingLocale } from '../locales/language'
 import { formatPoints, useScores } from '../lib/weekScore'
@@ -65,8 +65,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
   const query = useStatistics(householdId, period, filters, metric)
   const previous = useStatistics(householdId, comparison, filters, metric, compare && validRange(comparison))
   const members = useHouseholdMembers(householdId)
-  const categories = useCategoriesAll(householdId)
-  const rooms = useRoomsAll(householdId)
+  const options = useHistoryFilters(householdId, open)
   const rows = query.data ?? []
   const daily = rows.filter((row) => row.kind === 'member')
   const prior = (previous.data ?? []).filter((row) => row.kind === 'member')
@@ -151,6 +150,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
         >
           {(draft, update) => (
             <>
+              {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
               <label>{t('common.from')}<input type="date" required max={draft.dateTo} value={draft.dateFrom} onChange={(e) => update({ dateFrom: e.target.value })} /></label>
               <label>{t('common.to')}<input type="date" required min={draft.dateFrom} value={draft.dateTo} onChange={(e) => update({ dateTo: e.target.value })} /></label>
               <label>{t('common.members')}<select value={draft.user} onChange={(e) => update({ user: e.target.value })}>
@@ -159,15 +159,15 @@ function Statistics({ householdId, today }: { householdId: string; today: string
               </select></label>
               <label>{t('common.category')}<select value={draft.category} onChange={(e) => update({ category: e.target.value })}>
                 <option value="">{t('common.all')}</option>
-                {categories.data?.map((category) => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
+                {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select></label>
               <label>{t('statistics.excludeCategory')}<select value={draft.excludeCategory} onChange={(e) => update({ excludeCategory: e.target.value })}>
                 <option value="">{t('statistics.excludeNone')}</option>
-                {categories.data?.map((category) => <option key={category.id} value={category.id}>{categoryName(category)}</option>)}
+                {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select></label>
               <label>{t('common.room')}<select value={draft.room} onChange={(e) => update({ room: e.target.value })}>
                 <option value="">{t('common.all')}</option>
-                {rooms.data?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+                {options.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
               </select></label>
             </>
           )}

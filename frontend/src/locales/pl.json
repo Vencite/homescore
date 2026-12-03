@@ -1,4 +1,5 @@
 {
+  "history.snapshotReference": "{{name}} (usunięte)",
   "catalogueDeletion.title": "Zarządzanie katalogiem",
   "catalogueDeletion.sortOrder": "Kolejność sortowania",
   "catalogueDeletion.invalidSortOrder": "Wpisz liczbę całkowitą.",

@@ -612,6 +612,44 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '422': {$ref: '#/components/responses/HTTP422'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/completions/filters:
+    get:
+      summary: List room and category snapshots for historical filters
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: The latest stored completion snapshot per room or category ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rooms, categories]
+                properties:
+                  rooms:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, icon]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        icon: {type: string}
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, kind]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        kind: {type: string}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/completions/{id}:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}

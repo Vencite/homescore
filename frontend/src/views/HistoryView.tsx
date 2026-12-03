@@ -8,7 +8,7 @@ import { Dialog } from '../components/ui/Dialog'
 import { CompletionSheet } from '../features/completions/CompletionSheet'
 import { range, relativeDay } from '../lib/calendar'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
-import { categoryName, useCategoriesAll, useRoomsAll } from '../lib/tasks'
+import { useHistoryFilters } from '../lib/historyFilters'
 import { rankTaskMatch } from '../lib/taskSearch'
 import { errorMessage } from '../lib/api'
 import { useHouseholdMembers, useTaskLogPages, useDeleteTaskLog, type TaskLog } from '../lib/taskLogs'
@@ -30,17 +30,11 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
   const remove = useDeleteTaskLog()
   const members = useHouseholdMembers(householdId)
   const query = useTaskLogPages(householdId, { user, room, category, dateFrom: from, dateTo: to })
-  const rooms = useRoomsAll(householdId)
-  const categories = useCategoriesAll(householdId)
+  const options = useHistoryFilters(householdId, filters)
   const today = useScores().data?.today
   const logs = query.data?.pages.flat() ?? []
   const groups = new Map<string, TaskLog[]>()
-  const roomNames = new Map(rooms.data?.map(({ id, name }) => [id, name]))
-  const categoryNames = new Map(categories.data?.map((row) => [row.id, categoryName(row)]))
   for (const log of logs) {
-    const ref = log.expand?.task?.expand
-    if (ref?.room && !roomNames.has(ref.room.id)) roomNames.set(ref.room.id, ref.room.name)
-    if (ref?.category && !categoryNames.has(ref.category.id)) categoryNames.set(ref.category.id, ref.category.name)
     if (!rankTaskMatch({ name: log.task_name_snapshot }, search)) continue
     const key = log.planned ? 'planned' : log.completed_at
     if (!groups.has(key)) groups.set(key, [])
@@ -149,6 +143,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
         >
           {({ from, to, room, category }, update) => (
             <>
+                {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
                 <label>
                   {t('common.from')}
                   <input type="date" max={to} value={from} onChange={(e) => update({ from: e.target.value })} />
@@ -161,7 +156,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                   {t('common.room')}
                   <select value={room} onChange={(e) => update({ room: e.target.value })}>
                     <option value="">{t('common.all')}</option>
-                    {[...roomNames].map(([id, name]) => (
+                    {options.rooms.map(({ id, name }) => (
                       <option key={id} value={id}>
                         {name}
                       </option>
@@ -172,7 +167,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                   {t('common.category')}
                   <select value={category} onChange={(e) => update({ category: e.target.value })}>
                     <option value="">{t('common.all')}</option>
-                    {[...categoryNames].map(([id, name]) => (
+                    {options.categories.map(({ id, name }) => (
                       <option key={id} value={id}>
                         {name}
                       </option>

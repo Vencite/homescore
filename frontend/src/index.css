@@ -454,14 +454,15 @@ details[open] > summary::before { transform: rotate(45deg) }
   .csv-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 
-.workload { align-content: start; max-width: 900px }
+.workload { align-content: start; container: workload / inline-size }
 .workload .segments .nav-link[aria-current=page] { background: var(--selected); color: var(--primary) }
-.workload input[type=date] { max-width: 18rem }
-.workload-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 8px; margin: 0 }
+.workload-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 }
 .workload-metrics div { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px }
-.workload-metrics dt { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere }
+.workload-metrics dt { display: flex; align-items: flex-start; gap: 6px; font-size: .83rem; color: var(--muted) }
+.workload-metrics :is(dt, dd, small) { min-width: 0; overflow-wrap: anywhere }
+.workload-metrics dt span { min-width: 0 }
 .workload-metrics svg { flex: none; color: var(--primary) }
-.workload-metrics dd { margin: 4px 0 0; font-size: 1.3rem; font-weight: 650 }
+.workload-metrics dd { margin: 4px 0 0; font-size: clamp(1rem, 3vw, 1.3rem); font-weight: 650 }
 .workload-rows li { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; padding-block: 6px; border-block-end: 1px solid var(--border); overflow-wrap: anywhere }
 .workload-rows li > :first-child { flex: 1 1 220px; min-width: 0 }
 .workload :where(svg) { flex-shrink: 0 }
@@ -479,3 +480,44 @@ details[open] > summary::before { transform: rotate(45deg) }
 .mdi-results { display: grid; grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); gap: 4px; margin-block: 8px }
 .mdi-results button { min-width: 44px; padding: 0 }
 .mdi-results button[aria-pressed=true] { background: var(--selected); border-color: var(--primary) }
+
+.workload .section-head { margin: 0 }
+.workload-header { align-items: center }
+.workload-week { gap: 0; max-width: 100%; flex-wrap: nowrap }
+.workload-week .statistics-date { gap: 0 }
+.workload-week strong { overflow-wrap: anywhere }
+.workload-metrics > div { display: grid; align-content: start; gap: 4px }
+.workload-metrics small { font-size: .78rem }
+.workload-averages { gap: 4px 12px }
+.workload-breakdown { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
+.workload-breakdown th, .workload-breakdown td { padding: 8px; border-bottom: 1px solid var(--border); text-align: end; overflow-wrap: anywhere }
+.workload-breakdown :is(thead th:first-child, tbody th) { text-align: start; width: 38% }
+.workload-breakdown tbody th span { display: inline-flex; gap: 8px; align-items: center }
+.workload-breakdown td small { display: block }
+.workload-breakdown td small:first-child { display: none }
+.workload-simulation { border-top: 1px solid var(--border); padding-top: 12px; gap: 8px }
+.workload-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end }
+.workload-controls > * { min-width: 0 }
+.scoring-rows li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .85fr); gap: 4px 12px; align-items: center }
+.scoring-rows input { flex: none }
+.scoring-rows li > span { text-align: end; font-variant-numeric: tabular-nums }
+@container workload (max-width: 700px) {
+  .workload-metrics, .workload-controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container workload (max-width: 490px) {
+  .workload-breakdown { display: block }
+  .workload-breakdown thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .workload-breakdown tbody { display: block }
+  .workload-breakdown tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-bottom: 1px solid var(--border); padding-block: 4px }
+  .workload-breakdown tbody th { grid-column: 1 / -1; width: auto }
+  .workload-breakdown th, .workload-breakdown td { border: 0; padding: 4px; text-align: start }
+  .workload-breakdown td small:first-child { display: block }
+  .scoring-rows li { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .scoring-rows li > label { grid-column: 1 / -1 }
+}
+@container workload (max-width: 275px) {
+  .workload-metrics > div { padding: 8px }
+  .workload-metrics dt { display: block }
+  .workload-metrics dt svg { width: 14px; height: 14px; vertical-align: text-bottom; margin-inline-end: 4px }
+  .workload-controls { grid-template-columns: minmax(0, 1fr) }
+}

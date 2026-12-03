@@ -96,7 +96,7 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                   <div className="task-headline">
                     {category.icon && (
                       <span aria-hidden="true">
-                        <RoomIcon icon={category.icon} />
+                        <RoomIcon icon={category.icon} decorative />
                       </span>
                     )}
                     <h3>{categoryName(category)}</h3>
@@ -104,23 +104,19 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                       <small>{t(categoryKindLabels[category.kind])}</small>
                     )}
                   </div>
-                  <ul className="task-meta">
-                    {isGlobal ? (
-                      <li className="ref-global">{t('catalog.defaultCategory')}</li>
-                    ) : (
-                      <li>{category.is_active ? t('catalog.activeCategory') : t('common.disabled')}</li>
-                    )}
-                  </ul>
+                  {(isGlobal || !category.is_active) && <small>
+                    {t(!category.is_active ? 'common.disabledNeutral' : 'catalog.defaultCategory')}
+                  </small>}
                 </div>
                 {
                   <div className="task-actions">
                     <button
                       className="icon-button"
                       type="button"
-                      aria-label={t('catalog.editCategory')}
+                      aria-label={t('common.edit') + ' · ' + categoryName(category)}
                       onClick={() => openEdit(category)}
                     >
-                      <Pencil aria-hidden="true" /> {' ' + t('common.edit')}
+                      <Pencil aria-hidden="true" />
                     </button>
                     {category.id !== 'other' && (
                       <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: categoryName(category) })} iconOnly>

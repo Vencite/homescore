@@ -51,13 +51,13 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
   return (
     <div className={compact ? "task-catalog room-view-compact" : "task-catalog"}>
       {(rooms.length > 0 || !roomsQuery.isSuccess) && <div className="catalog-toolbar">
+        {rooms.length > 0 && <ViewSettings reset={() => setCompact(false)}>
+          <label><input type="checkbox" checked={compact} onChange={(event) => setCompact(event.target.checked)} />{t('catalog.compact')}</label>
+        </ViewSettings>}
         <button className="primary-button catalog-add" type="button" onClick={openCreate}>
           <Plus aria-hidden="true" />
           <span>{t('catalog.addRoom')}</span>
         </button>
-        {rooms.length > 0 && <ViewSettings reset={() => setCompact(false)}>
-          <label><input type="checkbox" checked={compact} onChange={(event) => setCompact(event.target.checked)} />{t('catalog.compact')}</label>
-        </ViewSettings>}
       </div>}
 
       {roomsQuery.isLoading ? (
@@ -84,11 +84,11 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
               className={room.is_active ? 'task-item' : 'task-item is-archived'}
             >
               <div className="task-main task-main-with-icon">
-                <RoomIcon icon={room.icon} label={room.name} />
+                <RoomIcon icon={room.icon} decorative />
                 <div className="task-main-copy">
                   <div className="task-headline">
                     <h3>{room.name}</h3>
-                    <span className="points-pill">{room.is_active ? t('catalog.activeRoom') : t('common.disabledNeutral')}</span>
+                    {!room.is_active && <small>{t('common.disabledNeutral')}</small>}
                   </div>
 
                 </div>
@@ -97,10 +97,10 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={t('catalog.editRoomIcon')}
+                  aria-label={t('common.edit') + ' · ' + room.name}
                   onClick={() => openEdit(room)}
                 >
-                  <Pencil aria-hidden="true" /> {' ' + t('common.edit')}
+                  <Pencil aria-hidden="true" />
                 </button>
                 <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: room.name })} iconOnly>
                   {(close) => <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>

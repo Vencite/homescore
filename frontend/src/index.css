@@ -475,3 +475,11 @@ details[open] > summary::before { transform: rotate(45deg) }
 .schedule-months { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 4px }
 .schedule-months label { justify-content: center; border: 1px solid var(--border); border-radius: 8px }
 .schedule-months label:has(input:checked) { background: var(--selected) }
+
+.catalog-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.catalog-toolbar .catalog-add { margin-inline-start: auto; max-width: 100%; overflow-wrap: anywhere }
+.task-main-copy { min-width: 0; overflow-wrap: anywhere }
+.task-main-with-icon { flex-wrap: nowrap }
+.room-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; font-size: 18px }
+.task-item .task-actions { flex: none; gap: 4px }
+.task-catalog .task-item .task-main { min-width: 0 }

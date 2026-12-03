@@ -7,7 +7,8 @@ Use this index to find the guide for your task and the page to update when behav
 | Deploy HomeScore, manage backups or updates, recover data or prepare a release | [Operations](OPERATIONS.md) |
 | Connect an integration or change API access and scopes | [API guide](API.md) and [OpenAPI contract](openapi.yaml) |
 | Understand scoring, task status, data ownership or security boundaries | [Architecture](ARCHITECTURE.md) |
-| Develop locally, change the UI or run verification | [Development](DEVELOPMENT.md) |
+| Develop locally or run verification | [Development](DEVELOPMENT.md) |
+| Change UI layout, controls or icons | [Interface design](DESIGN.md) |
 | Add UI text, format localized values or change language preferences | [Localization](I18N.md) |
 
 The [project README](../README.md) is the product entry point.

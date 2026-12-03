@@ -41,6 +41,9 @@
   access, compatibility, exceptions and coverage.
 
 ## Documentation and localization
+- UI work starts with [DESIGN.md](docs/DESIGN.md). Reuse its shared layouts
+  and verify synthetic Polish and English views in a local browser at mobile
+  and desktop widths. Fix verified layout regressions before completion.
 
 - Store editable UX/UI mockups as SVGs in `/design/issue-<number>-<topic>/`
   on `main` and link to them from the corresponding GitHub issue. Do not

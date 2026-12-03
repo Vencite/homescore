@@ -312,12 +312,10 @@ dialog.filter-drawer {
 }
 
 .sidebar-head img { max-width: 100%; height: auto }
-.statistics-view { gap: 16px }
+.statistics-view { gap: 12px; container: statistics / inline-size }
 .statistics-toolbar { gap: 6px; padding-block: 10px }
 .statistics-toolbar > .toolbar { justify-content: space-between; gap: 4px 12px }
 .statistics-date { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: .88rem; text-align: center }
-.statistics-comparison { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px }
-.statistics-basis,.statistics-comparison p { font-size: .82rem }
 .statistics-overview { display: grid; gap: 8px }
 .statistics-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 }
 .statistics-summary > div { background: white; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow-wrap: anywhere }
@@ -328,10 +326,8 @@ dialog.filter-drawer {
 .statistics-summary svg,.statistics-view h2 svg { color: var(--primary); width: 17px; height: 17px; flex: none }
 .statistics-view h2 { font-size: 1.1rem }
 .statistics-trend .section-head { margin: 0 }
-.statistics-trend .toolbar { gap: 8px }
-.statistics-trend .toolbar label { min-width: 0; font-size: .82rem }
 .statistics-trend select { min-height: 44px; font-size: .88rem }
-.statistics-breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start }
+.statistics-breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start }
 .statistics-breakdowns .user-score-entry { flex-wrap: wrap; gap: 2px 8px }
 .statistics-breakdowns .user-score-name { overflow-wrap: anywhere }
 .statistics-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-size: .75rem; text-align: center }
@@ -340,13 +336,13 @@ dialog.filter-drawer {
 .weekday-track { display: flex; align-items: end; width: min(24px, 70%); height: 80px; background: var(--selected); border-radius: 4px; overflow: hidden }
 .weekday-track > span { width: 100%; background: var(--primary); border-radius: 4px }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-@media (max-width: 900px) {
+@container statistics (max-width: 720px) {
   .statistics-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
   .statistics-breakdowns { grid-template-columns: minmax(0, 1fr) }
 }
-@media (max-width: 350px) {
+@container statistics (max-width: 300px) {
   .statistics-summary { grid-template-columns: minmax(0, 1fr) }
 }
 
@@ -520,4 +516,21 @@ details[open] > summary::before { transform: rotate(45deg) }
   .workload-metrics dt { display: block }
   .workload-metrics dt svg { width: 14px; height: 14px; vertical-align: text-bottom; margin-inline-end: 4px }
   .workload-controls { grid-template-columns: minmax(0, 1fr) }
+}
+
+.statistics-controls { gap: 4px 8px }
+.statistics-controls select { width: auto; max-width: 100%; min-height: 44px }
+.statistics-context { gap: 2px 12px }
+.statistics-context small { font-size: .82rem }
+.statistics-trend-controls { flex-wrap: nowrap; gap: 8px }
+.statistics-trend-controls label { flex: 1; min-width: 0 }
+.statistics-plot { height: clamp(185px, 26vw, 260px); min-width: 0 }
+.statistics-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .82rem }
+.statistics-legend li { display: flex; min-width: 0; align-items: center; gap: 6px; overflow-wrap: anywhere }
+.statistics-legend svg { flex: none }
+.statistics-breakdowns .card { padding: 12px; gap: 8px; min-width: 0 }
+.statistics-pagination { justify-content: flex-end; gap: 4px }
+.statistics-breakdowns .user-score-meta { white-space: normal }
+@media (max-width: 767px) {
+  .statistics-trend-controls { margin-inline-start: 0 }
 }

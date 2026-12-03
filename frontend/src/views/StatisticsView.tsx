@@ -117,20 +117,24 @@ function Statistics({ householdId, today }: { householdId: string; today: string
             <strong>{displayDate(period.dateFrom)} – {displayDate(period.dateTo)}</strong>
             <button type="button" className="icon-button" onClick={() => move(1)} aria-label={t('weekly.next')}><ChevronRight aria-hidden="true" /></button>
           </div>
-          <button type="button" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />{t('common.filters')}{filterCount ? ' (' + filterCount + ')' : ''}</button>
+          <div className="toolbar statistics-controls">
+            <select aria-label={t('statistics.periodLabel')} value={preset} onChange={(event) => {
+              const id = event.target.value
+              if (id === 'custom') return setOpen(true)
+              setPreset(id)
+              setCustom(null)
+            }}>
+              {presets.map(id => <option key={id} value={id}>{t('statistics.period.' + id)}</option>)}
+            </select>
+            <button type="button" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />{t('common.filters')}{filterCount ? ' (' + filterCount + ')' : ''}</button>
+            <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />{t('statistics.compare')}</label>
+          </div>
         </div>
-        <div className="segments">
-          {presets.map((id) => <button key={id} type="button" aria-pressed={preset === id} onClick={() => {
-            if (id === 'custom') return setOpen(true)
-            setPreset(id)
-            setCustom(null)
-          }}>{t('statistics.period.' + id)}</button>)}
+        <div className="toolbar statistics-context">
+          <small>{t('statistics.basis')}</small>
+          {compare && <small role="status">{t('statistics.comparisonRange', { range: displayDate(comparison.dateFrom) + ' – ' + displayDate(comparison.dateTo) })}
+            {previous.isError ? ' · ' + t('statistics.compareFailed') : ''}</small>}
         </div>
-        <div className="statistics-comparison">
-          <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} /> {t('statistics.compare')}</label>
-          {compare && <p>{displayDate(comparison.dateFrom)} – {displayDate(comparison.dateTo)} {previous.isError ? t('statistics.compareFailed') : ''}</p>}
-        </div>
-        <p className="statistics-basis">{t('statistics.basis')}</p>
       </section>
       {open && (
         <FilterDrawer
@@ -193,11 +197,11 @@ function Statistics({ householdId, today }: { householdId: string; today: string
               <section className="card statistics-trend">
                 <header className="section-head">
                   <h2><Activity aria-hidden="true" />{t('statistics.trend')}</h2>
-                  <div className="toolbar">
-                    <label>{t('statistics.metric')}<select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
+                  <div className="page-actions statistics-trend-controls">
+                    <label><span className="visually-hidden">{t('statistics.metric')}</span><select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
                       <option value="points">{t('statistics.points')}</option><option value="count">{t('statistics.count')}</option>
                     </select></label>
-                    <label>{t('statistics.interval')}<select value={selectedBucket} onChange={(e) => setBucket(e.target.value as Bucket)}>
+                    <label><span className="visually-hidden">{t('statistics.interval')}</span><select value={selectedBucket} onChange={(e) => setBucket(e.target.value as Bucket)}>
                       {(['day', 'week', 'month'] as const).map((id) => <option key={id} value={id}>{t('statistics.bucket.' + id)}</option>)}
                     </select></label>
                   </div>
@@ -238,8 +242,8 @@ function Statistics({ householdId, today }: { householdId: string; today: string
                   const entries = rankedRows(kind)
                   return <section key={kind} className="card">
                     <h2><Icon aria-hidden="true" />{t(title)}</h2>
-                    {entries.length ? <ul>{entries.map((row) => <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
-                      portion={kind === 'category' ? row[metric] / (metricTotal || 1) : undefined} />)}</ul>
+                    {entries.length ? <RankedStatistics key={JSON.stringify([period, filters, metric])} entries={entries}
+                      total={metricTotal} metric={metric} showShare={kind === 'category'} />
                       : <p>{t('history.noCompletions')}</p>}
                   </section>
                 })}
@@ -264,6 +268,26 @@ function Statistics({ householdId, today }: { householdId: string; today: string
       )}
     </div>
   )
+}
+
+function RankedStatistics({ entries, total, metric, showShare }: {
+  entries: Row[]; total: number; metric: Metric; showShare: boolean
+}) {
+  const { t } = useTranslation()
+  const [page, setPage] = useState(0)
+  const size = 8
+  const pages = Math.ceil(entries.length / size)
+  const index = Math.min(page, pages - 1)
+  return <>
+    <ul>{entries.slice(index * size, (index + 1) * size).map(row =>
+      <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
+        portion={showShare ? row[metric] / (total || 1) : undefined} />)}</ul>
+    {pages > 1 && <div className="toolbar statistics-pagination">
+      <button className="icon-button" type="button" disabled={!index} aria-label={t('weekly.previous')} onClick={() => setPage(index - 1)}><ChevronLeft aria-hidden="true" /></button>
+      <small role="status">{index + 1} / {pages}</small>
+      <button className="icon-button" type="button" disabled={index + 1 === pages} aria-label={t('weekly.next')} onClick={() => setPage(index + 1)}><ChevronRight aria-hidden="true" /></button>
+    </div>}
+  </>
 }
 
 function validRange({ dateFrom, dateTo }: Period) {

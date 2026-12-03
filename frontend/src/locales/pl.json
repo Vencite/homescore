@@ -5,6 +5,8 @@
   "workload.timeKnown": "{{value}} z oszacowanych zadań",
   "workload.capacityUnknown": "Brakuje szacunków czasu. Nie można wiarygodnie porównać dziennej dostępności.",
   "workload.projectedPoints": "Tygodniowe punkty do celu · {{before}} → {{after}}",
+  "statistics.comparisonRange": "Poprzedni okres · {{range}}",
+  "statistics.periodLabel": "Okres",
   "icons.search": "Szukaj ikon",
   "icons.choose": "Wybierz ikonę",
   "icons.empty": "Brak pasujących ikon",

@@ -5,6 +5,8 @@
   "workload.timeKnown": "{{value}} known",
   "workload.capacityUnknown": "Some time estimates are missing. Daily capacity cannot be compared reliably.",
   "workload.projectedPoints": "Weekly goal points · {{before}} → {{after}}",
+  "statistics.comparisonRange": "Previous period · {{range}}",
+  "statistics.periodLabel": "Period",
   "icons.search": "Search icons",
   "icons.choose": "Choose icon",
   "icons.empty": "No matching icons",

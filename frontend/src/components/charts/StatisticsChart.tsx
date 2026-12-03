@@ -1,4 +1,4 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { parseISO } from 'date-fns'
 import { getMemberColor, memberColorIndex, MEMBER_COLORS } from '../../lib/userDisplay'
 import { displayDate } from '../../lib/calendar'
@@ -11,7 +11,8 @@ export default function StatisticsChart({ data, series }: {
 }) {
   const dateTick = new Intl.DateTimeFormat(formattingLocale(), { day: 'numeric', month: 'short' })
   return (
-    <ResponsiveContainer width="100%" height={280}>
+    <>
+    <div className="statistics-plot"><ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} accessibilityLayer margin={{ top: 10, right: 12, bottom: 4, left: 0 }}>
         <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
         <XAxis dataKey="date" tickFormatter={(value: string) => dateTick.format(parseISO(value))}
@@ -20,7 +21,6 @@ export default function StatisticsChart({ data, series }: {
           tickFormatter={formatPoints} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
         <Tooltip labelFormatter={(value) => displayDate(String(value))}
           formatter={(value) => formatPoints(Number(value))} />
-        <Legend iconType="plainline" wrapperStyle={{ fontSize: '.85rem', paddingTop: 8 }} />
         {series.map(([id, name]) => {
           const index = memberColorIndex(id)
           return <Line key={id} type="linear" dataKey={'member:' + id} name={name}
@@ -28,6 +28,16 @@ export default function StatisticsChart({ data, series }: {
             isAnimationActive={false} dot={data.length <= 7 ? { r: 3 } : false} />
         })}
       </LineChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
+    <ul className="statistics-legend">
+      {series.map(([id, name]) => {
+        const index = memberColorIndex(id)
+        return <li key={id}><svg width="20" height="8" aria-hidden="true">
+          <path d="M1 4h18" stroke={getMemberColor(index)} strokeWidth={2}
+            strokeDasharray={['', '5 3', '2 3'][Math.floor(index / MEMBER_COLORS.length) % 3]} />
+        </svg><span>{name}</span></li>
+      })}
+    </ul>
+    </>
   )
 }

@@ -8,14 +8,23 @@ trap 'rm -rf -- "$tmp"' EXIT
 git ls-files -z -- Dockerfile .dockerignore backend frontend | tar --null -T - -cf - | tar -xf - -C "$tmp"
 docker build --build-arg HOMESCORE_VERSION=v0.2.0 --build-arg HOMESCORE_COMMIT=4444444444444444444444444444444444444444 -t homescore-test:candidate "$tmp"
 
-# Synthetic failure-injection cycle (fixture migrations after the real 011).
+# Append the fixtures after the real schema so a previous image's backup is
+# still a strict prefix of the next image's migrations during rollback.
+export LC_ALL=C
+migration_dir="$tmp/backend/internal/database/migrations"
+migrations=("$migration_dir"/*.sql)
+last_migration=${migrations[-1]##*/}
+prefix=${last_migration%%_*}
+[[ $prefix =~ ^[0-9]{3}$ && 10#$prefix -le 997 ]]
+printf -v good_migration '%03d_updater_fixture.sql' "$((10#$prefix + 1))"
+printf -v bad_migration '%03d_rollback_fixture.sql' "$((10#$prefix + 2))"
 docker build --build-arg HOMESCORE_VERSION=v9.0.1 --build-arg HOMESCORE_COMMIT=1111111111111111111111111111111111111111 -t homescore-test:old "$tmp"
-cat > "$tmp/backend/internal/database/migrations/012_updater_fixture.sql" <<'SQL'
+cat > "$migration_dir/$good_migration" <<'SQL'
 CREATE TABLE updater_probe (value TEXT NOT NULL);
 INSERT INTO updater_probe VALUES ('migration executed');
 SQL
 docker build --build-arg HOMESCORE_VERSION=v9.0.2 --build-arg HOMESCORE_COMMIT=2222222222222222222222222222222222222222 -t homescore-test:good "$tmp"
-cat > "$tmp/backend/internal/database/migrations/013_rollback_fixture.sql" <<'SQL'
+cat > "$migration_dir/$bad_migration" <<'SQL'
 UPDATE households SET name = 'failed migration';
 SQL
 docker build --build-arg HOMESCORE_VERSION=v9.0.3 --build-arg HOMESCORE_COMMIT=bad-health-fixture -t homescore-test:bad "$tmp"

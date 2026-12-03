@@ -97,6 +97,11 @@ Any active household session can read and write the catalogue. Bearer reads requ
 - Task creation requires `name` (1–160), `category` (ID) and `points` (a number greater than 0 and at most 100). Optional fields are `room` (ID or `""`, defaults to none), `description` (up to 2000 characters), `aliases` (up to 300), `task_type` (`quick`, `normal` by default, `big`, `seasonal`), `cadence_type` (`interval` by default, or `on_demand`), `interval_days` (1–36500 for recurring tasks, default 7, or 0 for on-demand tasks), `min_gap_days` (0–36500), `estimated_minutes` (0–1440, with 0 for unknown), `priority` (0–1000000), `counts_toward_weekly_goal` (default true), `is_active` (default true), `needs_done` (default false for on-demand tasks). Optional strings start empty and optional integers start at zero except for the interval. PATCH preserves omitted fields and recalculates the interval if the cadence changes.
 - Rooms and categories require a `name` of 1–120 characters. Categories require `kind` of `cleaning`, `cooking`, `pets` or `other`. Optional fields are `icon` (up to 64 bytes, empty by default), `sort_order` (an integer, default 0) and `is_active` (boolean, default true). PATCH accepts optional fields. Built-in categories retain their kind. The `other` category stays active and remains the default. `system_name` marks an untouched built-in label created by setup. Updating the name removes that flag. Stored names, IDs and historical snapshots retain their existing contract.
 
+Room and category icon strings accept `mdi:<kebab-case-name>` (for example
+`mdi:bird`) within the existing 64-byte limit. Legacy values and snapshots
+remain valid. CSV files identify references by name. Use the staged reference
+icon field to set an icon during reconciliation. The UI displays a neutral fallback for unrecognized values.
+
 | Example request | Parameters and effect | Example response |
 | --- | --- | --- |
 | `GET /api/tasks?all=true&q=okno` | `all=true` includes archived tasks. `q` finds a substring of names, aliases or descriptions, ignoring case and normalizing whitespace. Active first, then name and ID | `[{"id":"t","name":"Umyć okno","points":2,"is_active":true,"statusInfo":{"status":"no_history"}}]` |

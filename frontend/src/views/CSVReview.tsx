@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, Check, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ROOM_ICONS } from '../components/RoomIcon'
+import { IconField } from '../components/IconField'
 import { categoryKindLabels, categoryName, type Room, type TaskCategory } from '../lib/tasks'
 
 type Stage = { kind?: string; icon?: string }
@@ -208,16 +208,7 @@ function ReferenceChoice({ group, draft, rooms, categories, disabled, resolve }:
           {Object.entries(categoryKindLabels).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
         </select>
       </label>}
-      <details>
-        <summary>{t('common.icon')}</summary>
-        <div className="icon-picker-grid">
-          {ROOM_ICONS.map((option) => <label key={option.value} className="icon-picker-option">
-            <input type="radio" aria-label={option.value || t('catalog.noIcon')} disabled={disabled}
-              checked={icon === option.value} onChange={() => setIcon(option.value)} />
-            <span>{option.label ?? t('common.none')}</span>
-          </label>)}
-        </div>
-      </details>
+      <IconField value={icon} onChange={setIcon} disabled={disabled} />
       <button type="button" disabled={disabled || group.field === 'category' && !kind} onClick={() => resolve(undefined, { kind, icon })}>
         <Plus size={17} aria-hidden="true" />{t('csv.stage')}
       </button>

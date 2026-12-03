@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/ui/Dialog'
 import { errorMessage } from '../lib/api'
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
-import { ROOM_ICONS } from '../components/RoomIcon'
+import { IconField } from '../components/IconField'
 import {
   categoryKindLabels,
   useCreateCategory,
@@ -48,6 +48,8 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
 
   const {
     register,
+    control,
+    setValue,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting, isDirty, dirtyFields },
@@ -60,6 +62,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
     },
   })
 
+  const icon = useWatch({ control, name: 'icon' })
   const isEditing = Boolean(editing)
 
   const onSubmit = async (values: RefFormValues) => {
@@ -68,7 +71,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         if (editing?.type === 'room') {
           await updateRoomMutation.mutateAsync({
             roomId: editing.record.id,
-            patch: { name: values.name.trim(), icon: values.icon || '' },
+            patch: { name: values.name.trim(), ...(dirtyFields.icon ? { icon: values.icon || '' } : {}) },
           })
         } else {
           const room = await createRoomMutation.mutateAsync({
@@ -83,7 +86,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         if (editing?.type === 'category') {
           await updateCategoryMutation.mutateAsync({
             categoryId: editing.record.id,
-            patch: { ...(dirtyFields.name ? { name: values.name.trim() } : {}), kind: values.kind, icon: values.icon },
+            patch: { ...(dirtyFields.name ? { name: values.name.trim() } : {}), kind: values.kind, ...(dirtyFields.icon ? { icon: values.icon || '' } : {}) },
           })
         } else {
           const category = await createCategoryMutation.mutateAsync({
@@ -144,22 +147,8 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
           </label>
         )}
 
-        <fieldset className="icon-picker">
-          <legend>{t('common.icon')}</legend>
-          <div className="icon-picker-grid">
-            {ROOM_ICONS.map((option) => (
-              <label key={option.value || 'none'} className="icon-picker-option">
-                <input
-                  aria-label={option.value || t('catalog.noIcon')}
-                  type="radio"
-                  value={option.value}
-                  {...register('icon')}
-                />
-                <span>{option.value ? option.label : t('common.none')}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <IconField value={icon ?? ''} disabled={isSubmitting}
+          onChange={(icon) => setValue('icon', icon, { shouldDirty: true })} />
 
         {errors.root?.server?.message && (
           <p className="form-error" role="alert">

@@ -39,3 +39,13 @@ test('Decorative room icons use the neutral fallback for unregistered values', (
   assert.match(html, /lucide-box/)
   assert.doesNotMatch(html, /aria-label=|unknown user text/)
 })
+
+test('unrecognized stored identifiers use a neutral fallback', () => {
+  for (const icon of ['<svg onload=alert(1)>', 'mdi:<raw>', 'unrecognized-icon']) {
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}><RoomIcon icon={icon} /></I18nextProvider>,
+    )
+    assert.match(html, /lucide-box/)
+    assert.doesNotMatch(html, /onload|unrecognized-icon/)
+  }
+})

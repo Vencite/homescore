@@ -155,7 +155,7 @@ func TestCatalogueReconciliation(t *testing.T) {
 		if !group.CanCreate {
 			t.Fatalf("cannot stage %+v", group)
 		}
-		state.Stage[group.Key] = map[string]string{}
+		state.Stage[group.Key] = map[string]string{"icon": "mdi:bird"}
 	}
 	staged := preview(file, state)
 	count(2, 0, 4)
@@ -205,6 +205,14 @@ func TestCatalogueReconciliation(t *testing.T) {
 		t.Fatal(result)
 	}
 	count(73, 3, 4)
+	var roomID, newID string
+	if err := db.QueryRow("SELECT t.room,t.id FROM tasks t JOIN rooms r ON r.id=t.room WHERE r.name='Hall' LIMIT 1").Scan(&roomID, &newID); err != nil {
+		t.Fatal(err)
+	}
+	checkJSON(t, ui("GET", "/api/rooms/"+roomID, ""), `"icon":"mdi:bird"`)
+	log := idOf(t, ui("POST", "/api/completions", fmt.Sprintf(`{"task":%q,"idempotency_key":"mdi-history"}`, newID)))
+	ui("PATCH", "/api/rooms/"+roomID, `{"icon":"mdi:sofa"}`)
+	checkJSON(t, ui("GET", "/api/completions/"+log, ""), `"icon":"mdi:bird"`)
 	commit(file, state, ready.Confirmation, 409)
 	retry := preview(file, state)
 	if retry.Skipped != 73 || retry.New != 0 || retry.Updated != 0 || retry.References != 0 || retry.Confirmation != "" {
@@ -298,6 +306,7 @@ func TestCatalogueReconciliation(t *testing.T) {
 			t.Fatal("category kind must be explicit")
 		}
 		state.Stage[key]["kind"] = "pets"
+		state.Stage[key]["icon"] = "mdi:paw"
 		report = preview(file, state)
 		if report.New != 2 || report.Skipped != 5 || report.References != 1 || report.Confirmation == "" {
 			t.Fatal("failed explicit exclusions/category stage")
@@ -313,5 +322,6 @@ func TestCatalogueReconciliation(t *testing.T) {
 		writer := read(`{"name":"Catalogue writer","scopes":["catalog:write"]}`)
 		call(http.DefaultClient, "", writer, "", "import", file, report.Confirmation, state, 200)
 		count(77, 4, 6)
+		checkJSON(t, ui("GET", "/api/categories", ""), `"icon":"mdi:paw"`)
 	})
 }

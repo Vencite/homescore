@@ -1,4 +1,7 @@
 {
+  "icons.search": "Search icons",
+  "icons.choose": "Choose icon",
+  "icons.empty": "No matching icons",
   "workload.missingOnly": "Without estimates",
   "workload.clearMissing": "Show all tasks",
   "workload.clearUnavailable": "Remove unavailable tasks from selection",

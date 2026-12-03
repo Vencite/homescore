@@ -27,3 +27,8 @@ page background #f8f7fa and `--border` (#e5e0eb).
 - Check populated, empty, loading and error states locally with synthetic
   data. Exercise Polish and English at 320, 390, 768, 1024 and 1440px.
   Verify keyboard navigation and focus return after closing an overlay.
+
+The picker uses the local Pictogrammers catalogue. Keep common suggestions
+short, search by name, alias or tag, and page results. Load search metadata
+when the picker opens and preserve the stored icon until the user changes it.
+Package notices and licensing ship alongside the web assets.

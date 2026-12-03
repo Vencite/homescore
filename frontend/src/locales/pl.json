@@ -1,4 +1,7 @@
 {
+  "icons.search": "Szukaj ikon",
+  "icons.choose": "Wybierz ikonę",
+  "icons.empty": "Brak pasujących ikon",
   "workload.missingOnly": "Bez szacowanego czasu",
   "workload.clearMissing": "Pokaż wszystkie zadania",
   "workload.clearUnavailable": "Usuń niedostępne zadania z zaznaczenia",

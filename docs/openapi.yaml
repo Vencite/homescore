@@ -1784,7 +1784,7 @@ components:
             additionalProperties: false
             properties:
               kind: {type: string, enum: [cleaning, cooking, pets, other], description: Required for categories}
-              icon: {type: string, maxLength: 64}
+              icon: {type: string, maxLength: 64, example: "mdi:bird"}
         choices:
           type: object
           maxProperties: 5000
@@ -1988,21 +1988,21 @@ components:
           items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, issued: {type: string},
         expires: {type: string, format: date-time, nullable: true}, token: {type: string, pattern: '^[a-f0-9]{64}$'}}, required: [
         id, name, scopes, issued, expires, token]}
-    Room: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    Room: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}, id: {type: string, minLength: 1}}, required: [name, icon,
         sort_order, is_active, id]}
-    Category: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    Category: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}, id: {type: string, minLength: 1}, kind: {type: string, enum: [
             cleaning, cooking, pets, other]}, builtin: {type: boolean}, system_name: {type: boolean}}, required: [name, icon, sort_order, is_active, id,
         kind, builtin]}
-    RoomInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    RoomInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}}, required: [name], additionalProperties: false}
-    RoomPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    RoomPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}}, additionalProperties: false}
-    CategoryInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    CategoryInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}, kind: {type: string, enum: [cleaning, cooking, pets, other]}},
       required: [name, kind], additionalProperties: false}
-    CategoryPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64},
+    CategoryPatch: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},
         sort_order: {type: integer}, is_active: {type: boolean}, kind: {type: string, enum: [cleaning, cooking, pets, other]}},
       additionalProperties: false}
     WorkloadEstimate:

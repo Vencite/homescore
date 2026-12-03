@@ -151,16 +151,19 @@ func (d deletion) apply(ctx context.Context, tx *sql.Tx) error {
 func (s Service) deleteEntry(scope string) web.Handler {
 	return func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		ctx, id := r.Context(), r.PathValue("id")
-		if scope == "categories" && id == "other" {
-			failure := catalogueProtected
-			failure.Status = http.StatusNotFound
-			return nil, failure
-		}
 		tx, err := s.DB.BeginTx(ctx, nil)
 		if err != nil {
 			return nil, err
 		}
 		defer tx.Rollback()
+		if _, err := auth.Recheck(r, tx); err != nil {
+			return nil, err
+		}
+		if scope == "categories" && id == "other" {
+			failure := catalogueProtected
+			failure.Status = http.StatusNotFound
+			return nil, failure
+		}
 		d := deletion{scope: scope, id: id}
 		impact, err := d.impact(ctx, tx)
 		if err != nil {
@@ -203,7 +206,14 @@ func (s Service) bulkDeletion(apply bool) web.Handler {
 			return nil, err
 		}
 		defer tx.Rollback()
-		token, err := d.fingerprint(ctx, tx, auth.Current(r).ID)
+		actor, err := auth.Recheck(r, tx)
+		if err != nil {
+			return nil, err
+		}
+		if r.Header.Get("Authorization") != "" || actor.Role != "owner" {
+			return nil, web.Error{Status: http.StatusForbidden, Message: "Ta operacja wymaga sesji właściciela."}
+		}
+		token, err := d.fingerprint(ctx, tx, actor.ID)
 		if err != nil {
 			return nil, err
 		}

@@ -29,6 +29,7 @@ export type TaskLog = {
 }
 
 export type TaskLogInput = {
+  recipient?: string
   covered_tasks?: string[]
   reminder?: string
   task?: string
@@ -75,7 +76,7 @@ export function listTaskLogs(filters: TaskLogFilters = {}) {
 const pendingCompletions = new Map<string, { key: string; confirmed: boolean; input: TaskLogInput }>()
 
 export async function createTaskLog(input: TaskLogInput, actor = getApiUser(), confirmEarly = false) {
-  const identity = JSON.stringify([actor, input.task, input.name, input.points, input.category || '',
+  const identity = JSON.stringify([actor, input.recipient || '', input.task, input.name, input.points, input.category || '',
     input.room || '', input.completed_at || '', input.week_start || '', input.note || '', input.reminder || '', input.covered_tasks])
   const request = pendingCompletions.get(identity) ?? {
     key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),

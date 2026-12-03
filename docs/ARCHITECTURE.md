@@ -54,7 +54,10 @@ calendar dates. Weekly scores and goal accounting use the accounting week
 independently. History sends member, date, room and category filters to the
 completion API and loads older entries in pages.
 
-Completion writes check ownership. A create is idempotent for a key and
+Completion writes distinguish the beneficiary from the authenticated actor.
+Delegated catalogue creation records actor provenance for session undo of
+the specific entry. Points and schedule checks use the beneficiary.
+A create is idempotent for a key and
 payload scoped to the caller. See the [completion API](API.md#completions-scores-and-goals)
 for retries, deletion and the compatibility contract.
 

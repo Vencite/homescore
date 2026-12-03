@@ -1,3 +1,5 @@
+import { SlidersHorizontal } from 'lucide-react'
+import { SettingsRow } from '../../components/ui/SettingsRow'
 import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -19,16 +21,12 @@ export function HouseholdPreferences({ owner }: { owner: boolean }) {
     },
   })
   return (
-    <section className="preference">
-      <h3>{t('settings.secondaryScore')}</h3>
-      <p>
-        {t('settings.secondaryExplanation')}
-      </p>
+    <>
+      <SettingsRow icon={SlidersHorizontal} title={t('settings.secondaryScore')} description={t('settings.secondaryExplanation')}>
       {scores.isSuccess && categories.isSuccess ? (
         owner ? (
-          <label>
-            {t('settings.excludedCategory')}
             <select
+              aria-label={t('settings.excludedCategory')}
               value={scores.data.excludedCategory}
               disabled={save.isPending}
               onChange={(e) => save.mutate(e.target.value)}
@@ -40,14 +38,14 @@ export function HouseholdPreferences({ owner }: { owner: boolean }) {
                 </option>
               ))}
             </select>
-          </label>
         ) : (
           <strong>{scores.data.excludedCategoryName || t('settings.secondaryDisabled')}</strong>
         )
       ) : (
         <p>{scores.isError || categories.isError ? t('settings.preferencesFailed') : t('common.loadingEllipsis')}</p>
       )}
+      </SettingsRow>
       {save.isError && <p role="alert">{errorMessage(save.error, t('settings.preferenceSaveFailed'))}</p>}
-    </section>
+    </>
   )
 }

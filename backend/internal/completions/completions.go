@@ -28,7 +28,7 @@ func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler
 }
 
 const selectLog = `
-	SELECT json_object('id',l.id,'task',l.task,'user',l.user_id,'completed_at',l.completed_at,
+	SELECT json_object('id',l.id,'task',l.task,'user',l.user_id,'created_by',COALESCE(l.created_by,l.user_id),'completed_at',l.completed_at,
 		'source',CASE WHEN l.task IS NULL THEN 'one_off' ELSE 'catalog' END,'week_start',l.week_start,'planned',json(CASE WHEN l.completed_at>? THEN 'true' ELSE 'false' END),
 		'counts_toward_goal',json(CASE WHEN l.counts_toward_goal THEN 'true' ELSE 'false' END),
 		'is_today',json(CASE WHEN l.completed_at=? THEN 'true' ELSE 'false' END),
@@ -121,7 +121,9 @@ func validDate(value string) bool {
 }
 
 func (s Service) remove(_ http.ResponseWriter, r *http.Request) (any, error) {
-	result, err := s.DB.ExecContext(r.Context(), "DELETE FROM completions WHERE id=? AND user_id=?", r.PathValue("id"), auth.Current(r).ID)
+	actor := auth.Current(r).ID
+	result, err := s.DB.ExecContext(r.Context(), `DELETE FROM completions WHERE id=? AND
+		(user_id=? OR (? AND created_by=?))`, r.PathValue("id"), actor, r.Header.Get("Authorization") == "", actor)
 	if err != nil {
 		return nil, err
 	}

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartNoAxesCombined, Check, Download, FileUp, MoreHorizontal, Upload } from 'lucide-react'
+import { ChartNoAxesCombined, Check, Download, FileUp, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover'
+import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { Dialog } from '../components/ui/Dialog'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { useCategoriesAll, useRoomsAll } from '../lib/tasks'
@@ -10,14 +10,15 @@ import { useToast } from '../lib/toast'
 import { CSVReview, type Draft, type Report } from './CSVReview'
 
 const endpoint = '/tasks/csv'
-export function CatalogCSV({ householdId }: { householdId: string }) {
+export function CatalogCSV({ householdId, children }: { householdId: string; children?: ReactNode }) {
   const { t } = useTranslation()
   const [dialog, setDialog] = useState<'import' | 'export'>()
   const [archived, setArchived] = useState(false)
   const closeDialog = () => setDialog(undefined)
   return <>
-    <AnchoredPopover label={t('catalog.moreActions')} trigger={<MoreHorizontal aria-hidden="true" />} iconOnly>
+    <OverflowMenu label={t('catalog.moreActions')}>
       {(close) => <>
+        {children}
         <a className="nav-link" href="/ustawienia/bilans" onClick={close}><ChartNoAxesCombined size={17} aria-hidden="true" />{t('workload.balance')}</a>
         <button type="button" onClick={() => { close(); setDialog('import') }}>
           <Upload aria-hidden="true" />{t('csv.import')}
@@ -26,7 +27,7 @@ export function CatalogCSV({ householdId }: { householdId: string }) {
           <Download aria-hidden="true" />{t('csv.export')}
         </button>
       </>}
-    </AnchoredPopover>
+    </OverflowMenu>
     {dialog === 'import' && <ImportCSV householdId={householdId} onClose={closeDialog} />}
     {dialog === 'export' && <Dialog title={t('csv.export')} onClose={closeDialog} compact>
       <div className="sheet-body">

@@ -1,10 +1,10 @@
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover'
+import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { CatalogueDelete } from '../components/ui/CatalogueDelete'
 import { RoomIcon } from '../components/RoomIcon'
 import { useState } from 'react'
-import { ListChecks, MoreHorizontal, Pencil, Plus, Tag } from 'lucide-react'
+import { ListChecks, Plus, Tag } from 'lucide-react'
 import { categoryName, categoryKindLabels, useCategoriesAll, useUpdateCategory, type TaskCategory } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
 
@@ -97,26 +97,17 @@ export function CategoriesManager({ householdId }: CategoriesManagerProps) {
                 </div>
                 {
                   <div className="task-actions">
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={t('common.edit') + ' · ' + categoryName(category)}
-                      onClick={() => openEdit(category)}
-                    >
-                      <Pencil aria-hidden="true" />
-                    </button>
-                    {category.id !== 'other' && (
-                      <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: categoryName(category) })} iconOnly>
-                        {(close) => (
-                          <>
+                    <OverflowMenu label={t('catalog.moreFor', { name: categoryName(category) })}>
+                      {close => <>
+                        <button type="button" onClick={() => { close(); openEdit(category) }}>{t('common.edit')}</button>
+                        {category.id !== 'other' && <>
                             <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(category) }}>
                               {category.is_active ? t('common.disable') : t('common.enable')}
                             </button>
                             <button onClick={() => { close(); setRemoving(category) }}>{t('catalogueDeletion.delete')}</button>
-                          </>
-                        )}
-                      </AnchoredPopover>
-                    )}
+                        </>}
+                      </>}
+                    </OverflowMenu>
                   </div>
                 }
               </li>

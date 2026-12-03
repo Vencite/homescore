@@ -1,19 +1,20 @@
+import { FilterLayout } from '../components/ui/FilterLayout'
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { SlidersHorizontal, MoreHorizontal } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
 import { ActivityRow, QueryState } from '../components/ui/JournalRows'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
 import { Dialog } from '../components/ui/Dialog'
 import { CompletionSheet } from '../features/completions/CompletionSheet'
 import { range, relativeDay } from '../lib/calendar'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover'
+import { OverflowMenu } from '../components/ui/OverflowMenu'
+import { AvatarSelector } from '../components/ui/AvatarSelector'
 import { useHistoryFilters } from '../lib/historyFilters'
 import { rankTaskMatch } from '../lib/taskSearch'
 import { errorMessage } from '../lib/api'
 import { useHouseholdMembers, useTaskLogPages, useDeleteTaskLog, type TaskLog } from '../lib/taskLogs'
 import { useScores, formatPoints } from '../lib/weekScore'
-import { getUserDisplayName } from '../lib/userDisplay'
 
 const defaultFilters = { from: '', to: '', room: '', category: '' }
 
@@ -25,6 +26,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
   const [applied, setApplied] = useState(defaultFilters)
   const { from, to, room, category } = applied
   const [filters, setFilters] = useState(false)
+  const [expanded, setExpanded] = useState('')
   const [editing, setEditing] = useState<TaskLog | null>(null)
   const [removing, setRemoving] = useState<TaskLog | null>(null)
   const remove = useDeleteTaskLog()
@@ -46,7 +48,49 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
     setApplied(defaultFilters)
   }
   const count = [room, category, from, to].filter(Boolean).length
-  return (
+  const panel = filters && (
+    <FilterDrawer
+      title={t('history.filters')} value={applied} defaults={defaultFilters}
+      applyLabel={t('history.show')} onApply={setApplied} onClose={() => setFilters(false)}
+    >
+      {({ from, to, room, category }, update) => (
+        <>
+            {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
+            <label>
+          {t('common.from')}
+          <input type="date" max={to} value={from} onChange={(e) => update({ from: e.target.value })} />
+            </label>
+            <label>
+          {t('common.to')}
+          <input type="date" min={from} value={to} onChange={(e) => update({ to: e.target.value })} />
+            </label>
+            <label>
+          {t('common.room')}
+          <select value={room} onChange={(e) => update({ room: e.target.value })}>
+            <option value="">{t('common.all')}</option>
+            {options.rooms.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+            </label>
+            <label>
+          {t('common.category')}
+          <select value={category} onChange={(e) => update({ category: e.target.value })}>
+            <option value="">{t('common.all')}</option>
+            {options.categories.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+            </label>
+        </>
+      )}
+    </FilterDrawer>
+  )
+  const content = (
     <div className="card">
       <div className="toolbar">
         <input
@@ -56,25 +100,14 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <button onClick={() => setFilters(true)}>
-          <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
+        <button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}
+          aria-expanded={filters} onClick={() => setFilters(!filters)}>
+          <SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count > 0 && <small aria-hidden="true">{count}</small>}
         </button>
       </div>
-      <select className="history-member-select" aria-label={t('common.members')} value={user} onChange={(event) => setUser(event.target.value)}>
-        <option value="">{t('common.everyone')}</option>
-        {members.data?.map(m => <option key={m.user} value={m.user}>
-          {m.user === userId ? t('common.me') : getUserDisplayName(m.expand?.user, t('common.member'))}
-        </option>)}
-      </select>
-      <div className="segments history-member-tabs">
-        <button aria-pressed={!user} onClick={() => setUser('')}>
-          {t('common.everyone')}
-        </button>
-        {members.data?.map((m) => (
-          <button key={m.user} aria-pressed={user === m.user} onClick={() => setUser(m.user)}>
-            {m.user === userId ? t('common.me') : getUserDisplayName(m.expand?.user, t('common.member'))}
-          </button>
-        ))}
+      <div className="member-control">
+        <AvatarSelector members={members.data ?? []} value={user} onChange={setUser}
+          label={t('common.members')} empty={t('common.everyone')} all />
       </div>
       {!query.data ? (
         <QueryState failed={query.isError} retry={query.refetch} />
@@ -101,24 +134,25 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
                     log={log}
                     today={today}
                     action={
-                      log.user === userId && (
-                        <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: log.task_name_snapshot })} iconOnly>
-                          {(close) => (
-                            <>
-                              <button onClick={() => { close(); setEditing(log) }}>{t('history.correct')}</button>
-                              <button onClick={() => { close(); remove.reset(); setRemoving(log) }}>{t('common.remove')}</button>
-                            </>
-                          )}
-                        </AnchoredPopover>
-                      )
+                      <OverflowMenu label={t('catalog.moreFor', { name: log.task_name_snapshot })}>
+                        {close => <>
+                          <button type="button" aria-expanded={expanded === log.id} onClick={() => {
+                            setExpanded(expanded === log.id ? '' : log.id)
+                            close()
+                          }}>{t('history.details')}</button>
+                          {log.user === userId && <>
+                            <button onClick={() => { close(); setEditing(log) }}>{t('history.correct')}</button>
+                            <button onClick={() => { close(); remove.reset(); setRemoving(log) }}>{t('common.remove')}</button>
+                          </>}
+                        </>}
+                      </OverflowMenu>
                     }
                   >
-                    <details className="entry-details">
-                      <summary>{t('history.details')}</summary>
+                    {expanded === log.id && <div className="entry-details">
                       <p>{t('completion.accountingWeek')}{' '} {range(log.week_start)}</p>
                       {log.note && <p>{log.note}</p>}
                       {log.expand?.task?.expand?.category && <p>{log.expand.task.expand.category.name}</p>}
-                    </details>
+                    </div>}
                   </ActivityRow>
                 ))}
               </ul>
@@ -135,48 +169,6 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           {t('history.pageFailed')}{' '}
           <button onClick={() => void query.refetch()}>{t('common.retryShort')}</button>
         </p>
-      )}
-      {filters && (
-        <FilterDrawer
-          title={t('history.filters')} value={applied} defaults={defaultFilters}
-          applyLabel={t('history.show')} onApply={setApplied} onClose={() => setFilters(false)}
-        >
-          {({ from, to, room, category }, update) => (
-            <>
-                {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
-                <label>
-                  {t('common.from')}
-                  <input type="date" max={to} value={from} onChange={(e) => update({ from: e.target.value })} />
-                </label>
-                <label>
-                  {t('common.to')}
-                  <input type="date" min={from} value={to} onChange={(e) => update({ to: e.target.value })} />
-                </label>
-                <label>
-                  {t('common.room')}
-                  <select value={room} onChange={(e) => update({ room: e.target.value })}>
-                    <option value="">{t('common.all')}</option>
-                    {options.rooms.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('common.category')}
-                  <select value={category} onChange={(e) => update({ category: e.target.value })}>
-                    <option value="">{t('common.all')}</option>
-                    {options.categories.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-            </>
-          )}
-        </FilterDrawer>
       )}
       {editing && (
         <CompletionSheet householdId={householdId} entry={editing} onClose={() => setEditing(null)} />
@@ -208,4 +200,5 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
       )}
     </div>
   )
+  return <FilterLayout panel={panel}>{content}</FilterLayout>
 }

@@ -282,7 +282,7 @@ function App() {
     <div className={collapsed ? 'app-shell collapsed' : 'app-shell'} key={session.user.id}>
       <aside className="desktop-sidebar">
         <div className="sidebar-head">
-          {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <img alt="HomeScore" width="160" src="/brand/homescore_logotyp.svg" />}
+          {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <img alt="HomeScore" className="sidebar-logo" width="140" src="/brand/homescore_logotyp.svg" />}
         </div>
         <Navigation activePath={activeRoute.path} onNavigate={navigate} variant="desktop" />
         <button
@@ -302,11 +302,15 @@ function App() {
       <div className="app-frame">
         <div className="mobile-header">
           <BrandLockup />
-          {profile}
+          <div className="page-actions">
+            <button type="button" className="icon-button" aria-label={t('reminders.title')}
+              onClick={() => navigate('/przypomnienia')}><Bell aria-hidden="true" /></button>
+            {profile}
+          </div>
         </div>
         {sendingReminder && <ReminderComposer householdId={session.household.id} actor={session.user.id} onClose={() => setSendingReminder(false)} />}
         {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
-        <main className="view-panel">
+        <main className={activeRoute.path === '/ustawienia' ? 'view-panel settings-view' : 'view-panel'}>
           {settingsTitles[path] && (
             <button className="link" onClick={() => navigate('/ustawienia')}>
               {t('navigation.backSettings')}
@@ -326,7 +330,7 @@ function App() {
                 </button>
               )}
               {activeRoute.path === '/zadania' && (
-                <button className="primary-button" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
+                <button className="catalog-create" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
                   <Plus aria-hidden="true" /> {t('catalog.newTask')}
                 </button>
               )}
@@ -359,6 +363,7 @@ function Greeting({ name }: { name?: string }) {
   const today = useScores().data?.today
   return (
     <>
+      <h1>{name ? t('dashboard.helloName', { name }) : t('dashboard.hello')}</h1>
       {today && (
         <p className="date">
           {new Date(today + 'T12:00:00').toLocaleDateString(languages[accountLanguage(i18n.language, undefined)].format, {
@@ -368,7 +373,6 @@ function Greeting({ name }: { name?: string }) {
           })}
         </p>
       )}
-      <h1>{name ? t('dashboard.helloName', { name }) : t('dashboard.hello')}</h1>
     </>
   )
 }
@@ -404,7 +408,10 @@ function Navigation({
               }}
             >
               <Icon aria-hidden="true" />
-              <span>{t(route.label)}</span>
+              {route.path === '/statystyki' && variant === 'mobile' ? <>
+                <span className="mobile-nav-full">{t(route.label)}</span>
+                <span className="mobile-nav-short">{t('statistics.navShort')}</span>
+              </> : <span>{t(route.label)}</span>}
             </a>
           )
         })}

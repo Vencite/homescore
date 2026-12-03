@@ -1,3 +1,5 @@
+import { Timer } from 'lucide-react'
+import { SettingsRow } from '../../components/ui/SettingsRow'
 import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -99,6 +101,10 @@ export function Updates() {
         )}
         {data?.checkError && data.checkError !== operation?.message && <p className="form-error" role="alert">{t('updates.checkFailed')}</p>}
         {mutation.isError && <p className="form-error" role="alert">{errorMessage(mutation.error, t('updates.unconfirmed'))}</p>}
+        {data && <SettingsRow icon={Timer} title={t('updates.automatic')} description={t('updates.automaticHint')}>
+          <label className="settings-toggle"><input type="checkbox" aria-label={t('updates.automatic')} checked={data.auto} disabled={disabled}
+            onChange={event => mutation.mutate({ action: 'settings', enabled: event.target.checked })} /></label>
+        </SettingsRow>}
         <div className="sheet-actions maintenance-actions">
           <button type="button" disabled={disabled} onClick={() => mutation.mutate({ action: 'check' })}>{t('updates.checkNow')}</button>
           <button type="button" className="primary-button" disabled={disabled || !data?.available} onClick={() => setConfirm(data?.available ?? null)}>
@@ -106,16 +112,6 @@ export function Updates() {
           </button>
         </div>
       </section>
-      {data && (
-        <section className="card">
-          <label className="updates-toggle">
-            <input type="checkbox" checked={data.auto} disabled={disabled}
-              onChange={(event) => mutation.mutate({ action: 'settings', enabled: event.target.checked })} />
-            {t('updates.automatic')}
-          </label>
-          <p className="maintenance-note">{t('updates.automaticHint')}</p>
-        </section>
-      )}
       {confirm && (
         <Dialog title={t('updates.installVersion', { version: confirm.version })} onClose={() => setConfirm(null)} pending={mutation.isPending}>
           <div className="sheet-body">

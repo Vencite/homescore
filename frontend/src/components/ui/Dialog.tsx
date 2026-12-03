@@ -34,25 +34,48 @@ export function Dialog({
     const dialog = ref.current!
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const mobile = window.matchMedia('(max-width: 767px)')
+    const inline = window.matchMedia('(min-width: 1024px)')
     const viewport = window.visualViewport
+    const drawer = dialog.classList.contains('filter-drawer')
     function fitVisibleViewport() {
-      if (!viewport || !mobile.matches) return
-      dialog.style.setProperty('--visible-height', Math.round(viewport.height) + 'px')
-      dialog.style.setProperty('--visible-bottom', Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) + 'px')
+      if (!viewport || (!mobile.matches && !drawer)) return
+      const height = Math.round(viewport.height) + 'px'
+      const bottom = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) + 'px'
+      if (drawer) {
+        dialog.style.height = inline.matches ? '' : height
+        dialog.style.bottom = inline.matches ? '' : bottom
+      } else {
+        dialog.style.setProperty('--visible-height', height)
+        dialog.style.setProperty('--visible-bottom', bottom)
+      }
     }
     fitVisibleViewport()
     viewport?.addEventListener('resize', fitVisibleViewport)
     viewport?.addEventListener('scroll', fitVisibleViewport)
-    dialog.showModal()
-    if (dialog.classList.contains('compact-dialog') && mobile.matches) {
+    function showDrawer() {
+      if (drawer && inline.matches) dialog.show()
+      else dialog.showModal()
+    }
+    function switchDrawer() {
+      const focused = document.activeElement
+      dialog.close()
+      showDrawer()
+      fitVisibleViewport()
+      if (focused instanceof HTMLElement && dialog.contains(focused)) focused.focus({ preventScroll: true })
+    }
+    showDrawer()
+    if (drawer) inline.addEventListener('change', switchDrawer)
+    if (drawer || (dialog.classList.contains('compact-dialog') && mobile.matches)) {
       dialog.querySelector<HTMLButtonElement>('.sheet-header button')?.focus()
     } else dialog.querySelector<HTMLElement>('[data-initial-focus="true"]')?.focus()
     return () => {
       viewport?.removeEventListener('resize', fitVisibleViewport)
       viewport?.removeEventListener('scroll', fitVisibleViewport)
+      inline.removeEventListener('change', switchDrawer)
+      const restoreFocus = dialog.contains(document.activeElement)
       dialog.close()
       queueMicrotask(() => {
-        if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+        if (restoreFocus && opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
       })
     }
   }, [])
@@ -66,6 +89,12 @@ export function Dialog({
       ref={ref}
       className={[drawer ? 'filter-drawer' : compact ? 'compact-dialog' : '', className].filter(Boolean).join(' ')}
       aria-labelledby={id}
+      onKeyDown={event => {
+        if (drawer && event.key === 'Escape' && !event.currentTarget.matches(':modal')) {
+          event.preventDefault()
+          dismiss()
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault()
         event.stopPropagation()

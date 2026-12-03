@@ -2,7 +2,7 @@ import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { addWeeks, format, parseISO } from 'date-fns'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { PeriodToolbar } from '../components/ui/PeriodToolbar'
 import { useHouseholdMembers, useTaskLogs } from '../lib/taskLogs'
 import { ScoreCards, ActivityRow, QueryState } from '../components/ui/JournalRows'
 import { useScores } from '../lib/weekScore'
@@ -45,31 +45,12 @@ export function WeekView({ householdId }: { householdId: string }) {
 
   return (
     <div className="stack">
-      <div className="week-picker">
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => setWeek(format(addWeeks(parseISO(weekStart), -1), 'yyyy-MM-dd'))}
-          aria-label={t('weekly.previous')}
-        >
-          <ChevronLeft />
-        </button>
-        <span>{weekLabel}</span>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => setWeek(format(addWeeks(parseISO(weekStart), 1), 'yyyy-MM-dd'))}
-          aria-label={t('weekly.next')}
-        >
-          <ChevronRight />
-        </button>
-        {week && (
-          <button type="button" className="text-button" onClick={() => setWeek(undefined)}>
-            {t('weekly.current')}
-          </button>
-        )}
-        <WeeklyGoalSection weekStart={weekStart} target={summary.target} />
-      </div>
+      <PeriodToolbar range={weekLabel}
+        previous={() => setWeek(format(addWeeks(parseISO(weekStart), -1), 'yyyy-MM-dd'))}
+        next={() => setWeek(format(addWeeks(parseISO(weekStart), 1), 'yyyy-MM-dd'))}
+        preset={week && <button type="button" onClick={() => setWeek(undefined)}>{t('weekly.current')}</button>}
+        actions={<WeeklyGoalSection weekStart={weekStart} target={summary.target} />}
+      />
       <ScoreCards members={membersQuery.data ?? []} summary={summary} />
       {[false, true].map((planned) => {
         const entries = weekLogs.filter((log) => log.planned === planned)

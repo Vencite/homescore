@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { I18nextProvider } from 'react-i18next'
+import { i18n } from '../locales/language'
+import { AvatarSelector } from './ui/AvatarSelector'
+import { FilterLayout } from './ui/FilterLayout'
+import { PeriodToolbar } from './ui/PeriodToolbar'
+
+test('visual styling uses the shared token layer', () => {
+  const visual = /(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-radius|-color)?|box-shadow|font-size|font-weight|(?:row-|column-)?gap|padding(?:-[\w-]+)?|margin(?:-[\w-]+)?)\s*:\s*([^;{}]+)/gm
+  const literal = /#[0-9a-f]{3,8}\b|\b(?:white|black|rgba?|hsla?)\b|(?:^|[^%\w.])-?(?:\d*\.)?[1-9]\d*(?:px|rem)\b/i
+  for (const entry of readdirSync('src', { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.css')) continue
+    const path = join(entry.parentPath, entry.name)
+    if (path === join('src', 'tokens.css')) continue
+    const css = readFileSync(path, 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    for (const match of css.matchAll(visual)) {
+      // One-pixel borders and percentage radii are structural.
+      const value = match[1].replace(/\b1px\b/g, '')
+      assert.doesNotMatch(value, literal, `${path}: use a shared token for ${match[0].trim()}`)
+    }
+    if (path !== join('src', 'index.css')) {
+      assert.doesNotMatch(css, /\.(?:card|task-item|journal-row|settings-row|period-toolbar|page-head)\s*[{,]/)
+    }
+  }
+})
+
+test('period actions remain separate from the live range and filter content precedes its panel', () => {
+  const markup = renderToStaticMarkup(<I18nextProvider i18n={i18n}><FilterLayout panel={<aside>Filters</aside>}>
+    <PeriodToolbar range="2–8 June" previous={() => {}} next={() => {}} actions={<button>Goal</button>} />
+  </FilterLayout></I18nextProvider>)
+  assert.match(markup, /period-range[^]*aria-live="polite">2–8 June<[^]*page-actions[^]*>Goal<[^]*<aside>Filters/)
+  assert.equal((markup.match(/aria-label=/g) ?? []).length, 2)
+})
+
+test('avatar selector shows the active choice with an initials fallback and omits inactive choices', () => {
+  const member = (user: string, name: string, active: boolean) => ({
+    id: user, household: 'home', user, role: 'member' as const, active,
+    expand: { user: { id: user, name, email: '' } },
+  })
+  const markup = renderToStaticMarkup(<I18nextProvider i18n={i18n}><AvatarSelector
+    members={[member('one', 'Ala Testowa', true), member('two', 'Ola Archiwalna', false)]}
+    value="one" onChange={() => {}} label="Members" empty="Everyone" all /></I18nextProvider>)
+  assert.match(markup, /aria-label="Members · Ala Testowa"/)
+  assert.match(markup, /aria-pressed="true"[^]*>AT</)
+  assert.doesNotMatch(markup, /Ola Archiwalna/)
+})

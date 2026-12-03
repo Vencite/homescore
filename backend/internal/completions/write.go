@@ -56,6 +56,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		Category     string    `json:"category"`
 		Room         string    `json:"room"`
 		CoveredTasks *[]string `json:"covered_tasks,omitempty"`
+		Recipient    *string   `json:"recipient,omitempty"`
 	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
@@ -65,6 +66,17 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if input.Reminder != "" && !auth.AllowsScope(r, "reminders:write") {
 		return nil, web.Error{Status: 403, Message: "Token nie ma dostępu do przypomnień."}
+	}
+	if input.Recipient != nil {
+		if r.Header.Get("Authorization") != "" {
+			return nil, web.Error{Status: http.StatusForbidden, Code: "completion_recipient_session", Message: "Wybór domownika wymaga zalogowania."}
+		}
+		if !web.Text(*input.Recipient, 160) {
+			return nil, web.BadRequest("Wybierz domownika.")
+		}
+		if input.Task == "" || input.Reminder != "" {
+			return nil, web.Error{Status: http.StatusBadRequest, Code: "completion_recipient_catalogue", Message: "Wybór domownika dotyczy wykonań z katalogu."}
+		}
 	}
 	confirmEarly := input.ConfirmEarly
 	input.ConfirmEarly = false
@@ -81,6 +93,21 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
+	beneficiary := user
+	var creator sql.NullString
+	if input.Recipient != nil {
+		err := tx.QueryRowContext(ctx, `SELECT recipient.id FROM users actor JOIN users recipient ON recipient.household=actor.household
+			WHERE actor.id=? AND actor.active AND recipient.id=? AND recipient.active`, user, *input.Recipient).Scan(&beneficiary)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, web.Error{Status: http.StatusNotFound, Code: "completion_recipient_unavailable", Message: "Ten domownik jest niedostępny."}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if beneficiary != user {
+			creator = sql.NullString{String: user, Valid: true}
+		}
+	}
 	var id string
 	var previous []byte
 	err = tx.QueryRowContext(ctx, "SELECT completion_id,payload_hash FROM completion_requests WHERE user_id=? AND request_key=?", user, input.Key).Scan(&id, &previous)
@@ -105,7 +132,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	const insert = `INSERT INTO completions (id,task,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note) `
+	const insert = `INSERT INTO completions (id,task,user_id,completed_at,week_start,counts_toward_goal,points,task_name,room,room_name,room_icon,category,category_name,category_kind,note,created_by) `
 	var result sql.Result
 	if input.Task != "" {
 		if input.Points != nil || input.Name != "" || input.Category != "" || input.Room != "" {
@@ -117,7 +144,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
     WHERE t.id=? AND NOT t.deleted AND t.is_active AND l.completed_at<=?
       AND (t.scope='shared' OR l.user_id=?) AND (l.coverage_scope IS NULL OR l.coverage_scope=t.scope)
       AND (ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days OR
-           (l.coverage_scope IS NOT NULL AND l.completed_at=?))`, input.Task, today, user, input.Date, input.Date).Scan(&lastDate)
+           (l.coverage_scope IS NOT NULL AND l.completed_at=?))`, input.Task, today, beneficiary, input.Date, input.Date).Scan(&lastDate)
 			if err != nil {
 				return nil, err
 			}
@@ -125,7 +152,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 				var covered bool
 				err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM task_executions l JOIN tasks t ON t.id=l.task
 				 WHERE t.id=? AND l.coverage_scope=t.scope AND l.completed_at=? AND l.completed_at<=?
-				   AND (t.scope='shared' OR l.user_id=?))`, input.Task, input.Date, today, user).Scan(&covered)
+				   AND (t.scope='shared' OR l.user_id=?))`, input.Task, input.Date, today, beneficiary).Scan(&covered)
 				if err != nil {
 					return nil, err
 				}
@@ -135,8 +162,8 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 				return nil, web.Error{Status: 422, Message: "Wykonanie z " + lastDate.String + " mieści się w minimalnym odstępie dla tego zadania."}
 			}
 		}
-		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
-   FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND NOT t.deleted AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
+		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?,?
+   FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND NOT t.deleted AND t.is_active AND t.archived_at=''`, id, beneficiary, input.Date, input.Week, input.Note, creator, input.Task)
 	} else {
 		if input.CoveredTasks != nil {
 			return nil, web.BadRequest("Zadania składowe wymagają zadania z katalogu.")
@@ -147,7 +174,7 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		if input.Category == "" {
 			input.Category = "other"
 		}
-		result, err = tx.ExecContext(ctx, insert+`SELECT ?,NULL,?,?,?,1,?,?,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
+		result, err = tx.ExecContext(ctx, insert+`SELECT ?,NULL,?,?,?,1,?,?,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?,NULL
    FROM categories c LEFT JOIN rooms r ON r.id=? AND NOT r.deleted AND r.is_active WHERE c.id=? AND NOT c.deleted AND c.is_active AND (?='' OR r.id IS NOT NULL)`, id, user, input.Date, input.Week, *input.Points, input.Name, input.Note, input.Room, input.Category, input.Room)
 	}
 	if err != nil {

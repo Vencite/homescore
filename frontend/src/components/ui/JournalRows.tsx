@@ -28,7 +28,7 @@ export function TaskRow({
   const [omitted, setOmitted] = useState<string[]>([])
   const covers = task.covers ?? []
   return (
-    <li className="journal-row">
+    <li className="journal-row task-row">
       <div className="row-copy">
         <h3 className="task-headline">{task.scope === 'personal' && <UserRound size={15} aria-label={t('workload.personal')} />}{task.name}</h3>
         <p>

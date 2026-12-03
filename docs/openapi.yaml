@@ -581,6 +581,9 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
     post:
       summary: Log completion with an idempotency key
+      description: An active household member can select another active member of the same household for a catalogue completion.
+        The recipient field requires a session and cannot be combined with reminder fulfillment.
+        Idempotency is scoped to the authenticated actor and the payload includes the recipient.
       x-session-role: member
       security:
       - sessionCookie: []
@@ -702,7 +705,9 @@ paths:
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
     delete:
-      summary: Delete one of your completions and retain its used key
+      summary: Delete a completion and retain its used key
+      description: The beneficiary may delete the entry. A session may also delete the exact delegated entry created by that actor.
+        Bearer deletion remains limited to the beneficiary.
       x-session-role: member
       security:
       - sessionCookie: []
@@ -2323,14 +2328,14 @@ components:
     CompletionInput: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
         note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,
           minimum: 0, exclusiveMinimum: true, maximum: 100}, category: {type: string, minLength: 1}, room: {type: string},
-        task: {type: string, minLength: 1}, reminder: {type: string, minLength: 1}, idempotency_key: {type: string, minLength: 1, maxLength: 128}, confirm_early: {
+        task: {type: string, minLength: 1}, reminder: {type: string, minLength: 1}, recipient: {type: string, minLength: 1, maxLength: 160}, idempotency_key: {type: string, minLength: 1, maxLength: 128}, confirm_early: {
           type: boolean}, covered_tasks: {type: array, maxItems: 100, uniqueItems: true, items: {type: string}}}, required: [idempotency_key], additionalProperties: false}
     CompletionPatch: {type: object, properties: {completed_at: {type: string, format: date}, week_start: {type: string, format: date},
         note: {type: string, maxLength: 2000}, name: {type: string, minLength: 1, maxLength: 160}, points: {type: number,
           minimum: 0, exclusiveMinimum: true, maximum: 100}, category: {type: string, minLength: 1}, room: {type: string}},
       required: [completed_at], additionalProperties: false}
     Completion: {type: object, properties: {id: {type: string, minLength: 1}, task: {type: string, nullable: true}, user: {
-          type: string, minLength: 1}, completed_at: {type: string, format: date}, source: {type: string, enum: [catalog,
+          type: string, minLength: 1}, created_by: {type: string, minLength: 1}, completed_at: {type: string, format: date}, source: {type: string, enum: [catalog,
             one_off]}, week_start: {type: string, format: date}, planned: {type: boolean}, counts_toward_goal: {type: boolean},
         is_today: {type: boolean}, is_mine: {type: boolean}, created: {type: string}, points_snapshot: {type: number}, task_name_snapshot: {
           type: string}, note: {type: string}, expand: {type: object, properties: {user: {$ref: '#/components/schemas/User'},
@@ -2339,7 +2344,7 @@ components:
                       nullable: true}, category: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string},
                         kind: {type: string, enum: [cleaning, cooking, pets, other]}}, required: [id, name, kind]}}, required: [
                     room, category]}}, required: [id, room, category, name, expand]}}, required: [user, task]}}, required: [
-        id, task, user, completed_at, source, week_start, planned, counts_toward_goal, is_today, is_mine, created, points_snapshot,
+        id, task, user, created_by, completed_at, source, week_start, planned, counts_toward_goal, is_today, is_mine, created, points_snapshot,
         task_name_snapshot, note, expand]}
     Score: {type: object, properties: {points: {type: number}, goalPoints: {type: number}, withoutCooking: {type: number},
         tasksCount: {type: integer}}, required: [points, goalPoints, withoutCooking, tasksCount]}

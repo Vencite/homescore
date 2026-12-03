@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { Archive, Download, DoorOpen, ListChecks, RotateCcw, Tag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SettingsRow } from '../../components/ui/SettingsRow'
 import { Dialog } from '../../components/ui/Dialog'
 import { ApiError, api, errorMessage } from '../../lib/api'
 
 const scopes = ['tasks', 'rooms', 'categories', 'all'] as const
 type Scope = typeof scopes[number]
+const scopeIcons = { tasks: ListChecks, rooms: DoorOpen, categories: Tag, all: RotateCcw }
 type Impact = {
   tasks: number; archived_tasks: number; rooms: number; disabled_rooms: number
   categories: number; disabled_categories: number; detached_tasks: number
@@ -52,20 +54,27 @@ export function CatalogueAdministration() {
   const impact = preview.data
   const empty = impact && impact.tasks + impact.rooms + impact.categories === 0
   const stale = apply.error instanceof ApiError && apply.error.code === 'catalogue_preview_stale'
-  return <section className="card settings-page catalogue-administration">
-    <p>{t('catalogueDeletion.preserved')}</p>
-    <div className="page-actions">
-      <a className="maintenance-download" href="/api/tasks/csv?all=true" download>{t('csv.export')}</a>
-      <a className="nav-link" href="/ustawienia/kopie-zapasowe">{t('maintenance.backups')}</a>
-    </div>
-    <ul className="task-list">
-      {scopes.map((value) => <li key={value} className="task-item">
-        <div className="task-main"><p>{t('catalogueDeletion.effects.' + value)}</p></div>
-        <button type="button" className="danger" onClick={() => load(value)}>
-          <Trash2 size={17} aria-hidden="true" />{t('catalogueDeletion.actions.' + value)}
-        </button>
-      </li>)}
-    </ul>
+  return <div className="stack">
+    <section className="card">
+      <SettingsRow icon={Download} title={t('catalogueDeletion.exportTitle')}>
+        <a className="nav-link" href="/api/tasks/csv?all=true" download>{t('catalogueDeletion.download')}</a>
+      </SettingsRow>
+      <SettingsRow icon={Archive} title={t('maintenance.backups')}>
+        <a className="nav-link" href="/ustawienia/kopie-zapasowe">{t('catalogueDeletion.openBackups')}</a>
+      </SettingsRow>
+    </section>
+    <section className="card">
+      <h2>{t('catalogueDeletion.destructive')}</h2>
+      <p>{t('catalogueDeletion.preserved')}</p>
+      <div>
+        {scopes.map(value => <SettingsRow key={value} icon={scopeIcons[value]}
+          title={t('catalogueDeletion.actions.' + value)} description={t('catalogueDeletion.shortEffects.' + value)}>
+          <button type="button" className="danger" onClick={() => load(value)}>
+            <Trash2 aria-hidden="true" />{t(value === 'all' ? 'catalogueDeletion.reset' : 'common.remove')}
+          </button>
+        </SettingsRow>)}
+      </div>
+    </section>
     {result && <div role="status">
       <p>{t('catalogueDeletion.committed')}</p>
       <ImpactCounts impact={result.impact} scope={result.scope} />
@@ -95,5 +104,5 @@ export function CatalogueAdministration() {
         </div>
       </div>
     </Dialog>}
-  </section>
+  </div>
 }

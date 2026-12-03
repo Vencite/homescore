@@ -1,21 +1,23 @@
 import { useId, useRef, type ReactNode } from 'react'
 
-export function AnchoredPopover({ trigger, label, iconOnly, children }: {
+export function AnchoredPopover({ trigger, label, iconOnly, triggerId, children }: {
   trigger: ReactNode
   label: string
   iconOnly?: boolean
+  triggerId?: string
   children: (close: () => void) => ReactNode
 }) {
   const id = useId()
+  const buttonId = triggerId ?? id + '-trigger'
   const ref = useRef<HTMLDivElement>(null)
   function close() {
     const popover = document.getElementById(id)
     if (popover?.matches(':popover-open')) popover.hidePopover()
-    document.getElementById(id + '-trigger')?.focus({ preventScroll: true })
+    document.getElementById(buttonId)?.focus({ preventScroll: true })
   }
   return (
     <div className="popover-anchor">
-      <button id={id + '-trigger'} type="button" className={iconOnly ? 'icon-button' : undefined}
+      <button id={buttonId} type="button" className={iconOnly ? 'icon-button' : undefined}
         popoverTarget={id} aria-label={label} onClick={(event) => {
           const box = event.currentTarget.getBoundingClientRect()
           ref.current?.style.setProperty('--anchor-right', Math.max(8, window.innerWidth - box.right) + 'px')

@@ -1,3 +1,4 @@
+import { FilterLayout } from '../components/ui/FilterLayout'
 import { CatalogueDelete } from '../components/ui/CatalogueDelete'
 import { ViewSettings } from '../components/ui/ViewSettings'
 import { useViewSettings } from '../lib/useViewSettings'
@@ -5,9 +6,10 @@ import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
+import { SlidersHorizontal, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
 import { RoomIcon } from '../components/RoomIcon'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover'
+import { OverflowMenu } from '../components/ui/OverflowMenu'
+import { CompletionSheet } from '../features/completions/CompletionSheet'
 import { groupKeys, groupRows, readCatalogView, sortCatalog, sortKeys, standardView, type CatalogView } from '../lib/catalogView'
 import { useToast } from '../lib/toast'
 import { errorMessage } from '../lib/api'
@@ -56,6 +58,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const { room, category, status, type, quick, archived } = applied
   const [filters, setFilters] = useState(false)
   const [removing, setRemoving] = useState<Task | null>(null)
+  const [delegating, setDelegating] = useState<Task | null>(null)
   const [action, setAction] = useState<Task | null>(null)
   const [editing, setEditing] = useState<Task | null | undefined>()
   const tasks = useTasks(householdId, true)
@@ -154,7 +157,72 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
     })
   }
   const query = tab === 'todo' ? ranked : tasks
-  return (
+  const panel = filters && (
+    <FilterDrawer
+      title={t('catalog.taskFilters')} value={applied} defaults={defaultFilters}
+      applyLabel={t('catalog.showTasks')} onApply={setApplied} onClose={() => setFilters(false)}
+    >
+      {({ room, category, status, type, quick, archived }, update) => (
+        <>
+          <label>
+            {t('common.room')}
+            <select value={room} onChange={(e) => update({ room: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              {rooms.data?.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('common.category')}
+            <select value={category} onChange={(e) => update({ category: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              {categories.data?.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {categoryName(i)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('catalog.status')}
+            <select value={status} onChange={(e) => update({ status: e.target.value })}>
+              {Object.entries({
+                '': t('common.all'),
+                due: t('taskStatus.due'),
+                needed: t('catalog.marked'),
+                no_history: t('taskStatus.noHistory'),
+                ok: t('taskStatus.ok'),
+                on_demand: t('catalog.asNeeded'),
+              }).map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('common.type')}
+            <select disabled={tab === 'onDemand'} value={tab === 'onDemand' ? 'on_demand' : type} onChange={(e) => update({ type: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              <option value="interval">{t('catalog.recurring')}</option>
+              <option value="on_demand">{t('catalog.onDemand')}</option>
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={quick} onChange={(e) => update({ quick: e.target.checked })} /> {' ' + t('catalog.underFive')}
+          </label>
+          <label>
+            <input type="checkbox" disabled={tab === 'todo'} checked={tab !== 'todo' && archived} onChange={(e) => update({ archived: e.target.checked })} />{' '}
+            {t('catalog.showArchived')}
+          </label>
+        </>
+      )}
+    </FilterDrawer>
+  )
+  const content = (
     <section className={view.density === 'compact' ? 'card catalog-list catalog-compact' : 'card catalog-list'}>
       <div className="toolbar catalog-tools">
         <div className="catalog-search">
@@ -169,34 +237,35 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
           />
         </div>
         <div className="toolbar catalog-tools-actions">
-          <button className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')} onClick={() => setFilters(true)}>
+          <button className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')} aria-expanded={filters} onClick={() => setFilters(!filters)}>
             <SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count > 0 && <small aria-hidden="true">{count}</small>}
           </button>
-          <ViewSettings compact reset={() => changeView(standardView)}>
-            <label>{t('catalog.groupBy')}
-              <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
-                {groupKeys.map((key) => <option key={key} value={key}>{t('catalog.group.' + key)}</option>)}
-              </select>
-            </label>
-            <label>{t('catalog.sortBy')}
-              <select value={view.sort} onChange={(event) => changeView({ ...view, sort: event.target.value as CatalogView['sort'] })}>
-                {sortKeys.map((key) => <option key={key} value={key}>{t('catalog.sort.' + key)}</option>)}
-              </select>
-            </label>
-            <label>{t('catalog.order')}
-              <select value={view.direction} disabled={view.sort === 'default'} onChange={(event) => changeView({ ...view, direction: event.target.value as CatalogView['direction'] })}>
-                <option value="asc">{t('catalog.ascending')}</option>
-                <option value="desc">{t('catalog.descending')}</option>
-              </select>
-            </label>
-            <label>{t('catalog.density')}
-              <select value={view.density} onChange={(event) => changeView({ ...view, density: event.target.value as CatalogView['density'] })}>
-                <option value="standard">{t('catalog.standard')}</option>
-                <option value="compact">{t('catalog.compact')}</option>
-              </select>
-            </label>
-          </ViewSettings>
-          <CatalogCSV key={userId} householdId={householdId} />
+          <CatalogCSV key={userId} householdId={householdId}>
+            <ViewSettings embedded reset={() => changeView(standardView)}>
+              <label>{t('catalog.groupBy')}
+                <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
+                  {groupKeys.map((key) => <option key={key} value={key}>{t('catalog.group.' + key)}</option>)}
+                </select>
+              </label>
+              <label>{t('catalog.sortBy')}
+                <select value={view.sort} onChange={(event) => changeView({ ...view, sort: event.target.value as CatalogView['sort'] })}>
+                  {sortKeys.map((key) => <option key={key} value={key}>{t('catalog.sort.' + key)}</option>)}
+                </select>
+              </label>
+              <label>{t('catalog.order')}
+                <select value={view.direction} disabled={view.sort === 'default'} onChange={(event) => changeView({ ...view, direction: event.target.value as CatalogView['direction'] })}>
+                  <option value="asc">{t('catalog.ascending')}</option>
+                  <option value="desc">{t('catalog.descending')}</option>
+                </select>
+              </label>
+              <label>{t('catalog.density')}
+                <select value={view.density} onChange={(event) => changeView({ ...view, density: event.target.value as CatalogView['density'] })}>
+                  <option value="standard">{t('catalog.standard')}</option>
+                  <option value="compact">{t('catalog.compact')}</option>
+                </select>
+              </label>
+            </ViewSettings>
+          </CatalogCSV>
         </div>
       </div>
       {path === '/zadania/bez-czasu' && <a className="nav-link" href="/zadania" aria-label={t('workload.clearMissing')}>{t('workload.missingOnly')} ×</a>}
@@ -270,18 +339,16 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                   : view.group === 'status' ? describeLastDone(task.statusInfo) || t('taskStatus.noHistory') : t('catalog.archived')
               }
             >
-              <button
-                id={'edit-task-' + task.id}
-                className="icon-button"
-                aria-label={t('common.edit') + ': ' + task.name}
-                onClick={() => editTask(task)}
-              >
-                <Pencil />
-              </button>
-              <AnchoredPopover label={t('catalog.moreFor', { name: task.name })} trigger={<MoreHorizontal />} iconOnly>
+              <OverflowMenu label={t('catalog.moreFor', { name: task.name })} triggerId={'edit-task-' + task.id}>
                 {(close) => (
                   <>
                     <button onClick={() => { close(); editTask(task) }}>{t('common.edit')}</button>
+                    {task.is_active && !task.archived_at && <button type="button" onClick={() => {
+                      close()
+                      if (!canLeaveEditor()) return
+                      setEditing(undefined)
+                      setDelegating(task)
+                    }}>{t('completion.forMember')}</button>}
                     {task.cadence_type === 'on_demand' && task.is_active && (
                       <button disabled={update.isPending} onClick={() => { close(); mark(task) }}>
                         {task.needs_done ? t('catalog.clearMark') : t('catalog.flag')}
@@ -296,7 +363,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                     <button type="button" onClick={() => { close(); setRemoving(task) }}>{t('catalogueDeletion.delete')}</button>
                   </>
                 )}
-              </AnchoredPopover>
+              </OverflowMenu>
             </TaskRow>
           ))}
             </ul>}
@@ -305,71 +372,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
       }) : (
         <p>{tasks.data?.length ? t('completion.noMatchingTasks') : t('catalog.emptyTasks')}</p>
       )}
-      {filters && (
-        <FilterDrawer
-          title={t('catalog.taskFilters')} value={applied} defaults={defaultFilters}
-          applyLabel={t('catalog.showTasks')} onApply={setApplied} onClose={() => setFilters(false)}
-        >
-          {({ room, category, status, type, quick, archived }, update) => (
-            <>
-                <label>
-                  {t('common.room')}
-                  <select value={room} onChange={(e) => update({ room: e.target.value })}>
-                    <option value="">{t('common.all')}</option>
-                    {rooms.data?.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('common.category')}
-                  <select value={category} onChange={(e) => update({ category: e.target.value })}>
-                    <option value="">{t('common.all')}</option>
-                    {categories.data?.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {categoryName(i)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('catalog.status')}
-                  <select value={status} onChange={(e) => update({ status: e.target.value })}>
-                    {Object.entries({
-                      '': t('common.all'),
-                      due: t('taskStatus.due'),
-                      needed: t('catalog.marked'),
-                      no_history: t('taskStatus.noHistory'),
-                      ok: t('taskStatus.ok'),
-                      on_demand: t('catalog.asNeeded'),
-                    }).map(([v, n]) => (
-                      <option key={v} value={v}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('common.type')}
-                  <select disabled={tab === 'onDemand'} value={tab === 'onDemand' ? 'on_demand' : type} onChange={(e) => update({ type: e.target.value })}>
-                    <option value="">{t('common.all')}</option>
-                    <option value="interval">{t('catalog.recurring')}</option>
-                    <option value="on_demand">{t('catalog.onDemand')}</option>
-                  </select>
-                </label>
-                <label>
-                  <input type="checkbox" checked={quick} onChange={(e) => update({ quick: e.target.checked })} /> {' ' + t('catalog.underFive')}
-                </label>
-                <label>
-                  <input type="checkbox" disabled={tab === 'todo'} checked={tab !== 'todo' && archived} onChange={(e) => update({ archived: e.target.checked })} />{' '}
-                  {t('catalog.showArchived')}
-                </label>
-            </>
-          )}
-        </FilterDrawer>
-      )}
+      {delegating && <CompletionSheet householdId={householdId} forMember={{ task: delegating, actor: userId }} onClose={() => setDelegating(null)} />}
       {removing && <CatalogueDelete resource="tasks" id={removing.id} name={removing.name} onClose={() => setRemoving(null)} />}
       {action && (
         <Dialog
@@ -398,4 +401,5 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
       )}
     </section>
   )
+  return <FilterLayout panel={panel}>{content}</FilterLayout>
 }

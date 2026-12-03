@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDays, format, parseISO } from 'date-fns'
-import { BarChart3, CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Tag, Target } from 'lucide-react'
+import { BarChart3, CalendarCheck, CalendarDays, Check, Clock, SlidersHorizontal, Tag, Target } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RoomIcon } from '../../components/RoomIcon'
 import { workloadTimeState } from '../../lib/workloadTime'
+import { PeriodToolbar } from '../../components/ui/PeriodToolbar'
+import { SettingsRow } from '../../components/ui/SettingsRow'
 import { Dialog } from '../../components/ui/Dialog'
 import { QueryState } from '../../components/ui/JournalRows'
 import { ApiError, api, errorMessage } from '../../lib/api'
@@ -53,15 +55,10 @@ export function Workload({ scoring, owner, onNavigate }: { scoring: boolean; own
         {tab('/ustawienia/bilans', t('workload.balance'))}
         {owner && tab('/ustawienia/bilans/punktacja', t('common.scoring'))}
       </nav>
-      {week && <div className="toolbar workload-week">
-        <div className="statistics-date">
-          <button type="button" className="icon-button" aria-label={t('weekly.previous')} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" /></button>
-          <strong aria-live="polite">{range(week)}</strong>
-          <button type="button" className="icon-button" aria-label={t('weekly.next')} onClick={() => move(7)}><ChevronRight aria-hidden="true" /></button>
-        </div>
-        <button type="button" className="icon-button" title={t('completion.currentWeek')} aria-label={t('completion.currentWeek')} disabled={week === current.data?.week} onClick={() => setWeek('')}><CalendarDays aria-hidden="true" /></button>
-      </div>}
     </header>
+    {week && <PeriodToolbar range={range(week)} previous={() => move(-7)} next={() => move(7)}
+      preset={selectedWeek && <button type="button" className="icon-button" aria-label={t('completion.currentWeek')}
+        onClick={() => setWeek('')}><CalendarDays aria-hidden="true" /></button>} />}
     {!balance.data ? <QueryState failed={balance.isError} retry={balance.refetch} /> : scoring
       ? owner ? <Calibration key={week} week={week} recurring={balance.data.recurring} /> : <p role="alert">{t('settings.ownerRequired')}</p>
       : <BalanceView key={week} value={balance.data} />}
@@ -85,7 +82,13 @@ function BalanceView({ value }: { value: Balance }) {
   const valid = Number.isFinite(goalValue) && goalValue >= 0 && goalValue <= 10000
   const simulatedDifference = value.recurring.points - goalValue * value.members
   const groups = value[group]
-  const minutes = (n: number) => t('workload.minutes', { value: number.format(n) })
+  const minutes = (n: number) => {
+    const rounded = Math.round(Math.abs(n))
+    const hours = Math.floor(rounded / 60)
+    const rest = rounded % 60
+    const text = hours ? t('workload.hours', { value: number.format(hours) }) : ''
+    return (n <= -.5 ? '−' : '') + [text, !hours || rest ? t('workload.minutes', { value: number.format(rest) }) : ''].filter(Boolean).join(' ')
+  }
   const timeState = workloadTimeState(value.recurring)
   const estimate = (row: Pick<Estimate, 'tasks' | 'unknown' | 'minutes'>, amount = row.minutes) => {
     const state = workloadTimeState(row)
@@ -107,6 +110,15 @@ function BalanceView({ value }: { value: Balance }) {
   }
   return <>
     {!value.recurring.tasks && !value.unscheduled.tasks && <p>{t('workload.empty')}</p>}
+    <header className="section-head">
+      <h2>{t('workload.weeklyWork')}</h2>
+      <button type="button" onClick={() => {
+        setGoal(undefined)
+        setCapacity('')
+        setError('')
+        setConfirm(true)
+      }}><CalendarCheck aria-hidden="true" />{t('workload.setTarget')}</button>
+    </header>
     <dl className="workload-metrics">
       <div><dt><Clock size={17} aria-hidden="true" /><span>{t('workload.estimatedTime')}</span></dt><dd>{timeState === 'unknown' ? t('workload.timeUnknown') : minutes(value.recurring.minutes)}</dd>
         {timeState === 'partial' && <small>{t('workload.partialEstimate')}</small>}
@@ -157,27 +169,25 @@ function BalanceView({ value }: { value: Balance }) {
       </table>}
     </section>
     {value.unscheduled.tasks > 0 && <div><h3>{t('workload.unscheduled')}</h3>
-      <p>{t('workload.tasks', { count: value.unscheduled.tasks })} · {estimate(value.unscheduled)} {t('workload.perOneEach')}</p>
+      <p>{t('workload.tasks', { count: value.unscheduled.tasks })} · {estimate(value.unscheduled)} · {points(value.unscheduled.points)}<br />{t('workload.perOneEach')}</p>
     </div>}
-    <section className="stack workload-simulation">
-      <h3>{t('workload.simulation')}</h3>
-      <div className="field-pair">
-        <label>{t('weekly.pointsPerPerson')}<input inputMode="decimal" value={goal ?? decimalInput(value.target)} onChange={(e) => setGoal(e.target.value)} /></label>
-        <label>{t('workload.dailyCapacity')}<input type="number" min="0" max="1440" value={capacity} onChange={(e) => setCapacity(e.target.value)} /></label>
-      </div>
-      {valid && <p>{t('workload.simulatedDifference', { value: difference(simulatedDifference) })}</p>}
-      {value.members > 0 && capacity.trim() && Number.isFinite(capacityValue) && capacityValue >= 0 && capacityValue <= 1440 &&
-        <p>{timeState === 'partial' || timeState === 'unknown' ? t('workload.capacityUnknown')
-          : t('workload.capacityBalance', { value: (capacityValue >= value.per_day.minutes ? '+' : '') + minutes(capacityValue - value.per_day.minutes) })}</p>}
-      <div className="page-actions"><button type="button" disabled={!valid || goalValue === value.target} onClick={() => { setError(''); setConfirm(true) }}>
-        <CalendarCheck size={17} />{t('workload.setTarget')}
-      </button></div>
-    </section>
-    {confirm && <Dialog title={t('workload.setTarget')} pending={upsert.isPending} onClose={() => setConfirm(false)}>
+    {confirm && <Dialog title={t('workload.setTarget')} pending={upsert.isPending} onClose={() => setConfirm(false)}
+      dirty={goalValue !== value.target || Boolean(capacity)} footer={dismiss => <>
+        <button type="button" onClick={dismiss} disabled={upsert.isPending}>{t('common.cancel')}</button>
+        <button type="button" className="primary-button" disabled={!valid || goalValue === value.target || upsert.isPending}
+          onClick={() => void saveGoal()}>{t('weekly.saveGoal')}</button>
+      </>}>
       <div className="sheet-body">
-        <p>{range(value.week)} · {points(goalValue)} {t('workload.each')}</p>
+        <p>{range(value.week)} · {t('workload.currentGoal', { value: points(value.target) })}</p>
+        <label>{t('weekly.pointsPerPerson')}<input data-initial-focus="true" inputMode="decimal" value={goal ?? decimalInput(value.target)}
+          onChange={e => setGoal(e.target.value)} /></label>
+        <label>{t('workload.dailyCapacity')}<input type="number" min="0" max="1440"
+          value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
+        {valid && <p role="status">{t('workload.simulatedDifference', { value: difference(simulatedDifference) })}</p>}
+        {value.members > 0 && capacity.trim() && Number.isFinite(capacityValue) && capacityValue >= 0 && capacityValue <= 1440 &&
+          <p>{timeState === 'partial' || timeState === 'unknown' ? t('workload.capacityUnknown')
+            : t('workload.capacityBalance', { value: (capacityValue >= value.per_day.minutes ? '+' : '') + minutes(capacityValue - value.per_day.minutes) })}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="primary-button" disabled={upsert.isPending} onClick={() => void saveGoal()}>{t('weekly.saveGoal')}</button>
       </div>
     </Dialog>}
   </>
@@ -256,8 +266,15 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
     }
   }
   return <>
+    <SettingsRow icon={SlidersHorizontal} title={t('workload.rate')}>
+      <input aria-label={t('workload.rate')} inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} />
+    </SettingsRow>
+    <SettingsRow icon={Target} title={t('workload.includeNonGoal')}>
+      <label className="settings-toggle"><input type="checkbox" aria-label={t('workload.includeNonGoal')} checked={include}
+        onChange={event => { setInclude(event.target.checked); setSelection(undefined) }} /></label>
+    </SettingsRow>
     <div className="workload-controls">
-      <label>{t('workload.rate')}<input inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
+
         <label>{t('common.room')}<select value={room} onChange={event => { setRoom(event.target.value); setPage(0) }}>
           <option value="">{t('common.all')}</option>
           {rooms.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -266,7 +283,7 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
           <option value="">{t('common.all')}</option>
           {categories.data?.map(item => <option key={item.id} value={item.id}>{categoryName(item)}</option>)}
         </select></label>
-      <label className="workload-checkbox"><input type="checkbox" checked={include} onChange={event => { setInclude(event.target.checked); setSelection(undefined) }} />{t('workload.includeNonGoal')}</label>
+
     </div>
     {!valid ? <p role="alert">{t('workload.rateRange')}</p> : preview ? <>
       <div className="toolbar workload-calibration-summary">
@@ -283,7 +300,7 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
       <label><input type="checkbox" checked={allMatching} disabled={!matches.length || busy}
         onChange={event => select(matches.map(row => row.id), event.target.checked)} />{t('workload.selectMatching')}</label>
       {!matches.length && <p>{t('workload.noProposals')}</p>}
-      <ul className="workload-rows scoring-rows">{matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(row => <li key={row.id}>
+      <ul className="workload-rows scoring-rows ranked-list">{matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(row => <li key={row.id}>
         <label><input type="checkbox" checked={selected.has(row.id)} disabled={busy} onChange={event => select([row.id], event.target.checked)} />{row.name}</label>
         <small>{rooms.data?.find(item => item.id === row.room)?.name ?? t('common.noRoom')} · {t('workload.minutes', { value: row.minutes })}</small>
         <span>{number.format(row.current)} → {number.format(row.proposed)} {t('common.pointUnit')}

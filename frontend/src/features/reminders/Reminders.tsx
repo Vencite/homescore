@@ -1,3 +1,4 @@
+import { AvatarSelector } from '../../components/ui/AvatarSelector'
 import { useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -53,12 +54,11 @@ export function ReminderComposer({ householdId, actor, onClose }: Props & { onCl
   return (
     <ReminderForm heading={t('reminders.new')} householdId={householdId} busy={action.busy} onClose={onClose}
       extraDirty={Boolean(recipient)} before={(
-        <label>{t('reminders.recipient')}
-          <select required value={selectedRecipient} onChange={(e) => setRecipient(e.target.value)}>
-            <option value="">{t('reminders.chooseMember')}</option>
-            {eligible.map((member) => <option value={member.user} key={member.user}>{member.expand?.user?.name}</option>)}
-          </select>
-        </label>
+        <div className="field member-control">
+          {t('reminders.recipient')}
+          <AvatarSelector members={eligible} value={selectedRecipient} onChange={setRecipient}
+            label={t('reminders.recipient')} empty={t('completion.chooseRecipient')} />
+        </div>
       )}
       disabled={!eligible.some((member) => member.user === selectedRecipient)}
       save={async (draft) => {

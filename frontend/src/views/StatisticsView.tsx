@@ -1,3 +1,7 @@
+import { OverflowMenu } from '../components/ui/OverflowMenu'
+import { PeriodToolbar } from '../components/ui/PeriodToolbar'
+import { AvatarSelector } from '../components/ui/AvatarSelector'
+import { FilterLayout } from '../components/ui/FilterLayout'
 import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -107,72 +111,70 @@ function Statistics({ householdId, today }: { householdId: string; today: string
   const metricTotal = total(daily, metric)
   const filterCount = Object.values(filters).filter(Boolean).length
 
-  return (
-    <div className="stack statistics-view">
-      <section className="card statistics-toolbar">
-        <div className="toolbar">
-          <div className="statistics-date">
-            <button type="button" className="icon-button" onClick={() => move(-1)} aria-label={t('weekly.previous')}><ChevronLeft aria-hidden="true" /></button>
-            <strong>{displayDate(period.dateFrom)} – {displayDate(period.dateTo)}</strong>
-            <button type="button" className="icon-button" onClick={() => move(1)} aria-label={t('weekly.next')}><ChevronRight aria-hidden="true" /></button>
+  const panel = open && (
+    <FilterDrawer
+      title={t('common.filters')} value={{ ...filters, ...period }} defaults={{ ...emptyFilters, ...period }}
+      onClose={() => setOpen(false)} applyLabel={t('history.show')}
+      validate={(value) => validRange(value) ? undefined : t('errors.statistics_range')}
+      onApply={({ user, category, room, excludeCategory, ...dates }) => {
+        if (dates.dateFrom !== period.dateFrom || dates.dateTo !== period.dateTo) {
+          setPreset('custom')
+          setCustom(dates)
+        }
+        setFilters({ user, category, room, excludeCategory })
+      }}
+    >
+      {(draft, update) => (
+        <>
+          {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
+          <label>{t('common.from')}<input type="date" required max={draft.dateTo} value={draft.dateFrom} onChange={(e) => update({ dateFrom: e.target.value })} /></label>
+          <label>{t('common.to')}<input type="date" required min={draft.dateFrom} value={draft.dateTo} onChange={(e) => update({ dateTo: e.target.value })} /></label>
+          <div className="field member-control">{t('common.members')}
+            <AvatarSelector members={members.data ?? []} value={draft.user} onChange={user => update({ user })}
+              label={t('common.members')} empty={t('common.everyone')} all />
           </div>
-          <div className="toolbar statistics-controls">
-            <select aria-label={t('statistics.periodLabel')} value={preset} onChange={(event) => {
-              const id = event.target.value
-              if (id === 'custom') return setOpen(true)
-              setPreset(id)
-              setCustom(null)
-            }}>
-              {presets.map(id => <option key={id} value={id}>{t('statistics.period.' + id)}</option>)}
-            </select>
-            <button type="button" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />{t('common.filters')}{filterCount ? ' (' + filterCount + ')' : ''}</button>
-            <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />{t('statistics.compare')}</label>
-          </div>
-        </div>
-        <div className="toolbar statistics-context">
-          <small>{t('statistics.basis')}</small>
-          {compare && <small role="status">{t('statistics.comparisonRange', { range: displayDate(comparison.dateFrom) + ' – ' + displayDate(comparison.dateTo) })}
-            {previous.isError ? ' · ' + t('statistics.compareFailed') : ''}</small>}
-        </div>
-      </section>
-      {open && (
-        <FilterDrawer
-          title={t('common.filters')} value={{ ...filters, ...period }} defaults={{ ...emptyFilters, ...period }}
-          onClose={() => setOpen(false)} applyLabel={t('history.show')}
-          validate={(value) => validRange(value) ? undefined : t('errors.statistics_range')}
-          onApply={({ user, category, room, excludeCategory, ...dates }) => {
-            if (dates.dateFrom !== period.dateFrom || dates.dateTo !== period.dateTo) {
-              setPreset('custom')
-              setCustom(dates)
-            }
-            setFilters({ user, category, room, excludeCategory })
-          }}
-        >
-          {(draft, update) => (
-            <>
-              {(options.pending || options.failed) && <QueryState failed={options.failed} retry={options.retry} />}
-              <label>{t('common.from')}<input type="date" required max={draft.dateTo} value={draft.dateFrom} onChange={(e) => update({ dateFrom: e.target.value })} /></label>
-              <label>{t('common.to')}<input type="date" required min={draft.dateFrom} value={draft.dateTo} onChange={(e) => update({ dateTo: e.target.value })} /></label>
-              <label>{t('common.members')}<select value={draft.user} onChange={(e) => update({ user: e.target.value })}>
-                <option value="">{t('common.everyone')}</option>
-                {members.data?.map(({ user, expand }) => <option key={user} value={user}>{expand?.user?.name || t('common.member')}</option>)}
-              </select></label>
-              <label>{t('common.category')}<select value={draft.category} onChange={(e) => update({ category: e.target.value })}>
-                <option value="">{t('common.all')}</option>
-                {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-              </select></label>
-              <label>{t('statistics.excludeCategory')}<select value={draft.excludeCategory} onChange={(e) => update({ excludeCategory: e.target.value })}>
-                <option value="">{t('statistics.excludeNone')}</option>
-                {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-              </select></label>
-              <label>{t('common.room')}<select value={draft.room} onChange={(e) => update({ room: e.target.value })}>
-                <option value="">{t('common.all')}</option>
-                {options.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
-              </select></label>
-            </>
-          )}
-        </FilterDrawer>
+          <label>{t('common.category')}<select value={draft.category} onChange={(e) => update({ category: e.target.value })}>
+            <option value="">{t('common.all')}</option>
+            {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select></label>
+          <label>{t('statistics.excludeCategory')}<select value={draft.excludeCategory} onChange={(e) => update({ excludeCategory: e.target.value })}>
+            <option value="">{t('statistics.excludeNone')}</option>
+            {options.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select></label>
+          <label>{t('common.room')}<select value={draft.room} onChange={(e) => update({ room: e.target.value })}>
+            <option value="">{t('common.all')}</option>
+            {options.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+          </select></label>
+        </>
       )}
+    </FilterDrawer>
+  )
+  const content = (
+    <div className="stack statistics-view">
+      <section className="card">
+        <PeriodToolbar range={displayDate(period.dateFrom) + ' – ' + displayDate(period.dateTo)}
+          previous={() => move(-1)} next={() => move(1)}
+          preset={<select aria-label={t('statistics.periodLabel')} value={preset} onChange={(event) => {
+            const id = event.target.value
+            if (id === 'custom') return setOpen(true)
+            setPreset(id)
+            setCustom(null)
+          }}>
+            {presets.map(id => <option key={id} value={id}>{t('statistics.period.' + id)}</option>)}
+          </select>}
+          actions={<>
+            <button type="button" className="catalog-filter" aria-label={t('common.filters') + (filterCount ? ' (' + filterCount + ')' : '')}
+              aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal aria-hidden="true" />
+              <span>{t('common.filters')}</span>{filterCount > 0 && <small aria-hidden="true">{filterCount}</small>}
+            </button>
+            <OverflowMenu label={t('statistics.actions')}>{() =>
+              <button type="button" aria-pressed={compare} onClick={() => setCompare(!compare)}>{t('statistics.compare')}</button>
+            }</OverflowMenu>
+          </>}
+        />
+        {compare && <small role="status">{t('statistics.comparisonRange', { range: displayDate(comparison.dateFrom) + ' – ' + displayDate(comparison.dateTo) })}
+          {previous.isError ? ' · ' + t('statistics.compareFailed') : ''}</small>}
+      </section>
       {!query.isSuccess ? <QueryState failed={query.isError} retry={query.refetch} /> : (
         <>
           <div className="statistics-overview">
@@ -230,7 +232,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
               <div className="statistics-breakdowns">
                 <section className="card">
                   <h2><Users aria-hidden="true" />{t('common.members')}</h2>
-                  <ul>{labels.map(([id, name]) => {
+                  <ul className="ranked-list">{labels.map(([id, name]) => {
                     const personal = daily.filter((row) => row.id === id)
                     const fraction = metricTotal ? total(personal, metric) / metricTotal : 0
                     return <StatisticItem key={id} name={name} count={total(personal, 'count')} points={total(personal, 'points')}
@@ -268,6 +270,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
       )}
     </div>
   )
+  return <FilterLayout panel={panel}>{content}</FilterLayout>
 }
 
 function RankedStatistics({ entries, total, metric, showShare }: {
@@ -279,14 +282,15 @@ function RankedStatistics({ entries, total, metric, showShare }: {
   const pages = Math.ceil(entries.length / size)
   const index = Math.min(page, pages - 1)
   return <>
-    <ul>{entries.slice(index * size, (index + 1) * size).map(row =>
+    <ul className="ranked-list">{entries.slice(index * size, (index + 1) * size).map(row =>
       <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
         portion={showShare ? row[metric] / (total || 1) : undefined} />)}</ul>
     {pages > 1 && <div className="toolbar statistics-pagination">
       <button className="icon-button" type="button" disabled={!index} aria-label={t('weekly.previous')} onClick={() => setPage(index - 1)}><ChevronLeft aria-hidden="true" /></button>
       <small role="status">{index + 1} / {pages}</small>
       <button className="icon-button" type="button" disabled={index + 1 === pages} aria-label={t('weekly.next')} onClick={() => setPage(index + 1)}><ChevronRight aria-hidden="true" /></button>
-    </div>}
+    </div>
+}
   </>
 }
 

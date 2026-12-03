@@ -5,8 +5,8 @@ import { useViewSettings } from '../lib/useViewSettings'
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useContext, useState } from 'react'
-import { DoorOpen, ListChecks, MoreHorizontal, Pencil, Plus } from 'lucide-react'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover'
+import { DoorOpen, ListChecks, Plus } from 'lucide-react'
+import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { RoomIcon } from '../components/RoomIcon'
 import { useRoomsAll, useUpdateRoom, type Room } from '../lib/tasks'
 import { RefCreateSheet } from './RefCreateSheet'
@@ -97,20 +97,14 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
                 </div>
               </div>
               <div className="task-actions">
-                <button
-                  className="icon-button"
-                  type="button"
-                  aria-label={t('common.edit') + ' · ' + room.name}
-                  onClick={() => openEdit(room)}
-                >
-                  <Pencil aria-hidden="true" />
-                </button>
-                <AnchoredPopover trigger={<MoreHorizontal />} label={t('catalog.moreFor', { name: room.name })} iconOnly>
-                  {(close) => <><button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>
+                <OverflowMenu label={t('catalog.moreFor', { name: room.name })}>
+                  {(close) => <>
+                  <button type="button" onClick={() => { close(); openEdit(room) }}>{t('common.edit')}</button>
+                  <button disabled={updateMutation.isPending} onClick={() => { close(); handleToggle(room) }}>
                     {room.is_active ? t('common.disable') : t('common.enable')}
                   </button>
                   <button type="button" onClick={() => { close(); setRemoving(room) }}>{t('catalogueDeletion.delete')}</button></>}
-                </AnchoredPopover>
+                </OverflowMenu>
               </div>
             </li>
           ))}

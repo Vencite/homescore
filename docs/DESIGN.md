@@ -1,37 +1,72 @@
 # Interface design
 
-Use the shared styles in `frontend/src/index.css`. Keep the Inter/system
-type stack, purple `--primary` (#6550a5), lavender `--selected` (#eee9fa),
-page background #f8f7fa and `--border` (#e5e0eb).
+## Tokens and shared layout
 
-- Keep page and section headings left-aligned. Group actions on the right
-  with secondary actions before the primary action. Let search use available
-  space. Keep the action cluster together where it fits.
-- Use `toolbar`, `page-actions`, `section-head` and `catalog-toolbar`.
-  Management toolbars place View and filters first and Add last. Wrap
-  when controls reach their intrinsic widths. On mobile, give search its
-  own row when needed and reserve full-width primary actions for forms
-  that benefit from them.
-- On mobile, give a frequent cross-screen action one floating button above
-  navigation when it replaces a header control. Leave scroll space below
-  the content so the last row can clear the button.
-- Use `field`, `field-pair`, `settings-tiles`, and the existing list rows
-  for controls, grids and results. Align labels and actions. Use 4/8px
-  spacing increments while following the spacing of the surrounding
-  component. Compact rows show a name, relevant state and trailing actions.
-  Show status when it changes what someone needs to know.
-- Use Lucide for functional icons and MDI for user-selected room and
-  category icons. Domain icons render at 18–20px. Give icon-only buttons
-  an accessible name and keep touch targets at least 44px.
-- Preserve visible focus, hover, disabled and pending states, reduced
-  motion and textual validation. Let long content wrap within the
-  viewport. Use the existing dialog and popover primitives for focus
-  handling.
-- Check populated, empty, loading and error states locally with synthetic
-  data. Exercise Polish and English at 320, 390, 768, 1024 and 1440px.
-  Verify keyboard navigation and focus return after closing an overlay.
+`frontend/src/tokens.css` owns the palette, 4px spacing scale, type, radii,
+shadows, motion and control sizes. Semantic properties such as `--surface`,
+`--text`, `--primary`, `--selected`, `--row-alternate` and `--error`
+describe how those values are used. Shared layout tokens set card and row
+insets, section gaps, page and settings widths, overlay insets and navigation
+clearance. The purple identity, Inter/system stack and member colours are
+part of the existing interface.
 
-The picker uses the local Pictogrammers catalogue. Keep common suggestions
-short, search by name, alias or tag, and page results. Load search metadata
-when the picker opens and preserve the stored icon until the user changes it.
+`frontend/src/index.css` owns shared classes. Use:
+
+- `page-head` and `section-head` for left-aligned titles and context.
+  Put compact actions on the right in `page-actions`. Use a `card` for
+  grouped content. Shared cards use 20px desktop and 12px mobile insets.
+- Default, `primary-button`, `icon-button`, `link` and `danger` for
+  secondary, primary, icon-only, low-emphasis and destructive buttons.
+  Use `OverflowMenu` for secondary row and panel actions. Use
+  `AnchoredPopover` for other short, anchored choices.
+- `PeriodToolbar` for previous and next navigation, a range, an optional
+  preset or current period and optional actions. Callers own the distinction
+  between execution dates and accounting weeks.
+- `FilterLayout` with `FilterDrawer` for a nonmodal, in-flow right panel
+  from 1024px and a modal drawer below that width. The same form keeps its
+  draft when crossing the breakpoint. Apply commits the draft, clear resets
+  the draft and dismiss leaves the applied filters in place. Keep active
+  counts on the filter trigger and let content reflow when the panel opens.
+- `TaskRow`, `ActivityRow`, `task-item` and `ranked-list` for compact
+  results. Stripes restart with each list. Keep labels and metadata together
+  and place points and actions at the trailing edge.
+- `AvatarSelector` and `UserAvatar` for member choices and initials fallback.
+  Use `field`, `field-pair` and `SettingsRow` with visible labels or
+  accessible names for aligned fields and settings actions. Place destructive
+  settings in a separately titled card with a scoped confirmation.
+- Native disclosure for optional details and `Dialog` for modal forms.
+  Keep the form body scrollable and put persistent actions in the dialog
+  footer. Keep non-default date, week, note and beneficiary visible in
+  completion flows.
+
+The frontend test suite checks raw visual values in CSS declarations and
+reserves shared selectors for the shared stylesheet. Keep component styles
+on existing variants first. Structural values such as borders, percentages,
+grid geometry and breakpoints and data-driven colours or chart positions can
+be expressed where used. Keep the 768px app-shell and 1024px filter
+thresholds aligned between CSS and their JavaScript media queries.
+
+## Mobile interaction
+
+Keep one primary action per context. Use the quick-completion FAB where
+available and put infrequent actions in one overflow or the relevant sheet.
+Give search room to expand next to one compact filter trigger. Use segments
+for peer modes and a select or menu for grouping, sorting, export and other
+secondary settings. Keep date navigation together and list rows to one
+primary action plus a trailing action when needed.
+
+Maintain 44px touch targets, named icon-only controls, visible keyboard focus,
+readable text and usable long labels. Use Lucide for functional icons and MDI
+for user-selected room and category icons. Keep clearance for navigation,
+the FAB, toasts and safe areas. Let the viewport resize without losing modal
+drafts or hiding form actions. Respect reduced motion.
+
+Check synthetic Polish and English flows in a browser at narrow mobile,
+tablet and desktop widths. Include 320px, 390px, 768px, 1024px and 1440px,
+landscape and 200% reflow. Exercise the keyboard, focus return, filters,
+charts, long content and populated, empty, loading and error states.
+
+The icon picker uses the local Pictogrammers catalogue. Keep common
+suggestions short, search by name, alias or tag, and page results. Load search
+metadata when the picker opens and preserve the stored icon until it changes.
 Package notices and licensing ship alongside the web assets.

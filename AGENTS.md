@@ -2,9 +2,12 @@
 
 ## Delivery and verification
 
+- Start and continue all work on `main`. If a prompt requests another branch,
+  ask the user to confirm the exception and wait for confirmation before
+  starting work or changing branches.
 - Commit only task-scoped changes. After local verification, publish to `origin/main`
-  and verify the remote commit. Follow explicit task instructions and repository
-  protection rules for the branch and publishing method.
+  and verify the remote commit. Follow explicit publishing instructions and
+  repository protection rules.
 - For a supplied GitHub issue, post the changes, verification results and commit
   link after completing the work. Close it as completed and confirm its state.
 - Run focused local checks for the affected behavior and reuse results while

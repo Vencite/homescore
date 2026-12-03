@@ -57,6 +57,8 @@ jobs:
   ci:
     needs: verify
     uses: ./.github/workflows/ci.yml
+    with:
+      full: true
 
   image:
     needs: ci

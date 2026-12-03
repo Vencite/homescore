@@ -7,14 +7,18 @@
   protection rules for the branch and publishing method.
 - For a supplied GitHub issue, post the changes, verification results and commit
   link after completing the work. Close it as completed and confirm its state.
-- Start with focused local tests and builds. Verify visible UI changes in a local
-  browser and deployment changes in an isolated Compose project when Docker is
-  available. Report actual coverage and gaps. See [development](docs/DEVELOPMENT.md).
-- Keep PR checks fast and retain Go tests, the API contract check, lint and type
-  checking. Wait for GitHub Actions when the task, repository rules or a required
-  GitHub-dependent check calls for it. Run the full Docker build, upgrade,
-  rollback and GHCR pull rehearsal as requested for release or diagnosis.
-  Require a passing rehearsal for the exact release SHA before publishing.
+- Run focused local checks for the affected behavior and reuse results while
+  their inputs are unchanged. Verify visible UI in a local browser with synthetic
+  data and deployment changes in isolated Compose when available.
+  See [development](docs/DEVELOPMENT.md).
+- Batch verified changes into one push when practical. Routine delivery ends
+  after local checks and remote SHA verification. Wait for CI only when requested,
+  required to merge or release, or needed for a check unavailable locally.
+  When waiting, watch the final SHA once and inspect logs only on failure.
+- Keep Go tests, the API contract check, lint and type checking in CI. Run the
+  full Docker build, upgrade, rollback and GHCR pull rehearsal for releases
+  and when requested for diagnosis. Require a passing rehearsal for the exact
+  release SHA before publishing.
 
 ## API and authorization
 

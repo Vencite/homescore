@@ -53,10 +53,14 @@ test with `sudo`. Keep release rehearsal separate from routine edits and
 follow the [release procedure](OPERATIONS.md#release-with-github-actions) for
 GHCR verification of the exact release SHA.
 
-[GitHub Actions CI](../.github/workflows/ci.yml) runs the backend and frontend
-checks, validates the Compose configuration and build context, builds the
-deployment image, and exercises upgrade and rollback. Report which checks
-ran locally and which ran in CI.
+[GitHub Actions CI](../.github/workflows/ci.yml) runs backend and frontend
+checks for pull requests and pushes to `main`. New commits cancel superseded
+checks on the same pull request. CI also runs installer fixtures, validates
+Compose and the build context, builds the deployment image, and exercises
+upgrade and rollback when the diff touches deployment inputs or when called by
+the release workflow. Changes confined to frontend source, documentation and
+design references use the application checks. Report local and remote results
+according to the checks actually run.
 
 Run `bash ops/test-install.sh` for installer argument, artifact failure, port,
 transaction and Tailscale checks against synthetic command fixtures. This

@@ -2,11 +2,17 @@ name: CI
 
 on:
   push:
-    branches: ['**']
-    tags-ignore:
-      - '*'
+    branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
+
+concurrency:
+  group: homescore-ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -21,6 +27,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Detect deployment changes
+        id: deployment
+        env:
+          FULL: ${{ inputs.full }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$FULL" == true ]] || ! git diff --quiet "$BASE" HEAD -- . \
+            ':(exclude)frontend/src/**' ':(exclude)docs/**' ':(exclude)design/**' \
+            ':(exclude)AGENTS.md' ':(exclude)README.md'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -62,19 +80,24 @@ jobs:
           go build ./...
 
       - name: Verify installer and host activation fixtures
+        if: steps.deployment.outputs.run == 'true'
         run: |
           for script in ops/*.sh; do bash -n "$script"; done
           bash ops/test-install.sh
           bash ops/test-updater-upgrade.sh
 
       - name: Validate Docker Compose
+        if: steps.deployment.outputs.run == 'true'
         run: docker compose config
 
       - name: Verify build context excludes private data
+        if: steps.deployment.outputs.run == 'true'
         run: bash ops/check-build-context.sh
 
       - name: Build deployment image
+        if: steps.deployment.outputs.run == 'true'
         run: docker compose build
 
       - name: Exercise upgrade and rollback on isolated Compose
+        if: steps.deployment.outputs.run == 'true'
         run: bash ops/test-update-compose.sh

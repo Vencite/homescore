@@ -314,6 +314,12 @@ dialog.filter-drawer {
   max-height: 100dvh;
   border-radius: 0;
 }
+@media (max-width: 767px) {
+  dialog.filter-drawer {
+    inset-block: auto var(--visible-bottom, 0px);
+    height: min(100dvh, var(--visible-height, 100dvh));
+  }
+}
 .filter-drawer::backdrop { background: #26233340 }
 .filter-drawer .sheet-header::before { display: none }
 .drawer-form { display: flex; flex-direction: column; min-height: 0; flex: 1 }

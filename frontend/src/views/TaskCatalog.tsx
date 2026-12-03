@@ -23,6 +23,7 @@ import {
   useUpdateTask,
   type Task,
 } from '../lib/tasks'
+import { CatalogCSV } from './CatalogCSV'
 import { TaskFormSheet } from './TaskFormSheet'
 import { TaskRow, QueryState } from '../components/ui/JournalRows'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
@@ -193,6 +194,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                 </select>
               </label>
         </ViewSettings>
+        <CatalogCSV householdId={householdId} />
       </div>
       <div className="segments">
         {Object.entries({ all: 'common.all', todo: 'catalog.todo', onDemand: 'catalog.onDemand' }).map(([id, label]) => (

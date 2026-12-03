@@ -103,6 +103,9 @@ Any active household session can read and write the catalogue. Bearer reads requ
 | `GET /api/tasks/{id}?all=true` | ID, optional `all=true` for archived tasks | Task object as in the list, or 404 if unavailable |
 | `POST /api/tasks` | `{"name":"Okno","category":"cleaning","points":2}` | New task object `{"id":"t","name":"Okno","points":2}` |
 | `PATCH /api/tasks/{id}` | `{"is_active":false}` archives, true restores, and `needs_done` flags a task as needing attention | Updated object `{"id":"t","is_active":false}` |
+| `GET /api/tasks/csv?all=true` | CSV export independent of catalogue filters. Use `all=true` to include archived tasks or `template=true` for the synthetic template. Bearer scope `read` | UTF-8 CSV attachment |
+| `POST /api/tasks/csv/preview` | Multipart CSV and optional reference mappings. Bearer scope `catalog:write` | Validation counts, sample, row issues and confirmation when valid |
+| `POST /api/tasks/csv/import` | Same multipart data and confirmation. Bearer scope `catalog:write` | `{"created":2,"skipped":1}` |
 | `GET /api/categories?all=true` | Optional `all=true` includes disabled categories. Active first, then sort order, name and ID | `[{"id":"cleaning","name":"Sprzątanie","kind":"cleaning","icon":"","sort_order":1,"is_active":true,"builtin":true}]` |
 | `GET /api/categories/{id}` | ID, optional `all=true` includes disabled categories | Category object as in the list, or 404 after deletion |
 | `POST /api/categories` | `{"name":"Ogród","kind":"other","icon":"leaf"}` | `{"id":"c","name":"Ogród","kind":"other","icon":"leaf","sort_order":0,"is_active":true,"builtin":false}` |
@@ -114,6 +117,86 @@ Any active household session can read and write the catalogue. Bearer reads requ
 | `PATCH /api/rooms/{id}` | `{"is_active":false}` disables the room, true restores it | Updated object `{"id":"r","is_active":false}` |
 
 Tasks return `expand.room`, `expand.category`, `archived_at`, `created_by` and computed `statusInfo` among other fields. The latest completion is shared across the household. Statuses are `no_history`, `ok`, `due`, `needed` and `on_demand`. Catalogue edits preserve saved completions.
+
+### Catalogue CSV v1
+
+Stable, case-sensitive headers in any order. Required columns are `name`,
+`category` and `points`. Other columns may be omitted. Surrounding whitespace
+in headers is ignored. Reject unknown or duplicate headers, inconsistent column
+counts, malformed quoting and invalid UTF-8. Blank physical lines are ignored.
+Use UTF-8 with optional BOM, LF or CRLF and standard double quotes around
+embedded separators, quotes and newlines. Double a literal quote inside a
+quoted field. CRLF inside a field is read as LF.
+
+```csv
+homescore_csv_v1,name,category,room,points,description,aliases,task_type,cadence_type,interval_days,min_gap_days,estimated_minutes,priority,counts_toward_weekly_goal,is_active,needs_done,category_builtin_kind
+1,Water plants,Other,,2.5,"Water, then wipe the tray",,normal,interval,7,0,5,0,true,true,false,other
+```
+
+- Exports use comma, decimal dot and a UTF-8 BOM. In spreadsheet applications
+  that default to a regional separator, select comma when opening the file.
+  Imports detect comma or semicolon from the required headers. Set multipart
+  `delimiter` to `comma` or `semicolon` to override. Semicolon files may use a
+  decimal comma. Separators identify decimals only. Grouped digits and
+  scientific notation are unsupported. Points must be greater than 0 and at most 100.
+- Names are trimmed and limited to 160 characters. Room is optional. Blank
+  description and aliases are empty text (limits 2,000 and 300 characters).
+  References are names with a 120-character limit for created references.
+  Compare names case-insensitively and collapse whitespace.
+- Blank `task_type` defaults to `normal` (also `quick`, `big`, `seasonal`).
+  Blank `cadence_type` defaults to `interval` (also `on_demand`).
+  Interval defaults to 7 and accepts 1–36,500 for interval tasks. On-demand
+  tasks store interval 0. Integer defaults are 0 for `min_gap_days` (max
+  36,500), `estimated_minutes` (max 1,440) and `priority` (max 1,000,000).
+  Booleans accept `true` / `false` (case-insensitive) or `1` / `0`.
+  Blank `counts_toward_weekly_goal` and `is_active` default to true,
+  `needs_done` defaults to false and applies only to on-demand tasks.
+  A new inactive task is archived at import time.
+- `category_builtin_kind` is optional. An untouched built-in accepts its
+  Polish or English name and one of `cleaning`, `cooking`, `pets`, `other`.
+  `named` matches only custom or renamed categories by name. A blank column
+  matches any category by name, including localized aliases of untouched
+  built-ins, and reports ambiguity. A spreadsheet edit changing a built-in
+  category should update or clear this column.
+- Versioned rows contain `1` under `homescore_csv_v1`. Export prefixes an
+  apostrophe to formula-like text (including leading whitespace before formula
+  markers), initial tab/line break, and literal leading apostrophes in name,
+  room, category, description and aliases. Versioned imports remove one
+  matching escape prefix. Preserve the marker column and apostrophes when
+  editing an export. Files without the marker treat apostrophes literally.
+  Imported text remains data. The CSV contains no status, history or user data.
+- Limits are 2 MiB per CSV, 3 MiB per multipart request, 5,000 data records
+  per import and 8,000 UTF-8 bytes per field. Split larger exports before
+  importing. Row numbers are physical lines at the start of each record.
+
+Send the file as multipart field `file`. Optional `mapping` is a JSON object
+encoded as one text field, for example
+`{"room":{"Winter room":"target-room-id"},"category":{"Pet jobs":"target-category-id"}}`.
+Mapping keys are the decoded source names as written in the file. Values are
+target IDs obtained from the catalogue REST routes. Mapping applies to every
+occurrence of that exact source name in its column. Blank room means no room.
+Only active references can be assigned. Create missing references explicitly
+through the room/category endpoints (category kind is required), then preview
+with the selected mapping. Cancelling the import does not undo a reference
+that the user explicitly created in a separate form.
+
+Preview does not write. It returns `new`, `skipped`, `invalid`, a `sample` of up
+to eight new rows, and `issues` with physical `row`, machine `field`, stable
+`reason` and the source `value` for unresolved references. Equivalent rows
+with the same normalized name and resolved category and room are skipped,
+including repeated rows in the same file. Differences in other fields or
+multiple existing matches block the import. These checks do not change manual
+task creation.
+
+Copy `confirmation` from a valid preview into the import multipart request,
+using identical file bytes, delimiter and mapping. Commit acquires the SQLite
+writer lock, revalidates the file and resolved references and checks duplicate
+state before inserting all new rows in one transaction. Repeating an unchanged
+successful request skips the created rows, provided the catalogue still matches.
+No existing task or history is changed. Stable failures include `csv_request`
+(400 or 415), `csv_size` (413), and `csv_invalid` or `csv_changed` (409).
+Re-preview after a 409 to inspect row issues or confirm the updated plan.
+
 
 ## Completions, scores and goals
 

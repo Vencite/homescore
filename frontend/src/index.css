@@ -431,3 +431,7 @@ details[open] > summary::before { transform: rotate(45deg) }
 .statistics-view progress::-webkit-progress-value { background: var(--progress-color, var(--primary)); }
 .statistics-view progress::-moz-progress-bar { background: var(--progress-color, var(--primary)); }
 .room-view-compact .task-item { padding-block: 4px; }
+
+.catalog-csv { overflow-wrap: anywhere }
+.csv-issues { display: grid; gap: 12px }
+.csv-issues li { display: grid; gap: 6px; border-block-start: 1px solid var(--border); padding-block-start: 8px }

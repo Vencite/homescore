@@ -127,13 +127,13 @@ func tokenScope(pattern string) string {
 		return "reminders:read"
 	case "POST /api/reminders", "PATCH /api/reminders/{id}", "POST /api/reminders/{id}/resolve", "POST /api/reminders/{id}/cancel":
 		return "reminders:write"
-	case "GET /api/session", "GET /api/tasks", "GET /api/tasks/{id}", "GET /api/categories", "GET /api/categories/{id}",
+	case "GET /api/session", "GET /api/tasks/csv", "GET /api/tasks", "GET /api/tasks/{id}", "GET /api/categories", "GET /api/categories/{id}",
 		"GET /api/rooms", "GET /api/rooms/{id}", "GET /api/recommendations", "GET /api/scores", "GET /api/weekly-goals/{week}",
 		"GET /api/completions", "GET /api/completions/{id}":
 		return "read"
 	case "POST /api/completions", "PATCH /api/completions/{id}", "DELETE /api/completions/{id}":
 		return "completions:write"
-	case "POST /api/tasks", "PATCH /api/tasks/{id}", "POST /api/categories", "PATCH /api/categories/{id}", "DELETE /api/categories/{id}", "POST /api/rooms", "PATCH /api/rooms/{id}":
+	case "POST /api/tasks/csv/preview", "POST /api/tasks/csv/import", "POST /api/tasks", "PATCH /api/tasks/{id}", "POST /api/categories", "PATCH /api/categories/{id}", "DELETE /api/categories/{id}", "POST /api/rooms", "PATCH /api/rooms/{id}":
 		return "catalog:write"
 	case "PUT /api/weekly-goals/{week}":
 		return "goals:write"

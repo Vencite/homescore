@@ -1349,6 +1349,106 @@ paths:
         '412': {$ref: '#/components/responses/HTTP412'}
         '415': {$ref: '#/components/responses/HTTP415'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tasks/csv:
+    get:
+      summary: Download a catalogue CSV or synthetic template
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: read
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: all, in: query, schema: {type: boolean}}
+      - {name: template, in: query, schema: {type: boolean}}
+      responses:
+        '200':
+          description: UTF-8 CSV attachment
+          content:
+            text/csv:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tasks/csv/preview:
+    post:
+      summary: Validate catalogue CSV without writing
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: UTF-8 CSV with a 2 MiB limit}
+                delimiter: {type: string, enum: ['', comma, semicolon]}
+                mapping: {type: string, description: JSON map of room and category source names to target IDs}
+      responses:
+        '200':
+          description: Validation report, including row issues if present
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CSVPreview'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '413':
+          description: CSV size limit exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/tasks/csv/import:
+    post:
+      summary: Atomically create tasks from a confirmed CSV
+      x-session-role: member
+      security:
+      - sessionCookie: []
+      - integrationBearer: []
+      x-bearer-scope: catalog:write
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, confirmation]
+              properties:
+                file: {type: string, format: binary, description: UTF-8 CSV with a 2 MiB limit}
+                delimiter: {type: string, enum: ['', comma, semicolon]}
+                mapping: {type: string, description: JSON map of room and category source names to target IDs}
+                confirmation: {type: string, minLength: 64, maxLength: 64}
+      responses:
+        '200':
+          description: Created and skipped counts
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CSVImportResult'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '413':
+          description: CSV size limit exceeded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/tasks/{id}:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, minLength: 1}}
@@ -1587,6 +1687,39 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    CSVPreview:
+      type: object
+      required: [new, skipped, invalid, sample, issues]
+      properties:
+        new: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
+        invalid: {type: integer, minimum: 0}
+        confirmation: {type: string}
+        sample:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            required: [row, name]
+            properties:
+              row: {type: integer, minimum: 1}
+              name: {type: string}
+        issues:
+          type: array
+          items:
+            type: object
+            required: [row, field, reason]
+            properties:
+              row: {type: integer, minimum: 1}
+              field: {type: string}
+              reason: {type: string}
+              value: {type: string}
+    CSVImportResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
     MailConfig:
       type: object
       properties:

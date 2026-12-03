@@ -33,9 +33,10 @@ type RefCreateSheetProps = {
   onClose: () => void
   onCreated?: (id: string) => void
   editing?: RefEdit | null
+  csvName?: string
 }
 
-export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing }: RefCreateSheetProps) {
+export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing, csvName }: RefCreateSheetProps) {
   const { t } = useTranslation()
   const notify = useToast()
   const createRoomMutation = useCreateRoom(householdId)
@@ -54,8 +55,8 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
   } = useForm<RefFormValues>({
     resolver: standardSchemaResolver(refSchema),
     defaultValues: {
-      name: editing?.type === 'category' ? categoryName(editing.record) : editing?.record.name ?? '',
-      kind: editing?.type === 'category' ? editing.record.kind : 'cleaning',
+      name: editing?.type === 'category' ? categoryName(editing.record) : editing?.record.name ?? csvName ?? '',
+      kind: editing?.type === 'category' ? editing.record.kind : csvName === undefined ? 'cleaning' : undefined,
       icon: editing?.record.icon ?? '',
     },
   })
@@ -63,6 +64,10 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
   const isEditing = Boolean(editing)
 
   const onSubmit = async (values: RefFormValues) => {
+    if (!isRoom && csvName !== undefined && !values.kind) {
+      setError('root.server', { message: t('csv.chooseKind') })
+      return
+    }
     try {
       if (isRoom) {
         if (editing?.type === 'room') {
@@ -134,7 +139,8 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
         {isRoom ? null : (
           <label className="field">
             <span>{t('common.kind')}</span>
-            <select disabled={editing?.type === 'category' && editing.record.builtin} {...register('kind')}>
+            <select disabled={editing?.type === 'category' && editing.record.builtin} {...register('kind', { setValueAs: (value: string) => value || undefined })}>
+              {csvName !== undefined && <option value="">{t('csv.chooseKind')}</option>}
               {(Object.keys(categoryKindLabels) as Array<TaskCategory['kind']>).map((value) => (
                 <option key={value} value={value}>
                   {t(categoryKindLabels[value])}

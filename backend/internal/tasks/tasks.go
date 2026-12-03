@@ -84,6 +84,9 @@ func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler
 	mux.Handle("GET /api/tasks", require(s.list))
 	mux.Handle("GET /api/tasks/{id}", require(s.detail))
 	mux.Handle("POST /api/tasks", require(s.save))
+	mux.Handle("GET /api/tasks/csv", require(s.exportCSV))
+	mux.Handle("POST /api/tasks/csv/preview", require(s.previewCSV))
+	mux.Handle("POST /api/tasks/csv/import", require(s.importCSV))
 	mux.Handle("PATCH /api/tasks/{id}", require(s.save))
 	s.registerReferences(mux, require)
 }
@@ -148,8 +151,16 @@ func (s Service) detail(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return scanTask(s.DB.QueryRowContext(r.Context(), selectTask+" WHERE t.id=? AND (? OR t.is_active)", today.Format(time.DateOnly), r.PathValue("id"), r.URL.Query().Get("all") == "true"), today)
 }
 
+type taskReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
 func (s Service) List(ctx context.Context, all bool, today time.Time) ([]Task, error) {
-	rows, err := s.DB.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), all)
+	return listTasks(ctx, s.DB, all, today)
+}
+
+func listTasks(ctx context.Context, db taskReader, all bool, today time.Time) ([]Task, error) {
+	rows, err := db.QueryContext(ctx, selectTask+` WHERE (? OR t.is_active) ORDER BY t.is_active DESC,t.name,t.id`, today.Format(time.DateOnly), all)
 	if err != nil {
 		return nil, err
 	}
@@ -185,14 +196,11 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 		name = &trimmed
 	}
 	if r.Method == http.MethodPost {
-		_, err := s.DB.ExecContext(ctx, `
-			INSERT INTO tasks (id,room,category,name,description,points,task_type,cadence_type,interval_days,
-				counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases)
-			SELECT ?,NULLIF(?,''),?,?,COALESCE(?,''),?,COALESCE(?,'normal'),COALESCE(?,'interval'),
-				CASE WHEN ?='on_demand' THEN 0 ELSE COALESCE(?,7) END,
-				COALESCE(?,1),COALESCE(?,0),COALESCE(?,1),CASE WHEN ?=0 THEN ? ELSE '' END,?,COALESCE(?,0),COALESCE(?,0),CASE WHEN ?='on_demand' AND ? THEN ? END,COALESCE(?,'') WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)`,
-			id, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence,
-			input.Cadence, input.Interval, input.Counts, input.Priority, input.Active, input.Active, now.UTC().Format(time.RFC3339), auth.Current(r).ID, input.MinGap, input.Minutes, input.Cadence, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Aliases, input.Category)
+		task := taskForCreate(input)
+		if task.invalidField() != "" {
+			return nil, web.BadRequest("Dane naruszają ograniczenia formularza.")
+		}
+		err := insertTask(ctx, s.DB, id, task, auth.Current(r).ID, now)
 		if err != nil {
 			return nil, err
 		}

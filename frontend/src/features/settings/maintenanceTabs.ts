@@ -2,7 +2,7 @@ import { Activity, HardDrive, RefreshCw, Trash2 } from 'lucide-react'
 
 export const maintenanceTabs = [
   { path: '/ustawienia/kopie-zapasowe', label: 'maintenance.backups', icon: HardDrive },
-  { path: '/ustawienia/aktualizacje', label: 'maintenance.updates', icon: RefreshCw, Trash2 },
+  { path: '/ustawienia/aktualizacje', label: 'maintenance.updates', icon: RefreshCw },
   { path: '/ustawienia/diagnostyka', label: 'maintenance.diagnostics', icon: Activity },
 ]
 

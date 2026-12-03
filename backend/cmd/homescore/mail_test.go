@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -166,18 +167,25 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 	server = httptest.NewServer(handler(db, time.UTC, false, "", ops))
 	defer server.Close()
 	hit(guest, "POST", requestPath, `{"email":"member@example.test"}`, 200)
+	// The failure is logged after the worker invalidates the undelivered link.
 	for deadline := time.Now().Add(10 * time.Second); ; {
-		var pending int
-		if err := db.QueryRow("SELECT count(*) FROM password_resets").Scan(&pending); err != nil {
+		var events []maintenance.Event
+		if err := json.Unmarshal([]byte(hit(owner, "GET", "/admin/diagnostics", "", 200)), &events); err != nil {
 			t.Fatal(err)
 		}
-		if pending == 0 {
+		if slices.ContainsFunc(events, func(event maintenance.Event) bool {
+			return event.Module == "mail" && event.Message == "auth"
+		}) {
 			break
 		}
 		if !time.Now().Before(deadline) {
-			t.Fatal("a failed reset delivery left a valid link")
+			t.Fatal("the failed reset delivery did not finish")
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
+	}
+	var pending int
+	if err := db.QueryRow("SELECT count(*) FROM password_resets").Scan(&pending); err != nil || pending != 0 {
+		t.Fatalf("a failed reset delivery left %d valid links: %v", pending, err)
 	}
 
 	snapshot := filepath.Join(dir, "snapshot.sqlite")
@@ -196,7 +204,6 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restoredDB.Close()
-	var pending int
 	if err := restoredDB.QueryRow("SELECT count(*) FROM password_resets").Scan(&pending); err != nil || pending != 0 {
 		t.Fatal("restore preserved pending links")
 	}

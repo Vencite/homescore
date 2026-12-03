@@ -87,21 +87,23 @@ export const ROOM_ICONS: RoomIconOption[] = [
 interface RoomIconProps {
   icon?: string | null
   label?: string | null
+  decorative?: boolean
 }
 
-export function RoomIcon({ icon, label }: RoomIconProps) {
+export function RoomIcon({ icon, label, decorative }: RoomIconProps) {
   const { t } = useTranslation()
   const trimmed = icon?.trim() ?? ''
   const entry = trimmed ? ROOM_ICONS.find((option) => option.value === trimmed) : undefined
-  const Icon = entry?.Icon
+  const Icon = entry?.Icon ?? (decorative && !entry?.label ? Box : undefined)
   const text = trimmed || '⌂'
 
   return createElement(
     'span',
     {
       className: 'room-icon',
-      'aria-label': label ? t('common.namedRoom', { name: label }) : t('common.room'),
-      title: label ?? undefined,
+      'aria-hidden': decorative || undefined,
+      'aria-label': decorative ? undefined : label ? t('common.namedRoom', { name: label }) : t('common.room'),
+      title: decorative ? undefined : label ?? undefined,
     },
     Icon ? createElement(Icon, { size: 18, 'aria-hidden': true }) : text,
   )

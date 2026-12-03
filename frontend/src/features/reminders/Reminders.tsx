@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { Check, MoreHorizontal, Pencil, Plus, Send } from 'lucide-react'
+import { Bell, Check, MoreHorizontal, Pencil, Plus, Send } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { AnchoredPopover } from '../../components/ui/AnchoredPopover'
 import { QueryState } from '../../components/ui/JournalRows'
@@ -294,7 +294,7 @@ export function SendReminderButton({ householdId, actor, dashboard, onClick }: P
   return (
     <div>
       <button type="button" className={dashboard ? undefined : 'primary-button'} disabled={!eligible} onClick={onClick}>
-        <Plus aria-hidden="true" /> {t(dashboard ? 'reminders.dashboardSend' : 'reminders.new')}
+        <Bell aria-hidden="true" /> {t(dashboard ? 'reminders.dashboardSend' : 'reminders.new')}
       </button>
       {members.isSuccess && !eligible && !dashboard && <p>{t('reminders.noRecipient')}</p>}
       {members.isError && !dashboard && <QueryState failed retry={members.refetch} />}

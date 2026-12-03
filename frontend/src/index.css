@@ -55,6 +55,11 @@ input::placeholder,.search-launch { color: var(--muted) }
 .page-head,.section-head,.sheet-header,.person,.week-picker,.toolbar,.sheet-actions,.ref-links,.task-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
 .page-head,.section-head,.sheet-header { justify-content: space-between }
 .page-head { margin-bottom: 24px }
+.page-head > :first-child { flex: 1 1 14rem; min-width: 0 }
+.page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 100%; margin-inline-start: auto }
+.page-actions:empty { display: none }
+.page-actions > * { min-width: 0; max-width: 100% }
+.page-actions button { padding-inline: 12px; overflow-wrap: anywhere }
 .date { font-size: .9rem; margin-bottom: 4px }
 .date::first-letter { text-transform: uppercase }
 .stack,.sheet-body,.card,.profile-form,.settings-tiles,.task-catalog,.auth-form { display: grid; gap: 16px; min-width: 0 }
@@ -136,7 +141,7 @@ button.settings-tile span:last-child { margin-left: auto }
   .nav-link { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; font-size: .75rem }
   .app-frame { margin: 0; padding: 12px 16px calc(88px + env(safe-area-inset-bottom)) }
   .page-head { align-items: stretch; margin-bottom: 16px }
-  .page-head .primary-button { width: 100% }
+  .page-head > :first-child,.page-actions { flex-basis: 100% }
   .scores { gap: 8px }
   .score-card { padding: 12px; gap: 8px }
   .score-card .person { gap: 6px; font-size: .9rem; word-break: break-word }
@@ -313,9 +318,43 @@ dialog.filter-drawer {
 }
 
 .sidebar-head img { max-width: 100%; height: auto }
-.statistics-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 16px; margin: 0 }
-.statistics-summary dd { margin: 0; font-size: 1.4rem; font-weight: 650 }
-.statistics-view .user-score-name { overflow-wrap: anywhere }
+.statistics-view { gap: 16px }
+.statistics-toolbar { gap: 6px; padding-block: 10px }
+.statistics-toolbar > .toolbar { justify-content: space-between; gap: 4px 12px }
+.statistics-date { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: .88rem; text-align: center }
+.statistics-comparison { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px }
+.statistics-basis,.statistics-comparison p { font-size: .82rem }
+.statistics-overview { display: grid; gap: 8px }
+.statistics-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 }
+.statistics-summary > div { background: white; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow-wrap: anywhere }
+.statistics-summary dt,.statistics-view h2 { display: flex; align-items: center; gap: 8px }
+.statistics-summary dt { color: var(--muted); font-size: .83rem }
+.statistics-summary dd { margin: 3px 0 0; font-size: clamp(1.25rem, 3vw, 1.65rem); font-weight: 700 }
+.statistics-summary .statistics-delta { font-size: .9rem; font-weight: 500 }
+.statistics-summary svg,.statistics-view h2 svg { color: var(--primary); width: 17px; height: 17px; flex: none }
+.statistics-view h2 { font-size: 1.1rem }
+.statistics-trend .section-head { margin: 0 }
+.statistics-trend .toolbar { gap: 8px }
+.statistics-trend .toolbar label { min-width: 0; font-size: .82rem }
+.statistics-trend select { min-height: 44px; font-size: .88rem }
+.statistics-breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start }
+.statistics-breakdowns .user-score-entry { flex-wrap: wrap; gap: 2px 8px }
+.statistics-breakdowns .user-score-name { overflow-wrap: anywhere }
+.statistics-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-size: .75rem; text-align: center }
+.statistics-weekdays li { display: grid; justify-items: center; gap: 4px; color: var(--muted) }
+.statistics-weekdays strong { color: var(--hover); overflow-wrap: anywhere; max-width: 100% }
+.weekday-track { display: flex; align-items: end; width: min(24px, 70%); height: 80px; background: var(--selected); border-radius: 4px; overflow: hidden }
+.weekday-track > span { width: 100%; background: var(--primary); border-radius: 4px }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+@media (max-width: 900px) {
+  .statistics-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 767px) {
+  .statistics-breakdowns { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 350px) {
+  .statistics-summary { grid-template-columns: minmax(0, 1fr) }
+}
 
 .popover-anchor { flex: none }
 .anchored-popover {
@@ -334,10 +373,26 @@ dialog.filter-drawer {
 }
 .anchored-popover.popover-above { inset: auto var(--anchor-right) var(--anchor-bottom) auto; max-height: calc(100dvh - var(--anchor-bottom) - 8px) }
 .anchored-popover:popover-open { display: grid; gap: 6px }
-.catalog-group h2 button { width: 100%; justify-content: flex-start; text-align: left; overflow-wrap: anywhere }
-.catalog-group h2 svg { flex: none }
-.catalog-group h2 button[aria-expanded=true] svg { transform: rotate(90deg) }
+.catalog-search { position: relative; flex: 1 1 180px; min-width: 0 }
+.catalog-search > svg { position: absolute; inset: 14px auto auto 12px; color: var(--muted); pointer-events: none }
+.catalog-search input[type=search] { width: 100%; padding-inline-start: 36px }
+.catalog-group h2 button { width: 100%; justify-content: flex-start; text-align: start; overflow-wrap: anywhere; padding: 4px 8px; border: 0; border-radius: 7px; color: inherit; background: #f8f6fb; font-size: .94rem }
+.catalog-group h2 button:hover { background: var(--selected) }
+.catalog-group h2 button:disabled { opacity: 1; cursor: default }
+.catalog-group h2 button svg { width: 17px; height: 17px; color: var(--primary) }
+.catalog-group h2 button .group-chevron { width: 14px; height: 14px; color: var(--muted) }
+.catalog-group h2 button[aria-expanded=true] .group-chevron { transform: rotate(90deg) }
+.catalog-group h2 .room-icon { flex: none; display: inline-flex }
+.catalog-group h2 small { margin-inline-start: auto; font-size: .8rem; font-weight: 500 }
 .catalog-compact .journal-row { padding-block: 4px }
+@media (max-width: 480px) {
+  .catalog-list .journal-row { flex-wrap: wrap }
+  .catalog-list .row-copy { flex-basis: 100% }
+  .catalog-list .journal-row > .points { margin-inline-end: auto }
+}
+@media (max-width: 350px) {
+  .mobile-nav .nav-link { font-size: .68rem; letter-spacing: -.025em; padding-inline: 0 }
+}
 
 summary { list-style: none }
 summary::-webkit-details-marker { display: none }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { addDays, differenceInCalendarDays, format, parseISO, startOfMonth } from 'date-fns'
+import { Activity, CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, ListChecks, SlidersHorizontal, Star, Tag, Users } from 'lucide-react'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
 import { QueryState } from '../components/ui/JournalRows'
 import { api } from '../lib/api'
@@ -101,17 +102,22 @@ function Statistics({ householdId, today }: { householdId: string; today: string
   }
   const rankedRows = (kind: Row['kind']) => rows.filter((row) => row.kind === kind)
     .sort((a, b) => b[metric] - a[metric] || a.id.localeCompare(b.id))
+  const peakWeekDay = Math.max(1, ...weekDays)
+  const longWeekday = new Intl.DateTimeFormat(formattingLocale(), { weekday: 'long' })
+  const shortWeekday = new Intl.DateTimeFormat(formattingLocale(), { weekday: 'short' })
+  const metricTotal = total(daily, metric)
   const filterCount = Object.values(filters).filter(Boolean).length
 
   return (
     <div className="stack statistics-view">
-      <section className="card">
-        <p>{t('statistics.basis')}</p>
+      <section className="card statistics-toolbar">
         <div className="toolbar">
-          <button type="button" onClick={() => move(-1)} aria-label={t('weekly.previous')}>‹</button>
-          <strong>{displayDate(period.dateFrom)} – {displayDate(period.dateTo)}</strong>
-          <button type="button" onClick={() => move(1)} aria-label={t('weekly.next')}>›</button>
-          <button type="button" onClick={() => setOpen(true)}>{t('common.filters')}{filterCount ? ' (' + filterCount + ')' : ''}</button>
+          <div className="statistics-date">
+            <button type="button" className="icon-button" onClick={() => move(-1)} aria-label={t('weekly.previous')}><ChevronLeft aria-hidden="true" /></button>
+            <strong>{displayDate(period.dateFrom)} – {displayDate(period.dateTo)}</strong>
+            <button type="button" className="icon-button" onClick={() => move(1)} aria-label={t('weekly.next')}><ChevronRight aria-hidden="true" /></button>
+          </div>
+          <button type="button" onClick={() => setOpen(true)}><SlidersHorizontal aria-hidden="true" />{t('common.filters')}{filterCount ? ' (' + filterCount + ')' : ''}</button>
         </div>
         <div className="segments">
           {presets.map((id) => <button key={id} type="button" aria-pressed={preset === id} onClick={() => {
@@ -120,8 +126,11 @@ function Statistics({ householdId, today }: { householdId: string; today: string
             setCustom(null)
           }}>{t('statistics.period.' + id)}</button>)}
         </div>
-        <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} /> {t('statistics.compare')}</label>
-        {compare && <p>{displayDate(comparison.dateFrom)} – {displayDate(comparison.dateTo)} {previous.isError ? t('statistics.compareFailed') : ''}</p>}
+        <div className="statistics-comparison">
+          <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} /> {t('statistics.compare')}</label>
+          {compare && <p>{displayDate(comparison.dateFrom)} – {displayDate(comparison.dateTo)} {previous.isError ? t('statistics.compareFailed') : ''}</p>}
+        </div>
+        <p className="statistics-basis">{t('statistics.basis')}</p>
       </section>
       {open && (
         <FilterDrawer
@@ -162,34 +171,37 @@ function Statistics({ householdId, today }: { householdId: string; today: string
       )}
       {!query.isSuccess ? <QueryState failed={query.isError} retry={query.refetch} /> : (
         <>
-          <section className="card">
+          <div className="statistics-overview">
             {period.dateTo > today && <p>{t('statistics.future')}</p>}
-            {!daily.length && <p>{t('weekly.noCompletions')}</p>}
+            {!daily.length && <p>{t('history.noCompletions')}</p>}
             <dl className="statistics-summary">
-              {(['points', 'count'] as const).map((key) => (
+              {([['points', Star], ['count', ClipboardCheck]] as const).map(([key, Icon]) => (
                 <div key={key}>
-                  <dt>{t('statistics.' + key)}</dt><dd>{formatPoints(total(daily, key))}</dd>
+                  <dt><Icon aria-hidden="true" />{t('statistics.' + key)}</dt>
+                  <dd>{formatPoints(total(daily, key))}</dd>
                   {compare && previous.isSuccess && (
-                    <small>{new Intl.NumberFormat(formattingLocale(), { signDisplay: 'always', maximumFractionDigits: 2 }).format(total(daily, key) - total(prior, key))}</small>
+                    <dd className="statistics-delta"><small>{new Intl.NumberFormat(formattingLocale(), { signDisplay: 'always', maximumFractionDigits: 2 }).format(total(daily, key) - total(prior, key))}</small></dd>
                   )}
                 </div>
               ))}
-              <div><dt>{t('statistics.perMember', { count: labels.length })}</dt><dd>{labels.length ? formatPoints(total(daily, 'points') / labels.length) : '–'}</dd></div>
-              <div><dt>{t('statistics.mostActive')}</dt><dd>{mostActive ? displayDate(mostActive) : '–'}</dd></div>
+              <div><dt><Users aria-hidden="true" />{t('statistics.perMember', { count: labels.length })}</dt><dd>{labels.length ? formatPoints(total(daily, 'points') / labels.length) : '–'}</dd></div>
+              <div><dt><CalendarDays aria-hidden="true" />{t('statistics.mostActive')}</dt><dd>{mostActive ? displayDate(mostActive) : '–'}</dd></div>
             </dl>
-          </section>
+          </div>
           {!!daily.length && (
             <>
-              <section className="card">
-                <h2>{t('statistics.trend')}</h2>
-                <div className="toolbar">
-                  <label>{t('statistics.metric')}<select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
-                    <option value="points">{t('statistics.points')}</option><option value="count">{t('statistics.count')}</option>
-                  </select></label>
-                  <label>{t('statistics.interval')}<select value={selectedBucket} onChange={(e) => setBucket(e.target.value as Bucket)}>
-                    {(['day', 'week', 'month'] as const).map((id) => <option key={id} value={id}>{t('statistics.bucket.' + id)}</option>)}
-                  </select></label>
-                </div>
+              <section className="card statistics-trend">
+                <header className="section-head">
+                  <h2><Activity aria-hidden="true" />{t('statistics.trend')}</h2>
+                  <div className="toolbar">
+                    <label>{t('statistics.metric')}<select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
+                      <option value="points">{t('statistics.points')}</option><option value="count">{t('statistics.count')}</option>
+                    </select></label>
+                    <label>{t('statistics.interval')}<select value={selectedBucket} onChange={(e) => setBucket(e.target.value as Bucket)}>
+                      {(['day', 'week', 'month'] as const).map((id) => <option key={id} value={id}>{t('statistics.bucket.' + id)}</option>)}
+                    </select></label>
+                  </div>
+                </header>
                 <Suspense fallback={<div className="skeleton" />}>
                   <StatisticsChart series={labels} data={[...buckets.values()]} />
                 </Suspense>
@@ -211,31 +223,41 @@ function Statistics({ householdId, today }: { householdId: string; today: string
                   </table>
                 </details>
               </section>
-              <section className="card">
-                <h2>{t('common.members')}</h2>
-                <ul>{labels.map(([id, name]) => {
-                  const personal = daily.filter((row) => row.id === id)
-                  const denominator = total(daily, metric)
-                  const fraction = denominator ? total(personal, metric) / denominator : 0
-                  return <StatisticItem key={id} name={name} count={total(personal, 'count')} points={total(personal, 'points')}
-                    portion={fraction} color={getMemberColor(memberColorIndex(id))}
-                    share={new Intl.NumberFormat(formattingLocale(), { style: 'percent' }).format(fraction)} />
-                })}</ul>
-              </section>
-              {(['category', 'task'] as const).map((kind) => (
-                <section key={kind} className="card">
-                  <h2>{t(kind === 'category' ? 'weekly.categoryBreakdown' : 'weekly.topTasks')}</h2>
-                  <ul>{rankedRows(kind).map((row) => <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
-                    portion={kind === 'category' && total(daily, metric) ? row[metric] / total(daily, metric) : undefined} />)}</ul>
+              <div className="statistics-breakdowns">
+                <section className="card">
+                  <h2><Users aria-hidden="true" />{t('common.members')}</h2>
+                  <ul>{labels.map(([id, name]) => {
+                    const personal = daily.filter((row) => row.id === id)
+                    const fraction = metricTotal ? total(personal, metric) / metricTotal : 0
+                    return <StatisticItem key={id} name={name} count={total(personal, 'count')} points={total(personal, 'points')}
+                      portion={fraction} color={getMemberColor(memberColorIndex(id))}
+                      share={new Intl.NumberFormat(formattingLocale(), { style: 'percent' }).format(fraction)} />
+                  })}</ul>
                 </section>
-              ))}
-              <section className="card">
-                <h2>{t('statistics.weekDays')}</h2>
-                <ul>{weekDays.map((count, i) => <li key={i}>
-                  {new Intl.DateTimeFormat(formattingLocale(), { weekday: 'long' }).format(new Date(2026, 0, 5 + i))} · {count}
-                  <progress aria-hidden="true" value={count} max={Math.max(1, ...weekDays)} />
-                </li>)}</ul>
-              </section>
+                {([['category', Tag, 'weekly.categoryBreakdown'], ['task', ListChecks, 'weekly.topTasks']] as const).map(([kind, Icon, title]) => {
+                  const entries = rankedRows(kind)
+                  return <section key={kind} className="card">
+                    <h2><Icon aria-hidden="true" />{t(title)}</h2>
+                    {entries.length ? <ul>{entries.map((row) => <StatisticItem key={row.id} name={row.label} count={row.count} points={row.points}
+                      portion={kind === 'category' ? row[metric] / (metricTotal || 1) : undefined} />)}</ul>
+                      : <p>{t('history.noCompletions')}</p>}
+                  </section>
+                })}
+                <section className="card">
+                  <h2><CalendarDays aria-hidden="true" />{t('statistics.weekDays')}</h2>
+                  <ul className="statistics-weekdays" role="list">{weekDays.map((count, i) => {
+                    const day = new Date(2026, 0, 5 + i)
+                    return <li key={i}>
+                      <span className="visually-hidden">{longWeekday.format(day)}</span>
+                      <strong>{formatPoints(count)}</strong>
+                      <span className="weekday-track" aria-hidden="true">
+                        <span style={{ height: (count / peakWeekDay) * 100 + '%' }} />
+                      </span>
+                      <span aria-hidden="true" title={longWeekday.format(day)}>{shortWeekday.format(day)}</span>
+                    </li>
+                  })}</ul>
+                </section>
+              </div>
             </>
           )}
         </>

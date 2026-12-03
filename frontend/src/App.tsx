@@ -311,20 +311,22 @@ function App() {
           )}
           <header className="page-head">
             <div>{activeRoute.path === '/' ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
-            {activeRoute.path === '/zadania' && (
-              <button className="primary-button" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
-                <Plus /> {t('catalog.newTask')}
-              </button>
-            )}
-            {(activeRoute.path === '/' || activeRoute.path === '/przypomnienia') && (
-              <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={activeRoute.path === '/'}
-                onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
-            )}
-            {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
-              <button className={activeRoute.path === '/zadania' ? '' : 'primary-button'} onClick={() => setAdding(true)}>
-                <Plus /> {' ' + t('navigation.addCompletion')}
-              </button>
-            )}
+            <div className="page-actions">
+              {(activeRoute.path === '/' || activeRoute.path === '/przypomnienia') && (
+                <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={activeRoute.path === '/'}
+                  onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
+              )}
+              {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
+                <button className={activeRoute.path === '/zadania' ? '' : 'primary-button'} onClick={() => setAdding(true)}>
+                  <Plus aria-hidden="true" /> {t('navigation.addCompletion')}
+                </button>
+              )}
+              {activeRoute.path === '/zadania' && (
+                <button className="primary-button" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
+                  <Plus aria-hidden="true" /> {t('catalog.newTask')}
+                </button>
+              )}
+            </div>
           </header>
           {sessionError && !reconnecting && (
             <p className="form-error" role="alert">

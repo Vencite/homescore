@@ -4,7 +4,8 @@ import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight } from 'lucide-react'
+import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
+import { RoomIcon } from '../components/RoomIcon'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { groupKeys, groupRows, readCatalogView, sortCatalog, sortKeys, standardView, type CatalogView } from '../lib/catalogView'
 import { useToast } from '../lib/toast'
@@ -26,6 +27,11 @@ import { TaskFormSheet } from './TaskFormSheet'
 import { TaskRow, QueryState } from '../components/ui/JournalRows'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
 import { Dialog } from '../components/ui/Dialog'
+
+const statusIcons = new Map([
+  ['due', CalendarClock], ['needed', Flag], ['no_history', CircleHelp],
+  ['ok', CircleCheck], ['on_demand', Zap], ['archived', Archive],
+])
 
 const defaultFilters = { room: '', category: '', status: '', type: '', quick: false, archived: false }
 
@@ -147,18 +153,21 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   }
   const query = tab === 'todo' ? ranked : tasks
   return (
-    <section className={view.density === 'compact' ? 'card catalog-compact' : 'card'}>
+    <section className={view.density === 'compact' ? 'card catalog-list catalog-compact' : 'card catalog-list'}>
       <div className="toolbar">
-        <input
-          id="catalog-search"
-          aria-label={t('completion.searchTask')}
-          placeholder={t('dashboard.search')}
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="catalog-search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            id="catalog-search"
+            aria-label={t('completion.searchTask')}
+            placeholder={t('dashboard.search')}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         <button onClick={() => setFilters(true)}>
-          <SlidersHorizontal /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
+          <SlidersHorizontal aria-hidden="true" /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
         <ViewSettings reset={() => changeView(standardView)}>
               <label>{t('catalog.groupBy')}
@@ -207,6 +216,8 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
         <QueryState failed={query.isError} retry={query.refetch} />
       ) : visible.length ? groups.map((group) => {
         const key = view.group + ':' + group.id
+        const GroupIcon = view.group === 'status' ? statusIcons.get(group.id) ?? CircleHelp
+          : group.id === 'interval' ? Repeat : Zap
         const hasEditor = group.rows.some((task) => task.id === editing?.id)
         const expanded = !collapsed.includes(key) || Boolean(search.trim()) || hasEditor
         return (
@@ -214,8 +225,14 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
             {view.group !== 'none' && (
               <h2><button type="button" aria-expanded={expanded} disabled={hasEditor || Boolean(search.trim())}
                 onClick={() => setCollapsed((keys) => keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key])}>
-                <ChevronRight aria-hidden="true" />
-                <span>{group.label} ({group.rows.filter((task) => matchingIds.has(task.id)).length})</span>
+                <ChevronRight className="group-chevron" aria-hidden="true" />
+                {view.group === 'room' || view.group === 'category' ? (
+                  <RoomIcon decorative icon={view.group === 'room'
+                    ? (roomByID.get(group.id) ?? group.rows[0].expand?.room)?.icon
+                    : (categoryByID.get(group.id) ?? group.rows[0].expand?.category)?.icon} />
+                ) : <GroupIcon aria-hidden="true" />}
+                <span>{group.label}</span>
+                <small>{group.rows.filter((task) => matchingIds.has(task.id)).length}</small>
               </button></h2>
             )}
             {expanded && <ul>
@@ -231,6 +248,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
             <TaskRow
               key={task.id}
               task={task}
+              hideRoom={view.group === 'room'}
               metadata={
                 task.is_active
                   ? [
@@ -239,11 +257,11 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                         ? task.statusInfo.nextDue
                           ? t('catalog.due', { date: displayDate(task.statusInfo.nextDue) })
                           : ''
-                        : t('catalog.onDemand'),
+                        : view.group === 'cadence' || view.group === 'status' && group.id === 'on_demand' ? '' : t('catalog.onDemand'),
                     ]
                       .filter(Boolean)
                       .join(' · ')
-                  : t('catalog.archived')
+                  : view.group === 'status' ? describeLastDone(task.statusInfo) || t('taskStatus.noHistory') : t('catalog.archived')
               }
             >
               <button

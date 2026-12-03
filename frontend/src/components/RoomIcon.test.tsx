@@ -30,3 +30,12 @@ test('RoomIcon renders a registered Lucide icon', () => {
   )
   assert.match(html, /lucide-sofa/)
 })
+
+test('Decorative room icons use the neutral fallback for unregistered values', () => {
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}><RoomIcon icon="unknown user text" decorative /></I18nextProvider>,
+  )
+  assert.match(html, /aria-hidden="true"/)
+  assert.match(html, /lucide-box/)
+  assert.doesNotMatch(html, /aria-label=|unknown user text/)
+})

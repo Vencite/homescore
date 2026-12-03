@@ -12,11 +12,13 @@ import { getMemberColor, getUserDisplayName, memberColorIndex } from '../../lib/
 export function TaskRow({
   task,
   metadata,
+  hideRoom,
   children,
   onSave,
 }: {
   task: Task
   metadata?: string
+  hideRoom?: boolean
   children?: ReactNode
   onSave?: () => Promise<boolean>
 }) {
@@ -28,7 +30,7 @@ export function TaskRow({
       <div className="row-copy">
         <h3>{task.name}</h3>
         <p>
-          {[task.expand?.room?.name, task.estimated_minutes ? t('common.duration', { count: task.estimated_minutes }) : '', metadata]
+          {[!hideRoom && task.expand?.room?.name, task.estimated_minutes ? t('common.duration', { count: task.estimated_minutes }) : '', metadata]
             .filter(Boolean)
             .join(' · ')}
         </p>

@@ -131,7 +131,7 @@ func tokenScope(pattern string) string {
 		return "reminders:read"
 	case "POST /api/reminders", "PATCH /api/reminders/{id}", "POST /api/reminders/{id}/resolve", "POST /api/reminders/{id}/cancel":
 		return "reminders:write"
-	case "GET /api/session", "GET /api/tasks/csv", "GET /api/tasks", "GET /api/tasks/{id}", "GET /api/categories", "GET /api/categories/{id}",
+	case "GET /api/catalog/workload", "GET /api/session", "GET /api/tasks/csv", "GET /api/tasks", "GET /api/tasks/{id}", "GET /api/categories", "GET /api/categories/{id}",
 		"GET /api/rooms", "GET /api/rooms/{id}", "GET /api/recommendations", "GET /api/scores", "GET /api/weekly-goals/{week}",
 		"GET /api/completions", "GET /api/completions/{id}":
 		return "read"

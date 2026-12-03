@@ -49,12 +49,13 @@ func (d *details) validate(today string) error {
 func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	var input struct {
 		details
-		Reminder     string `json:"reminder,omitempty"`
-		ConfirmEarly bool   `json:"confirm_early,omitempty"`
-		Key          string `json:"idempotency_key"`
-		Task         string `json:"task"`
-		Category     string `json:"category"`
-		Room         string `json:"room"`
+		Reminder     string    `json:"reminder,omitempty"`
+		ConfirmEarly bool      `json:"confirm_early,omitempty"`
+		Key          string    `json:"idempotency_key"`
+		Task         string    `json:"task"`
+		Category     string    `json:"category"`
+		Room         string    `json:"room"`
+		CoveredTasks *[]string `json:"covered_tasks,omitempty"`
 	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
@@ -112,19 +113,34 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		if !confirmEarly {
 			var lastDate sql.NullString
-			err := tx.QueryRowContext(ctx, `SELECT MAX(l.completed_at) FROM tasks t JOIN completions l ON l.task=t.id
+			err := tx.QueryRowContext(ctx, `SELECT MAX(l.completed_at) FROM tasks t JOIN task_executions l ON l.task=t.id
     WHERE t.id=? AND t.is_active AND l.completed_at<=?
-     AND ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days`, input.Task, today, input.Date).Scan(&lastDate)
+      AND (t.scope='shared' OR l.user_id=?) AND (l.coverage_scope IS NULL OR l.coverage_scope=t.scope)
+      AND (ABS(julianday(l.completed_at)-julianday(?))<t.min_gap_days OR
+           (l.coverage_scope IS NOT NULL AND l.completed_at=?))`, input.Task, today, user, input.Date, input.Date).Scan(&lastDate)
 			if err != nil {
 				return nil, err
 			}
 			if lastDate.Valid {
+				var covered bool
+				err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM task_executions l JOIN tasks t ON t.id=l.task
+				 WHERE t.id=? AND l.coverage_scope=t.scope AND l.completed_at=? AND l.completed_at<=?
+				   AND (t.scope='shared' OR l.user_id=?))`, input.Task, input.Date, today, user).Scan(&covered)
+				if err != nil {
+					return nil, err
+				}
+				if covered {
+					return nil, web.Error{Status: 422, Reason: "already_covered", Message: "To zadanie zostało już wykonane w ramach innego zadania tego dnia."}
+				}
 				return nil, web.Error{Status: 422, Message: "Wykonanie z " + lastDate.String + " mieści się w minimalnym odstępie dla tego zadania."}
 			}
 		}
 		result, err = tx.ExecContext(ctx, insert+`SELECT ?,t.id,?,?,?,t.counts_toward_weekly_goal,t.points,t.name,r.id,COALESCE(r.name,''),COALESCE(r.icon,''),c.id,c.name,c.kind,?
    FROM tasks t LEFT JOIN rooms r ON r.id=t.room JOIN categories c ON c.id=t.category WHERE t.id=? AND t.is_active AND t.archived_at=''`, id, user, input.Date, input.Week, input.Note, input.Task)
 	} else {
+		if input.CoveredTasks != nil {
+			return nil, web.BadRequest("Zadania składowe wymagają zadania z katalogu.")
+		}
 		if input.Points == nil {
 			return nil, web.BadRequest("Podaj punkty obowiązku.")
 		}
@@ -145,6 +161,11 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, web.Error{Status: 409, Message: "Zadanie, kategoria lub pomieszczenie jest niedostępne."}
 	}
 
+	if input.Task != "" {
+		if err := snapshotCoverage(ctx, tx, id, input.Task, input.CoveredTasks); err != nil {
+			return nil, err
+		}
+	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO completion_requests VALUES (?,?,?,?)", user, input.Key, hash[:], id); err != nil {
 		return nil, err
 	}

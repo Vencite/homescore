@@ -19,6 +19,7 @@ import (
 	_ "time/tzdata"
 
 	"homescore/internal/auth"
+	"homescore/internal/catalog"
 	"homescore/internal/completions"
 	"homescore/internal/database"
 	"homescore/internal/maintenance"
@@ -206,12 +207,13 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	}
 	session.Register(mux)
 	updater.API{Directory: updater.Mount, Version: version, Commit: buildCommit}.Register(mux, session)
-	catalog := tasks.Service{DB: db, Location: location}
-	catalog.Register(mux, session.Require)
+	taskCatalog := tasks.Service{DB: db, Location: location}
+	taskCatalog.Register(mux, session.Require)
+	catalog.Service{DB: db, Location: location}.Register(mux, session)
 	reminders.Service{DB: db}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
-	recommendations.Service{Location: location, Tasks: catalog}.Register(mux, session.Require)
+	recommendations.Service{Location: location, Tasks: taskCatalog}.Register(mux, session.Require)
 }
 
 func spa(directory string) http.Handler {

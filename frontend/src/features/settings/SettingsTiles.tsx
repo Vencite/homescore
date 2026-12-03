@@ -8,7 +8,7 @@ import { MailSettings } from './MailSettings'
 import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
-import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, Mail, Languages, ChevronRight } from 'lucide-react'
+import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, Mail, Languages, ChevronRight, ChartNoAxesCombined } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
@@ -16,6 +16,7 @@ import { taskLogsKeys } from '../../lib/taskLogs'
 import { HouseholdPreferences } from './HouseholdPreferences'
 import { Dialog } from '../../components/ui/Dialog'
 import { MemberAccess } from './MemberAccess'
+import { Workload } from './Workload'
 import { AccountFields } from '../auth/AccountFields'
 
 export function SettingsTiles({
@@ -38,10 +39,13 @@ export function SettingsTiles({
   const { t } = useTranslation()
   if (path === '/ustawienia/uzytkownicy')
     return <MembersPage user={user} onSession={onProfileSaved} />
+  if (path === '/ustawienia/bilans' || path === '/ustawienia/bilans/punktacja')
+    return <Workload scoring={path.endsWith('/punktacja')} owner={user.role === 'owner'} onNavigate={onNavigate} />
   if (path === '/ustawienia/punktacja')
     return (
       <div className="card settings-page">
         <HouseholdPreferences owner={user.role === 'owner'} />
+        {user.role === 'owner' && <a className="nav-link" href="/ustawienia/bilans/punktacja">{t('workload.calibrate')}</a>}
       </div>
     )
   if (path === '/ustawienia/api') return <IntegrationTokens />
@@ -83,6 +87,7 @@ export function SettingsTiles({
       name: t('settings.catalog'),
       rows: [
         { label: 'common.tasks', icon: ListChecks, path: '/zadania' },
+        { label: 'workload.title', icon: ChartNoAxesCombined, path: '/ustawienia/bilans' },
         { label: 'common.rooms', icon: DoorOpen, path: '/ustawienia/pomieszczenia' },
         { label: 'common.categories', icon: Tag, path: '/ustawienia/kategorie' },
       ],

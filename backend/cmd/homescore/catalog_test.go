@@ -90,7 +90,7 @@ func TestCatalogWithEarlierScheduleSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	list, err := (tasks.Service{DB: db, Location: time.UTC}).List(ctx, false, time.Now().UTC())
+	list, err := (tasks.Service{DB: db, Location: time.UTC}).List(ctx, false, time.Now().UTC(), "")
 	if err != nil || len(list) != 1 || !list[0].NeedsDone || list[0].Aliases != "" {
 		t.Fatalf("read catalog after dev upgrade: %+v, %v", list, err)
 	}

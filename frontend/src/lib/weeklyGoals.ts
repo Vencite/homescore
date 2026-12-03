@@ -15,6 +15,7 @@ export function useUpsertWeeklyGoal() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['scores'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
     },
   })

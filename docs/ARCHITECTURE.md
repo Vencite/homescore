@@ -103,3 +103,24 @@ transaction, retains the previous binary, and gates processing while a
 replacement is pending. Activation leaves application state and units in
 place. The current bootstrap requires an operator, including after a
 host restart interrupts activation.
+
+
+## Catalogue scheduling and workload
+
+A single task has a scheduling scope and an optional calendar month mask.
+Actual executions retain their actor and scoring week. A shared schedule
+uses all actors' actual executions and a personal schedule uses only the
+requesting actor's. Personal need marks are keyed by task and member. Scope
+or cadence transitions clear marks and leave execution history intact.
+
+Catalogue coverage is a one-level graph between active tasks with the same
+scope and month mask. Completion coverage stores the selected children and
+scope against the parent's completion ID. The scheduling read model unions
+actual and covered executions, ignoring future dates. Correcting a parent
+date or deleting its completion changes the derived child status without
+rewriting any scoring snapshots. Graph edits affect future snapshots.
+
+Workload reads a consistent catalogue and goal snapshot independently of
+completion activity. Coverage is disclosed as possible overlap in standalone
+estimates. Calibration commits only selected task points after recomputing
+the owner-approved plan in a SQLite writer transaction.

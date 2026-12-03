@@ -37,7 +37,8 @@ const fields: Record<string, string> = {
   description: 'catalog.taskNote', aliases: 'catalog.aliases', task_type: 'common.type', cadence_type: 'catalog.frequency',
   interval_days: 'catalog.targetInterval', min_gap_days: 'catalog.minInterval', estimated_minutes: 'catalog.estimatedTime',
   priority: 'catalog.priority', counts_toward_weekly_goal: 'catalog.countsTowardGoal', is_active: 'catalog.status',
-  needs_done: 'catalog.marked', category_builtin_kind: 'common.kind', homescore_csv_v1: 'csv.version',
+  needs_done: 'catalog.marked', category_builtin_kind: 'common.kind', homescore_csv_v1: 'csv.version', homescore_csv_v2: 'csv.version',
+  scope: 'workload.scope', active_months: 'workload.months', task_ref: 'workload.taskRef', covers: 'workload.covers',
 }
 
 function Page<T>({ items, render }: { items: T[]; render: (item: T) => ReactNode }) {

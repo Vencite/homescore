@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
 import { monday, range } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
-import { TaskRow, QueryState } from '../../components/ui/JournalRows'
+import { TaskRow, QueryState, CoverageSelection } from '../../components/ui/JournalRows'
 import { useToast } from '../../lib/toast'
 import { useCompleteTask } from '../../lib/useCompleteTask'
 import { rankCatalog } from '../../lib/taskSearch'
@@ -42,6 +42,7 @@ export function CompletionSheet({
   const [category, setCategory] = useState(previous?.category?.id ?? '')
   const [room, setRoom] = useState(previous?.room?.id ?? '')
   const [search, setSearch] = useState('')
+  const [omitted, setOmitted] = useState<string[]>([])
   const [error, setError] = useState('')
   const [fieldError, setFieldError] = useState('')
   const correct = useCorrectTaskLog()
@@ -53,6 +54,7 @@ export function CompletionSheet({
   const today = useScores().data?.today
   const selectedDate = date || today
   const active = tasks.data?.filter((task) => task.is_active && !task.archived_at) ?? []
+  const reminderCovers = active.find(task => task.id === request?.task)?.covers ?? []
   const activeById = new Map(active.map((task) => [task.id, task]))
   const suggested = (suggestions.data ?? []).flatMap(({ task }) => {
     const current = activeById.get(task.id)
@@ -62,7 +64,7 @@ export function CompletionSheet({
     ? rankCatalog(active, search)
     : (suggested.length ? suggested : active).slice(0, 4)
   const dirty =
-    Boolean(catalogNote) ||
+    Boolean(catalogNote) || omitted.length > 0 ||
     name !== (entry?.task_name_snapshot ?? '') ||
     (entry ? parseDecimal(points) !== entry.points_snapshot : points !== '') ||
     note !== (entry?.note ?? '') ||
@@ -92,7 +94,7 @@ export function CompletionSheet({
     if (!entry) {
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
       const keepOpen = submitter?.value === 'continue'
-      if (await save(request ? { ...input, task: request.task, reminder: request.id } : input)) {
+      if (await save(request ? { ...input, task: request.task, reminder: request.id, covered_tasks: reminderCovers.length ? reminderCovers.filter(child => !omitted.includes(child.id)).map(child => child.id) : undefined } : input)) {
         if (!keepOpen) onClose()
         else {
           setName('')
@@ -142,7 +144,7 @@ export function CompletionSheet({
             {catalogNote && ' · ' + t('completion.noteAttached')}
           </p>
         )}
-        {request && <strong>{request.text}</strong>}
+        {request && <><strong>{request.text}</strong><CoverageSelection covers={reminderCovers} omitted={omitted} onChange={setOmitted} /></>}
         {entry?.task && (
           <strong>
             {entry.task_name_snapshot} · {formatPoints(entry.points_snapshot)} {' ' + t('common.pointUnit')}
@@ -210,8 +212,8 @@ export function CompletionSheet({
                   <TaskRow
                     key={task.id}
                     task={task}
-                    onSave={async () => {
-                      const saved = await save({ ...dates, note: catalogNote, task: task.id })
+                    onSave={async (covered_tasks) => {
+                      const saved = await save({ ...dates, note: catalogNote, task: task.id, covered_tasks })
                       if (saved) setCatalogNote('')
                       return saved
                     }}

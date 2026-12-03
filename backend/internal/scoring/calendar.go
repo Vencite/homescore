@@ -43,6 +43,8 @@ func ValidWeek(value string) bool {
 	return err == nil && date.Year() >= 1 && date.Weekday() == time.Monday
 }
 
+const TargetExpression = "COALESCE((SELECT target_points FROM weekly_goals WHERE week_start=?),20)"
+
 const selectGoal = `SELECT COALESCE((
 	SELECT json_object('id',week_start,'week_start',week_start,'target_points',target_points,
 		'created',created,'updated',updated) FROM weekly_goals WHERE week_start=?

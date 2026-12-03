@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@ta
 import { api } from './api'
 import type { TaskStatusInfo } from './taskStatus'
 
+export type ScheduleScope = 'shared' | 'personal'
+
 export type CadenceType = 'interval' | 'on_demand'
 
 export type Room = {
@@ -42,6 +44,10 @@ export type Task = {
   is_active: boolean
   archived_at?: string
   created_by: string
+  scope?: ScheduleScope
+  subject?: string
+  active_months?: number[]
+  covers?: { id: string; name: string }[]
   statusInfo: TaskStatusInfo
   expand?: {
     room?: Room | null
@@ -50,6 +56,10 @@ export type Task = {
 }
 
 export type TaskInput = {
+  scope?: ScheduleScope
+  active_months?: number[]
+  covers?: string[]
+  confirm_scope_change?: boolean
   room: string
   category: string
   name: string
@@ -184,6 +194,7 @@ export function useCreateTask(householdId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -196,6 +207,7 @@ export function useUpdateTask(householdId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -208,6 +220,7 @@ export function useToggleTaskActive(householdId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -220,6 +233,7 @@ export function useCreateRoom(householdId: string) {
       void queryClient.invalidateQueries({ queryKey: tasksKeys.rooms(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'rooms-all', householdId] })
     },
   })
@@ -235,6 +249,7 @@ export function useCreateCategory(householdId: string) {
       void queryClient.invalidateQueries({ queryKey: tasksKeys.categories(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }
@@ -265,6 +280,7 @@ export function useUpdateRoom(householdId: string) {
       void queryClient.invalidateQueries({ queryKey: tasksKeys.rooms(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'rooms-all', householdId] })
     },
   })
@@ -282,6 +298,7 @@ export function useUpdateCategory(householdId: string) {
       void queryClient.invalidateQueries({ queryKey: tasksKeys.categories(householdId) })
       void queryClient.invalidateQueries({ queryKey: ['tasks', 'list', householdId] })
       void queryClient.invalidateQueries({ queryKey: ['recommendations'] })
+      void queryClient.invalidateQueries({ queryKey: ['workload'] })
     },
   })
 }

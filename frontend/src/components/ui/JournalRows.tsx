@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Plus, LoaderCircle } from 'lucide-react'
+import { Plus, LoaderCircle, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { relativeDay } from '../../lib/calendar'
 import type { Task } from '../../lib/tasks'
@@ -20,20 +20,23 @@ export function TaskRow({
   metadata?: string
   hideRoom?: boolean
   children?: ReactNode
-  onSave?: () => Promise<boolean>
+  onSave?: (covered?: string[]) => Promise<boolean>
 }) {
   const { t } = useTranslation()
   const { save, busy } = useCompleteTask()
   const [saving, setSaving] = useState(false)
+  const [omitted, setOmitted] = useState<string[]>([])
+  const covers = task.covers ?? []
   return (
     <li className="journal-row">
       <div className="row-copy">
-        <h3>{task.name}</h3>
+        <h3 className="task-headline">{task.scope === 'personal' && <UserRound size={15} aria-label={t('workload.personal')} />}{task.name}</h3>
         <p>
           {[!hideRoom && task.expand?.room?.name, task.estimated_minutes ? t('common.duration', { count: task.estimated_minutes }) : '', metadata]
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {task.is_active && <CoverageSelection covers={covers} omitted={omitted} onChange={setOmitted} />}
       </div>
       <strong className="points">{formatPoints(task.points)} {' ' + t('common.pointUnit')}</strong>
       {task.is_active && (
@@ -45,7 +48,9 @@ export function TaskRow({
           onClick={async () => {
             setSaving(true)
             try {
-              await (onSave ? onSave() : save({ task: task.id }))
+              const selected = covers.length ? covers.filter(child => !omitted.includes(child.id)).map(child => child.id) : undefined
+              const saved = await (onSave ? onSave(selected) : save({ task: task.id, covered_tasks: selected }))
+              if (saved) setOmitted([])
             } finally {
               setSaving(false)
             }
@@ -57,6 +62,21 @@ export function TaskRow({
       {children}
     </li>
   )
+}
+
+export function CoverageSelection({ covers, omitted, onChange }: {
+  covers: NonNullable<Task['covers']>; omitted: string[]; onChange: (ids: string[]) => void
+}) {
+  const { t } = useTranslation()
+  if (!covers.length) return null
+  return <details>
+    <summary>{t('workload.covers')} ({covers.filter(item => !omitted.includes(item.id)).length})</summary>
+    {covers.map(child => <label key={child.id}>
+      <input type="checkbox" checked={!omitted.includes(child.id)}
+        onChange={event => onChange(event.target.checked ? omitted.filter(id => id !== child.id) : [...omitted,child.id])} />
+      {child.name}
+    </label>)}
+  </details>
 }
 
 export function ActivityRow({

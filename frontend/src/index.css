@@ -460,3 +460,18 @@ details[open] > summary::before { transform: rotate(45deg) }
   .csv-dialog .dialog-footer { padding-inline: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)) }
   .csv-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+
+.workload { align-content: start; max-width: 900px }
+.workload .segments .nav-link[aria-current=page] { background: var(--selected); color: var(--primary) }
+.workload input[type=date] { max-width: 18rem }
+.workload-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 8px; margin: 0 }
+.workload-metrics div { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px }
+.workload-metrics dt { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere }
+.workload-metrics svg { flex: none; color: var(--primary) }
+.workload-metrics dd { margin: 4px 0 0; font-size: 1.3rem; font-weight: 650 }
+.workload-rows li { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; padding-block: 6px; border-block-end: 1px solid var(--border); overflow-wrap: anywhere }
+.workload-rows li > :first-child { flex: 1 1 220px; min-width: 0 }
+.workload :where(svg) { flex-shrink: 0 }
+.schedule-months { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 4px }
+.schedule-months label { justify-content: center; border: 1px solid var(--border); border-radius: 8px }
+.schedule-months label:has(input:checked) { background: var(--selected) }

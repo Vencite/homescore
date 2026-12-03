@@ -255,6 +255,81 @@ response. Already-applied changes become skips, and a plan with zero writes
 needs no import request.
 
 
+### CSV v2 scheduling metadata
+
+Default exports use v1 for the original catalogue shape and automatically use
+v2 when an included task has personal scope, active months, or covered tasks.
+Use `format=v2` to force v2, including with `template=true`. V2 uses
+`homescore_csv_v2` with row value `2` and adds four columns:
+
+| Column | Meaning |
+|---|---|
+| `scope` | `shared` (default when empty) or `personal`. |
+| `active_months` | Month numbers separated by a pipe, such as `1\|2\|11\|12`. Empty means all year. |
+| `task_ref` | A file-local numeric identifier, used only inside this CSV. |
+| `covers` | Covered tasks' `task_ref` values separated by a pipe. Their rows must be included. |
+
+V2 uses the structured preview for reference mapping, staging and exclusions.
+V2 applies create-only semantics to tasks, even when the client sends the
+reconciliation field. Equivalent matches skip and differing matches require a
+file correction or row exclusion. Relationship validation happens before
+confirmation and again inside the write transaction. CSV carries catalogue
+configuration. Personal need marks belong to individual users and are omitted.
+
+### Workload and calibration
+
+| Request | Access and input | Response and effect |
+|---|---|---|
+| `GET /api/catalog/workload?week=YYYY-MM-DD` | Member session or Bearer `read`. Monday defaults to the current local week. | Household and per-person estimates, recurring breakdown, unscheduled chores and weekly target comparison. |
+| `POST /api/catalog/scoring/preview` | Owner session, no Bearer. JSON calibration request. | Proposed values, current and proposed recurring goal points, unchanged estimated minutes, and confirmation when applicable. |
+| `POST /api/catalog/scoring/apply` | Owner session, no Bearer. Same request with confirmation. | Atomic `{"updated":2}`. Changed state or expired confirmation returns 409 `calibration_changed`. |
+
+For a recurring task, the estimate is active calendar days in the week
+divided by interval days, times one for shared tasks or the number of active
+members for personal tasks. Unscheduled time represents one execution per
+task. The response reports unknown estimates and overlap. Recurring totals
+treat tasks as standalone and form an upper bound when tasks cover one
+another. Only `counts_toward_weekly_goal` controls goal eligibility. The
+target uses the existing shared weekly goal and defaults to 20 per person.
+
+Calibration request fields are `minutes_per_point_hundredths` (25–6000, use
+600 for six minutes per point), optional `week`, `include_non_goal` (default
+false), and `selected` task IDs (omit to select all eligible proposals).
+Preview rounds to the nearest quarter point, half up, then clamps to
+0.25–100. Unknown times and archived tasks are excluded. Copy the
+`confirmation` from the exact selected preview into the apply request.
+A stale or repeated request must re-preview. Refetch the catalogue,
+recommendations and workload after applying. Past completion snapshots remain
+intact.
+
+### Schedules and covered tasks
+
+Task create and patch accept `scope`, `active_months` and `covers`. Newly
+created tasks default to shared, all year, with no links. An empty month
+list means all year. PATCH preserves omitted properties. A scope change
+requires `confirm_scope_change:true` and resets need marks. Dates recalculate
+from actual executions in the new scope plus coverage snapshots made under
+that scope. A personal task's `subject` is the authenticated actor, and
+`needs_done` applies only to that subject. Task type remains independent
+from seasonal availability.
+
+`covers` is an array of up to 100 child task IDs on write and an array of
+ID/name objects on read. Clear it with `[]`. Both ends must be active with
+identical scope and months, and each child must be an interval task. The
+graph has one level. Remove incompatible links before editing or archiving
+linked tasks. A catalogue completion can send optional `covered_tasks` as a
+subset of the parent's child IDs. Omit it to cover all current children or
+send `[]` to cover none. Links are snapshotted for scheduling under the
+source completion. No extra completion or points are awarded. A separate
+child execution on an already covered day returns a 422 warning
+(`already_covered`) before intentional confirmation.
+
+The `outside_season` status suppresses recommendations while allowing
+manual logging. Re-entry clips overdue accumulation to the new season
+start. If the nominal due date is outside the season, it moves to the next
+active day. Recommendations keep eligibility and relative overdue ordering, then
+use priority capped at 2 before points.
+
 ## Completions, scores and goals
 
 The completion date defaults to the instance timezone, typically `Europe/Warsaw`. `week_start` is the Monday of the scoring week and can differ from the week of completion. Future entries count from the completion date. Weekly scores use the assigned week and monthly history uses the completion date.

@@ -12,6 +12,7 @@ import {
   useCreateTask,
   useUpdateTask,
   type CadenceType,
+  type ScheduleScope,
   type Room,
   type Task,
   type TaskCategory,
@@ -28,7 +29,7 @@ interface Props {
 }
 
 export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onClose, inline = false }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const notify = useToast()
   const original = useRef(task).current
   const focusName = useCallback((field: HTMLInputElement | null) => {
@@ -40,6 +41,11 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
   const [category, setCategory] = useState(task?.category ?? 'other')
   const [room, setRoom] = useState(task?.room ?? '')
   const [cadence, setCadence] = useState<CadenceType>(task?.cadence_type ?? 'interval')
+  const [scope,setScope] = useState<ScheduleScope>(task?.scope ?? 'shared')
+  const [months,setMonths] = useState(task?.active_months ?? [])
+  const [seasonal,setSeasonal] = useState(Boolean(task?.active_months?.length))
+  const [covers,setCovers] = useState(task?.covers?.map(item => item.id) ?? [])
+  const [coverSearch,setCoverSearch] = useState('')
   const [name, setName] = useState(task?.name ?? '')
   const [error, setError] = useState('')
   const create = useCreateTask(householdId)
@@ -77,6 +83,10 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
       counts_toward_weekly_goal: form.has('counts'),
 
     }
+    if (seasonal && !months.length) return setError(t('workload.chooseMonths'))
+    const schedule = { scope, active_months: seasonal ? [...months].sort((a,b) => a-b) : [], covers }
+    const scopeChanged = Boolean(original && scope !== (original.scope ?? 'shared'))
+    if (scopeChanged && !window.confirm(t('workload.scopeWarning'))) return
     setError('')
     submitting.current = true
     try {
@@ -90,12 +100,15 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
         const patch = Object.fromEntries((Object.keys(input) as (keyof typeof input)[])
           .filter((key) => input[key] !== baseline[key])
           .map((key) => [key, input[key]]))
+        if (scopeChanged) Object.assign(patch, { scope, confirm_scope_change: true })
+        if (JSON.stringify(schedule.active_months) !== JSON.stringify(original.active_months ?? [])) Object.assign(patch, { active_months: schedule.active_months })
+        if (JSON.stringify(covers) !== JSON.stringify(original.covers?.map(item => item.id) ?? [])) Object.assign(patch, { covers })
         if (Object.keys(patch).length) {
           await update.mutateAsync({ taskId: original.id, patch })
           notify({ text: t('catalog.taskSaved') })
         }
       } else {
-        await create.mutateAsync({ ...input, is_active: true })
+        await create.mutateAsync({ ...input, ...schedule, is_active: true })
         notify({ text: t('catalog.taskSaved') })
       }
       onClose()
@@ -162,6 +175,12 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
             <option value="on_demand">{t('catalog.asNeeded')}</option>
           </select>
         </Field>
+        <Field label={t('workload.scope')}>
+          <select value={scope} onChange={(event) => setScope(event.target.value as ScheduleScope)}>
+            <option value="shared">{t('workload.shared')}</option>
+            <option value="personal">{t('workload.personal')}</option>
+          </select>
+        </Field>
         {cadence === 'interval' && (
           <Field label={t('catalog.targetInterval')}>
             <input
@@ -203,8 +222,33 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
               <input name="gap" type="number" min="1" max="36500" defaultValue={task?.min_gap_days || ''} />
             </Field>
             <Field label={t('catalog.priority')}>
-              <input name="priority" type="number" min="0" max="1000000" defaultValue={task?.priority ?? 0} />
+              <select name="priority" defaultValue={task?.priority ?? 0}>
+                {(task?.priority ?? 0) > 2 && <option value={task?.priority}>{t('workload.legacyPriority', { value: task?.priority })}</option>}
+                {[0, 1, 2].map(value => <option key={value} value={value}>{t('workload.priority' + value)}</option>)}
+              </select>
             </Field>
+            <label><input type="checkbox" checked={seasonal} onChange={event => setSeasonal(event.target.checked)} />{t('workload.seasonal')}</label>
+            {seasonal && <fieldset className="schedule-months">
+              <legend>{t('workload.months')}</legend>
+              {Array.from({ length: 12 }, (_, index) => {
+                const month = index + 1
+                const label = new Intl.DateTimeFormat(i18n.language, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024,index,1)))
+                return <label key={month}><input type="checkbox" checked={months.includes(month)}
+                  onChange={event => setMonths(current => event.target.checked ? [...current, month] : current.filter(value => value !== month))} />{label}</label>
+              })}
+            </fieldset>}
+            <details>
+              <summary>{t('workload.covers')} ({covers.length})</summary>
+              <label>{t('completion.searchTask')}<input type="search" value={coverSearch} onChange={event => setCoverSearch(event.target.value)} /></label>
+              <ul>{tasks.filter(candidate => candidate.id !== task?.id &&
+                (covers.includes(candidate.id) || candidate.is_active && candidate.cadence_type === 'interval' &&
+                (candidate.scope ?? 'shared') === scope && !candidate.covers?.length &&
+                JSON.stringify(candidate.active_months ?? []) === JSON.stringify(seasonal && months.length < 12 ? [...months].sort((a,b) => a-b) : []) &&
+                normalizeTaskName(candidate.name).includes(normalizeTaskName(coverSearch)))).slice(0, Math.max(12,covers.length)).map(candidate => <li key={candidate.id}>
+                <label><input type="checkbox" checked={covers.includes(candidate.id)} onChange={event =>
+                  setCovers(current => event.target.checked ? [...current,candidate.id] : current.filter(id => id !== candidate.id))} />{candidate.name}</label>
+              </li>)}</ul>
+            </details>
             <Field label={t('catalog.aliases')}>
               <input name="aliases" maxLength={300} defaultValue={task?.aliases} />
             </Field>

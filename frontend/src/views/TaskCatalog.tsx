@@ -4,7 +4,7 @@ import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
+import { SlidersHorizontal, MoreHorizontal, Pencil, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap, ChartNoAxesCombined } from 'lucide-react'
 import { RoomIcon } from '../components/RoomIcon'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover'
 import { groupKeys, groupRows, readCatalogView, sortCatalog, sortKeys, standardView, type CatalogView } from '../lib/catalogView'
@@ -75,7 +75,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   }, [createRequest, ready])
   const statusLabels = {
     due: 'taskStatus.due', needed: 'catalog.marked', no_history: 'taskStatus.noHistory',
-    ok: 'taskStatus.ok', on_demand: 'catalog.asNeeded',
+    ok: 'taskStatus.ok', on_demand: 'catalog.asNeeded', outside_season: 'workload.outsideSeason',
   }
   const chips = [
     { field: 'room', value: room, label: roomByID.get(room)?.name ?? t('catalog.missingRoom') },
@@ -93,6 +93,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const list = source?.filter(
     (task) =>
       (task.is_active || archived) &&
+      (path !== '/zadania/bez-czasu' || task.estimated_minutes === 0) &&
       (!room || task.room === room) &&
       (!category || task.category === category) &&
       (!status || task.statusInfo.status === status) &&
@@ -123,8 +124,8 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
     }
     if (view.group === 'status') {
       const id = task.is_active ? task.statusInfo.status : 'archived'
-      const statuses = ['due', 'needed', 'no_history', 'ok', 'on_demand', 'archived']
-      const labels = ['taskStatus.due', 'catalog.marked', 'taskStatus.noHistory', 'taskStatus.ok', 'catalog.asNeeded', 'catalog.archived']
+      const statuses = ['due', 'needed', 'no_history', 'ok', 'on_demand', 'outside_season', 'archived']
+      const labels = ['taskStatus.due', 'catalog.marked', 'taskStatus.noHistory', 'taskStatus.ok', 'catalog.asNeeded', 'workload.outsideSeason', 'catalog.archived']
       const index = statuses.indexOf(id)
       return { id, label: t(labels[index] ?? 'catalog.status'), order: index < 0 ? Infinity : index }
     }
@@ -147,9 +148,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
         notify({ text: t(task.is_active ? 'catalog.archiveNotice' : 'catalog.restored', { name: task.name }) })
         setAction(null)
       },
-      onError: () => {
-        if (!task.is_active) notify({ text: t('catalog.updateTaskFailed'), variant: 'error' })
-      },
+      onError: (failure) => notify({ text: errorMessage(failure,t('catalog.updateTaskFailed')), variant: 'error' }),
     })
   }
   const query = tab === 'todo' ? ranked : tasks
@@ -167,6 +166,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        {path === '/zadania/bez-czasu' && <a className="nav-link" href="/zadania" aria-label={t('workload.clearMissing')}>{t('workload.missingOnly')} ×</a>}
         <button onClick={() => setFilters(true)}>
           <SlidersHorizontal aria-hidden="true" /> {' ' + t('common.filters')}{count ? ' (' + count + ')' : ''}
         </button>
@@ -194,6 +194,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                 </select>
               </label>
         </ViewSettings>
+        <a className="nav-link" href="/ustawienia/bilans"><ChartNoAxesCombined size={17} />{t('workload.balance')}</a>
         <CatalogCSV key={userId} householdId={householdId} />
       </div>
       <div className="segments">

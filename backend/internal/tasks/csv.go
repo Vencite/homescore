@@ -27,6 +27,9 @@ import (
 const csvMaxBytes = 2 << 20
 const csvMaxRows = 5000
 const csvVersion = "homescore_csv_v1"
+const csvV2 = "homescore_csv_v2"
+
+var csvScheduleHeaders = []string{"scope", "active_months", "task_ref", "covers"}
 
 var csvHeaders = []string{csvVersion, "name", "category", "room", "points", "description", "aliases",
 	"task_type", "cadence_type", "interval_days", "min_gap_days", "estimated_minutes", "priority",
@@ -69,21 +72,41 @@ func (s Service) exportCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 	var output bytes.Buffer
 	output.WriteString("\ufeff")
 	writer := csv.NewWriter(&output)
-	if err := writer.Write(csvHeaders); err != nil {
-		return nil, err
-	}
-	if r.URL.Query().Get("template") == "true" {
-		filename = "homescore-template.csv"
-		if err := writer.Write([]string{"1", "Water plants", "Other", "", "2.5", "", "", "normal",
-			"interval", "7", "0", "0", "0", "true", "true", "false", "other"}); err != nil {
-			return nil, err
-		}
-	} else {
-		tasks, err := s.List(r.Context(), r.URL.Query().Get("all") == "true", time.Now().In(s.Location))
+	template := r.URL.Query().Get("template") == "true"
+	version2 := r.URL.Query().Get("format") == "v2"
+	var list []Task
+	if !template {
+		var err error
+		list, err = s.List(r.Context(), r.URL.Query().Get("all") == "true", time.Now().In(s.Location), auth.Current(r).ID)
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range tasks {
+		version2 = version2 || slices.ContainsFunc(list, func(t Task) bool { return t.Scope != "shared" || t.monthMask != 0 || len(t.Covers) > 0 })
+	}
+	headers := csvHeaders
+	if version2 {
+		headers = append(slices.Clone(csvHeaders), csvScheduleHeaders...)
+		headers[0] = csvV2
+	}
+	if err := writer.Write(headers); err != nil {
+		return nil, err
+	}
+	if template {
+		filename = "homescore-template.csv"
+		record := []string{"1", "Water plants", "Other", "", "2.5", "", "", "normal", "interval", "7", "0", "0", "0", "true", "true", "false", "other"}
+		if version2 {
+			record[0] = "2"
+			record = append(record, "shared", "", "1", "")
+		}
+		if err := writer.Write(record); err != nil {
+			return nil, err
+		}
+	} else {
+		refs := map[string]string{}
+		for i, task := range list {
+			refs[task.ID] = strconv.Itoa(i + 1)
+		}
+		for _, t := range list {
 			room, kind := "", "named"
 			if t.Expand.Room != nil {
 				room = t.Expand.Room.Name
@@ -91,11 +114,23 @@ func (s Service) exportCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 			if t.Expand.Category.Builtin && t.Expand.Category.SystemName {
 				kind = t.Expand.Category.Kind
 			}
-			if err := writer.Write([]string{"1", escapeCell(t.Name), escapeCell(t.Expand.Category.Name), escapeCell(room),
+			record := []string{"1", escapeCell(t.Name), escapeCell(t.Expand.Category.Name), escapeCell(room),
 				strconv.FormatFloat(t.Points, 'f', -1, 64), escapeCell(t.Description), escapeCell(t.Aliases),
 				t.Type, t.Cadence, strconv.Itoa(t.Interval), strconv.Itoa(t.MinGapDays), strconv.Itoa(t.EstimatedMinutes),
 				strconv.Itoa(t.Priority), strconv.FormatBool(t.CountsTowardsGoal), strconv.FormatBool(t.Active),
-				strconv.FormatBool(t.NeedsDone), kind}); err != nil {
+				strconv.FormatBool(t.NeedsDone && t.Scope == "shared"), kind}
+			if version2 {
+				record[0] = "2"
+				months, children := []string{}, []string{}
+				for _, month := range t.ActiveMonths {
+					months = append(months, strconv.Itoa(month))
+				}
+				for _, child := range t.Covers {
+					children = append(children, refs[child.ID])
+				}
+				record = append(record, t.Scope, strings.Join(months, "|"), refs[t.ID], strings.Join(children, "|"))
+			}
+			if err := writer.Write(record); err != nil {
 				return nil, err
 			}
 		}
@@ -173,13 +208,22 @@ func readCSV(data []byte, delimiter string) ([]csvRow, *csvIssue) {
 		return nil, &csvIssue{Row: 1, Reason: "malformed"}
 	}
 	seen := map[string]bool{}
+	version2 := slices.Contains(header, csvV2)
 	for _, field := range header {
-		if !slices.Contains(csvHeaders, field) || seen[field] {
+		allowed := slices.Contains(csvHeaders, field)
+		if version2 {
+			allowed = field != csvVersion && (allowed || field == csvV2 || slices.Contains(csvScheduleHeaders, field))
+		}
+		if !allowed || seen[field] {
 			return nil, &csvIssue{Row: 1, Reason: "header"}
 		}
 		seen[field] = true
 	}
-	for _, required := range []string{"name", "category", "points"} {
+	requiredFields := []string{"name", "category", "points"}
+	if version2 {
+		requiredFields = append(requiredFields, csvScheduleHeaders...)
+	}
+	for _, required := range requiredFields {
 		if !seen[required] {
 			return nil, &csvIssue{Row: 1, Field: required, Reason: "required_header"}
 		}
@@ -224,6 +268,7 @@ type csvRequest struct {
 	issue        *csvIssue
 	mapping      csvMappings
 	confirmation string
+	version2     bool
 	reconcile    *csvReconcile
 	fileHash     [32]byte
 	delimiter    string
@@ -294,6 +339,12 @@ func readCSVRequest(w http.ResponseWriter, r *http.Request) (csvRequest, error) 
 		input.reconcile = reconcile
 	}
 	input.rows, input.issue = readCSV(data, delimiter)
+	if len(input.rows) > 0 {
+		_, input.version2 = input.rows[0].fields[csvV2]
+		if input.version2 && input.reconcile == nil {
+			input.reconcile = &csvReconcile{Version: 1}
+		}
+	}
 	input.fileHash, input.delimiter = sha256.Sum256(data), delimiter
 	input.confirmation = r.PostFormValue("confirmation")
 	return input, nil
@@ -315,7 +366,7 @@ func (s Service) previewCSV(w http.ResponseWriter, r *http.Request) (any, error)
 	if input.reconcile != nil {
 		return previewReconciliation(r, s.DB, input, time.Now().In(s.Location))
 	}
-	report, _, err := planCSV(r.Context(), s.DB, input, time.Now().In(s.Location))
+	report, _, err := planCSV(r.Context(), s.DB, input, time.Now().In(s.Location), auth.Current(r).ID)
 	return report, err
 }
 
@@ -335,7 +386,7 @@ func (s Service) importCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 	if input.reconcile != nil {
 		return applyReconciliation(r, tx, input, now)
 	}
-	report, creates, err := planCSV(ctx, tx, input, now)
+	report, creates, err := planCSV(ctx, tx, input, now, auth.Current(r).ID)
 	if err != nil {
 		return nil, err
 	}
@@ -425,13 +476,16 @@ func resolveCSVRef(refs []csvReference, name, builtinKind, mappedID string) (str
 }
 
 func csvText(fields map[string]string, field string) string {
-	return decodeCell(fields[field], fields[csvVersion] == "1")
+	return decodeCell(fields[field], fields[csvVersion] == "1" || fields[csvV2] == "2")
 }
 
 func parseCSVTask(row csvRow) (taskInput, string) {
 	f := row.fields
 	if version, ok := f[csvVersion]; ok && version != "1" {
 		return taskInput{}, csvVersion
+	}
+	if version, ok := f[csvV2]; ok && version != "2" {
+		return taskInput{}, csvV2
 	}
 	input := taskInput{}
 	name, description, aliases := csvText(f, "name"), csvText(f, "description"), csvText(f, "aliases")
@@ -505,7 +559,7 @@ func equivalentCSV(a, b taskValues) bool {
 	return a == b
 }
 
-func planCSV(ctx context.Context, db taskReader, input csvRequest, now time.Time) (csvReport, []taskValues, error) {
+func planCSV(ctx context.Context, db taskReader, input csvRequest, now time.Time, actor string) (csvReport, []taskValues, error) {
 	report := csvReport{Issues: []csvIssue{}, Sample: []csvSample{}}
 	if input.issue != nil {
 		report.Invalid = 1
@@ -520,7 +574,7 @@ func planCSV(ctx context.Context, db taskReader, input csvRequest, now time.Time
 	if err != nil {
 		return report, nil, err
 	}
-	existing, err := listTasks(ctx, db, true, now)
+	existing, err := listTasks(ctx, db, true, now, actor)
 	if err != nil {
 		return report, nil, err
 	}

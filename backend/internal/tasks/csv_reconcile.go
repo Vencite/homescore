@@ -142,10 +142,13 @@ type csvUpdate struct {
 }
 
 type csvPlan struct {
-	review  csvReview
-	refs    map[string]plannedRef
-	creates []taskValues
-	updates []csvUpdate
+	review     csvReview
+	refs       map[string]plannedRef
+	creates    []taskValues
+	createRows []int
+	links      []csvCoveragePlan
+	targets    map[int]string
+	updates    []csvUpdate
 }
 
 var csvSigningKey = rand.Text()
@@ -203,19 +206,44 @@ func applyReconciliation(r *http.Request, tx *sql.Tx, input csvRequest, now time
 		}
 		ids[key] = id
 	}
-	for _, task := range plan.creates {
+	for index, task := range plan.creates {
 		if id, ok := ids[task.Room]; ok {
 			task.Room = id
 		}
 		if id, ok := ids[task.Category]; ok {
 			task.Category = id
 		}
-		if err := insertTask(r.Context(), tx, rand.Text(), task, actor.ID, now); err != nil {
+		taskID := rand.Text()
+		if input.version2 {
+			plan.targets[plan.createRows[index]] = taskID
+		}
+		if err := insertTask(r.Context(), tx, taskID, task, actor.ID, now); err != nil {
+			return nil, err
+		}
+	}
+	for _, link := range plan.links {
+		id := plan.targets[link.Parent]
+		children := make([]string, 0, len(link.Children))
+		for _, row := range link.Children {
+			children = append(children, plan.targets[row])
+		}
+		if err := replaceCoverage(r.Context(), tx, id, children); err != nil {
+			return nil, err
+		}
+		if err := validateCoverage(r.Context(), tx, id); err != nil {
 			return nil, err
 		}
 	}
 	for _, update := range plan.updates {
-		if err := updateTask(r.Context(), tx, update.id, update.patch, now); err != nil {
+		ctx := r.Context()
+		old, err := readSchedule(ctx, tx, update.id)
+		if err != nil {
+			return nil, err
+		}
+		if err := updateTask(ctx, tx, update.id, update.patch, now); err != nil {
+			return nil, err
+		}
+		if err := updateSchedule(ctx, tx, update.id, actor.ID, old, taskPatch{taskInput: update.patch}, now); err != nil {
 			return nil, err
 		}
 	}
@@ -334,7 +362,7 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 			p.snapshot[field+":"+ref.id] = resolvedRef{ref.id, ref.name, ref.kind, ref.active, ref.system}
 		}
 	}
-	tasks, err := listTasks(ctx, db, true, now)
+	tasks, err := listTasks(ctx, db, true, now, actor.ID)
 	if err != nil {
 		return plan, err
 	}
@@ -406,7 +434,12 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 		var current *Task
 		if len(matches) == 1 && !unresolved {
 			current = matches[0]
-			desired = mergeCSVTask(values, valuesFromTask(*current))
+			if !input.version2 {
+				desired = mergeCSVTask(values, valuesFromTask(*current))
+			}
+		}
+		if invalid == "" && input.version2 {
+			invalid = csvSchedule(source, &desired)
 		}
 		if invalid == "" {
 			invalid = desired.invalidField()
@@ -466,13 +499,20 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 		case candidate.current == nil:
 			row.Status = "new"
 			plan.creates = append(plan.creates, candidate.value)
+			plan.createRows = append(plan.createRows, i)
 			for _, id := range candidate.refIDs {
 				if ref, ok := p.stages[id]; ok {
 					plan.refs[id] = ref
 				}
 			}
-		case equivalentCSV(valuesFromTask(*candidate.current), candidate.value):
+		case equivalentCSV(csvComparisonValues(*candidate.current, input.version2), candidate.value):
 			row.Status = "skip"
+		case input.version2:
+			row.Status = "invalid"
+			row.Issues = []csvIssue{{Row: row.Row, Field: "name", Reason: "v2_existing_conflict"}}
+		case invalidScheduleUpdate(*candidate.current, candidate.value):
+			row.Status = "invalid"
+			row.Issues = []csvIssue{{Row: row.Row, Field: "covers", Reason: "invalid_coverage"}}
 		default:
 			current := candidate.current
 			patch, changes := csvTaskPatch(valuesFromTask(*current), candidate.value)
@@ -492,6 +532,9 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 		}
 	}
 
+	if input.version2 {
+		planCSVLinks(&plan, input.rows, candidates, byKey, targetState)
+	}
 	plan.review.Groups = append(plan.review.Groups, p.order...)
 	for _, row := range plan.review.Rows {
 		switch row.Status {
@@ -508,7 +551,7 @@ func reconcileCSV(ctx context.Context, db taskReader, input csvRequest, actor au
 	plan.review.References = len(plan.refs)
 	if plan.review.Invalid == 0 && len(plan.creates)+len(plan.updates) > 0 {
 		plan.review.Confirmation = csvDigest(actor.ID, actor.Role, input.fileHash, input.delimiter, input.mapping,
-			input.reconcile, relevantRefs, targetState, plan.creates, plan.refs)
+			input.reconcile, relevantRefs, targetState, plan.creates, plan.refs, plan.links, plan.targets)
 	}
 	return plan, nil
 }

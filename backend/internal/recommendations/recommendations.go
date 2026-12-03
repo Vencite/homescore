@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"homescore/internal/auth"
 	"homescore/internal/tasks"
 	"homescore/internal/web"
 )
@@ -34,7 +35,7 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		minutes = parsed
 	}
-	active, err := s.Tasks.List(r.Context(), false, time.Now().In(s.Location))
+	active, err := s.Tasks.List(r.Context(), false, time.Now().In(s.Location), auth.Current(r).ID)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +81,9 @@ func rank(active []tasks.Task, minutes int) []suggestion {
 			if order := cmp.Compare(int64(bt.Status.DaysOverdue)*int64(at.Interval), int64(at.Status.DaysOverdue)*int64(bt.Interval)); order != 0 {
 				return order
 			}
+		}
+		if order := cmp.Compare(min(bt.Priority, 2), min(at.Priority, 2)); order != 0 {
+			return order
 		}
 		if order := cmp.Compare(bt.Points, at.Points); order != 0 {
 			return order

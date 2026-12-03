@@ -14,6 +14,8 @@ type taskValues struct {
 	Points                                                    float64
 	Interval, MinGap, Minutes, Priority                       int
 	Counts, Active, NeedsDone                                 bool
+	Scope                                                     string
+	Months                                                    int
 }
 
 func valueOr[T any](value *T, fallback T) T {
@@ -25,7 +27,7 @@ func valueOr[T any](value *T, fallback T) T {
 
 func taskForCreate(i taskInput) taskValues {
 	t := taskValues{
-		Name: strings.TrimSpace(valueOr(i.Name, "")), Room: valueOr(i.Room, ""), Category: valueOr(i.Category, ""),
+		Scope: "shared", Name: strings.TrimSpace(valueOr(i.Name, "")), Room: valueOr(i.Room, ""), Category: valueOr(i.Category, ""),
 		Description: valueOr(i.Description, ""), Aliases: valueOr(i.Aliases, ""), Points: valueOr(i.Points, 0),
 		Type: valueOr(i.Type, "normal"), Cadence: valueOr(i.Cadence, "interval"), Interval: valueOr(i.Interval, 7),
 		MinGap: valueOr(i.MinGap, 0), Minutes: valueOr(i.Minutes, 0), Priority: valueOr(i.Priority, 0),
@@ -79,16 +81,16 @@ func insertTask(ctx context.Context, db taskWriter, id string, t taskValues, act
 	}
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO tasks (id,room,category,name,description,points,task_type,cadence_type,interval_days,
-			counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases)
-		SELECT ?,NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)`,
+			counts_toward_weekly_goal,priority,is_active,archived_at,created_by,min_gap_days,estimated_minutes,need_since,aliases,scope,active_months)
+		SELECT ?,NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted)`,
 		id, t.Room, t.Category, t.Name, t.Description, t.Points, t.Type, t.Cadence, t.Interval,
-		t.Counts, t.Priority, t.Active, archivedAt, actor, t.MinGap, t.Minutes, needSince, t.Aliases, t.Category)
+		t.Counts, t.Priority, t.Active, archivedAt, actor, t.MinGap, t.Minutes, needSince, t.Aliases, t.Scope, t.Months, t.Category)
 	return err
 }
 
 func valuesFromTask(t Task) taskValues {
 	return taskValues{
-		Name: t.Name, Room: t.Room, Category: t.Category, Description: t.Description, Aliases: t.Aliases,
+		Scope: t.Scope, Months: t.monthMask, Name: t.Name, Room: t.Room, Category: t.Category, Description: t.Description, Aliases: t.Aliases,
 		Type: t.Type, Cadence: t.Cadence, Points: t.Points, Interval: t.Interval, MinGap: t.MinGapDays,
 		Minutes: t.EstimatedMinutes, Priority: t.Priority, Counts: t.CountsTowardsGoal, Active: t.Active, NeedsDone: t.NeedsDone,
 	}

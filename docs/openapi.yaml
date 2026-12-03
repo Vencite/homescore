@@ -2138,6 +2138,8 @@ components:
         minutes: {type: number}
         points: {type: number}
         goal_minutes: {type: number}
+        goal_tasks: {type: integer, description: Goal-eligible recurring task count for this estimate}
+        goal_unknown: {type: integer, description: Goal-eligible recurring tasks missing a time estimate}
     WorkloadGroup:
       allOf:
       - {$ref: '#/components/schemas/WorkloadEstimate'}

@@ -7,14 +7,14 @@ import { RoomIcon } from '../../components/RoomIcon'
 import { workloadTimeState } from '../../lib/workloadTime'
 import { Dialog } from '../../components/ui/Dialog'
 import { QueryState } from '../../components/ui/JournalRows'
-import { api, errorMessage } from '../../lib/api'
+import { ApiError, api, errorMessage } from '../../lib/api'
 import { range } from '../../lib/calendar'
 import { decimalInput, parseDecimal } from '../../lib/decimal'
 import { categoryName, useCategoriesAll, useRoomsAll } from '../../lib/tasks'
 import { useToast } from '../../lib/toast'
 import { useUpsertWeeklyGoal } from '../../lib/weeklyGoals'
 
-type Estimate = { points: number; minutes: number; goal_minutes: number; tasks: number; unknown: number }
+type Estimate = { points: number; minutes: number; goal_minutes: number; goal_tasks: number; goal_unknown: number; tasks: number; unknown: number }
 type Group = Estimate & { id: string; name: string; kind?: string }
 type Balance = {
   week: string; members: number; target: number; household_target: number; difference: number
@@ -87,7 +87,7 @@ function BalanceView({ value }: { value: Balance }) {
   const groups = value[group]
   const minutes = (n: number) => t('workload.minutes', { value: number.format(n) })
   const timeState = workloadTimeState(value.recurring)
-  const estimate = (row: Estimate, amount = row.minutes) => {
+  const estimate = (row: Pick<Estimate, 'tasks' | 'unknown' | 'minutes'>, amount = row.minutes) => {
     const state = workloadTimeState(row)
     if (state === 'unknown') return t('workload.timeUnknown')
     if (state === 'partial') return t('workload.timeKnown', { value: minutes(amount) })
@@ -110,7 +110,7 @@ function BalanceView({ value }: { value: Balance }) {
     <dl className="workload-metrics">
       <div><dt><Clock size={17} aria-hidden="true" /><span>{t('workload.estimatedTime')}</span></dt><dd>{timeState === 'unknown' ? t('workload.timeUnknown') : minutes(value.recurring.minutes)}</dd>
         {timeState === 'partial' && <small>{t('workload.partialEstimate')}</small>}
-        {(value.recurring.goal_minutes > 0 || !value.recurring.unknown) && <small>{t('workload.goalTime')}: {minutes(value.recurring.goal_minutes)}</small>}</div>
+        <small>{t('workload.goalTime')}: {estimate({ tasks: value.recurring.goal_tasks, unknown: value.recurring.goal_unknown, minutes: value.recurring.goal_minutes })}</small></div>
       <div><dt><BarChart3 size={17} aria-hidden="true" /><span>{t('workload.recurringGoal')}</span></dt><dd>{points(value.recurring.points)}</dd>
         {value.suggested_target !== null && <small>{t('workload.suggested', { value: points(value.suggested_target) })}</small>}</div>
       <div><dt><Target size={17} aria-hidden="true" /><span>{t('workload.householdTarget')}</span></dt><dd>{points(value.household_target)}</dd>
@@ -124,8 +124,8 @@ function BalanceView({ value }: { value: Balance }) {
         daily: estimate(value.recurring, value.per_day.minutes), dailyPoints: points(value.per_day.points),
       })}</small>}
     </div>
-    {value.recurring.unknown + value.unscheduled.unknown > 0 && <a className="nav-link" href="/zadania/bez-czasu">
-      {t('workload.unknown', { count: value.recurring.unknown + value.unscheduled.unknown })}
+    {value.recurring.unknown > 0 && <a className="nav-link" href="/zadania/bez-czasu">
+      {t('workload.unknown', { count: value.recurring.unknown })}
     </a>}
     {value.seasonal > 0 && <p>{t('workload.seasonalBalance')}</p>}
     {value.overlap > 0 && <p>{t('workload.overlap', { value: value.overlap })}</p>}
@@ -194,7 +194,9 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
   const [selection, setSelection] = useState<string[]>()
   const [room, setRoom] = useState('')
   const [category, setCategory] = useState('')
-  const [confirm, setConfirm] = useState(false)
+  const [confirmation, setConfirmation] = useState<{
+    options: Options; key: string; preview: Preview; token: string; stale: boolean
+  }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [page, setPage] = useState(0)
@@ -208,6 +210,13 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
     placeholderData: (previous) => previous,
   })
   const preview = query.data
+  const optionsKey = JSON.stringify(options)
+  const changed = Boolean(confirmation && (confirmation.key !== optionsKey ||
+    (query.isSuccess && !query.isPlaceholderData && preview?.confirmation !== confirmation.token)))
+  if (confirmation && changed && !confirmation.stale) {
+    setConfirmation({ ...confirmation, stale: true })
+  }
+  const ready = valid && !query.isFetching && !query.isError && !query.isPlaceholderData
   const matches = preview?.rows.filter(row => (!room || row.room === room) && (!category || row.category === category)) ?? []
   const selected = new Set(selection ?? preview?.rows.map(row => row.id))
   const offered = new Set(preview?.rows.map(row => row.id))
@@ -226,17 +235,21 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
     setSelection([...next].sort())
   }
   async function apply() {
-    if (!preview?.confirmation || busy || query.isFetching || query.isError || query.isPlaceholderData) return
+    if (!confirmation || confirmation.stale || changed || busy || !ready) return
     setBusy(true)
     setError('')
     try {
-      const result = await api<{ updated: number }>('/catalog/scoring/apply', 'POST', { ...options, confirmation: preview.confirmation })
-      setConfirm(false)
+      const result = await api<{ updated: number }>('/catalog/scoring/apply', 'POST', { ...confirmation.options, confirmation: confirmation.token })
+      setConfirmation(undefined)
       notify({ text: t('workload.applied', { value: result.updated }) })
       void cache.invalidateQueries({ queryKey: ['tasks'] })
       void cache.invalidateQueries({ queryKey: ['recommendations'] })
     } catch (failure) {
-      setError(errorMessage(failure, t('workload.calibrationFailed')))
+      if (failure instanceof ApiError && failure.code === 'calibration_changed') {
+        setConfirmation({ ...confirmation, stale: true })
+      } else {
+        setError(errorMessage(failure, t('workload.calibrationFailed')))
+      }
     } finally {
       await cache.invalidateQueries({ queryKey: ['workload'] })
       setBusy(false)
@@ -281,16 +294,26 @@ function Calibration({ week, recurring }: { week: string; recurring: Estimate })
         <span>{currentPage + 1} / {last + 1}</span>
         <button disabled={currentPage === last} onClick={() => setPage(currentPage + 1)}>{t('weekly.next')}</button>
       </div>}
-      <div className="page-actions"><button className="primary-button" disabled={!preview.confirmation || query.isFetching || query.isError || query.isPlaceholderData || busy} onClick={() => { setError(''); setConfirm(true) }}>
+      <div className="page-actions"><button className="primary-button" disabled={!preview.confirmation || !ready || busy} onClick={() => {
+        if (!preview.confirmation) return
+        setError('')
+        setConfirmation({ options, key: optionsKey, preview, token: preview.confirmation, stale: false })
+      }}>
         <Check size={17} />{t('workload.apply')}
       </button></div>
-      {confirm && <Dialog title={t('workload.apply')} pending={busy} onClose={() => setConfirm(false)}>
-        <div className="sheet-body">
-          <p>{t('workload.applyCount', { value: preview.changed })}</p>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="primary-button" disabled={!preview.confirmation || query.isFetching || query.isError || query.isPlaceholderData || busy} onClick={() => void apply()}>{t('common.saveChanges')}</button>
-        </div>
-      </Dialog>}
     </> : <QueryState failed={query.isError} retry={query.refetch} />}
+    {confirmation && <Dialog title={t('workload.apply')} pending={busy} onClose={() => setConfirmation(undefined)}>
+      <div className="sheet-body">
+        <p>{t('workload.applyCount', { value: confirmation.preview.changed })}</p>
+        {(confirmation.stale || changed || error) && <p className="form-error" role="alert">
+          {confirmation.stale || changed ? t('errors.calibration_changed') : error}
+        </p>}
+        <div className="sheet-actions">
+          <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>{t('common.cancel')}</button>
+          <button type="button" className="primary-button" disabled={confirmation.stale || changed || !ready || busy}
+            onClick={() => void apply()}>{t('common.saveChanges')}</button>
+        </div>
+      </div>
+    </Dialog>}
   </>
 }

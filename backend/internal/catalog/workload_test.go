@@ -18,7 +18,7 @@ func TestWorkloadEstimate(t *testing.T) {
 	}}
 	result := calculate(initial, nil)
 	if result.Recurring.Points != 5.5 || result.Recurring.GoalMinutes != 35 || math.Abs(result.Recurring.Minutes-65) > 1e-9 ||
-		result.Recurring.Unknown != 1 || result.Unscheduled.Minutes != 13 || result.Difference != 5.5 || *result.TargetPercent != 0 ||
+		result.Recurring.Unknown != 1 || result.Recurring.GoalTasks != 2 || result.Recurring.GoalUnknown != 0 || result.Unscheduled.Minutes != 13 || result.Difference != 5.5 || *result.TargetPercent != 0 ||
 		*result.SuggestedTarget != 3 || result.Overlap != 1 || result.Seasonal != 1 || result.PerPerson.Points != 2.75 {
 		t.Fatalf("unexpected estimates: %+v", result)
 	}
@@ -38,5 +38,24 @@ func TestCalibrationPoints(t *testing.T) {
 		if got := proposedPoints(test.minutes, test.rate); got != test.points {
 			t.Errorf("%d min at %d: got %g want %g", test.minutes, test.rate, got, test.points)
 		}
+	}
+}
+
+func TestRecurringMissingTimeForSelectedWeek(t *testing.T) {
+	week, _ := time.Parse(time.DateOnly, "2026-04-27")
+	fixture := snapshot{Week: week, Tasks: []catalogTask{
+		{ID: "off-season", Active: true, Eligible: true, Interval: 7, Months: 1 << 5},
+		{ID: "personal", Active: true, Eligible: true, Interval: 7, Scope: "personal"},
+		{ID: "shared", Active: true, Eligible: true, Interval: 7, Minutes: 30},
+	}}
+	result := calculate(fixture, nil)
+	if result.Recurring.Unknown != 0 || result.Recurring.Minutes != 30 || result.SuggestedTarget != nil {
+		t.Fatalf("irrelevant estimates affected the week: %+v", result.Recurring)
+	}
+	fixture.Members = 1
+	result = calculate(fixture, nil)
+	if result.Recurring.Unknown != 1 || result.Recurring.GoalUnknown != 1 ||
+		result.Recurring.GoalTasks != 2 || result.Recurring.GoalMinutes != 30 {
+		t.Fatalf("goal-eligible partial estimate: %+v", result.Recurring)
 	}
 }

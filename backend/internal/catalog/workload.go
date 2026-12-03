@@ -27,6 +27,8 @@ func (s Service) Register(mux web.Router, session *auth.Service) {
 }
 
 type estimate struct {
+	GoalTasks   int     `json:"goal_tasks"`
+	GoalUnknown int     `json:"goal_unknown"`
 	Tasks       int     `json:"tasks"`
 	Unknown     int     `json:"unknown"`
 	Minutes     float64 `json:"minutes"`
@@ -114,6 +116,10 @@ func (e *estimate) add(t catalogTask, factor float64, goals bool) {
 	}
 	e.Minutes += float64(t.Minutes) * factor
 	if goals && t.Eligible {
+		e.GoalTasks++
+		if t.Minutes == 0 {
+			e.GoalUnknown++
+		}
 		e.Points += t.Points * factor
 		e.GoalMinutes += float64(t.Minutes) * factor
 	}
@@ -146,6 +152,9 @@ func calculate(data snapshot, proposed map[string]float64) workload {
 		subjects := 1
 		if t.Scope == "personal" {
 			subjects = data.Members
+		}
+		if activeDays == 0 || subjects == 0 {
+			continue
 		}
 		factor := float64(activeDays*subjects) / float64(t.Interval)
 		if points, ok := proposed[t.ID]; ok {

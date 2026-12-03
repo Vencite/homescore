@@ -41,7 +41,7 @@ func TestWorkloadScheduling(t *testing.T) {
 	shared := task(`"name":"Shared fixture","points":5,"estimated_minutes":30,"interval_days":14`)
 	task(`"name":"Unscored","points":6,"estimated_minutes":20,"counts_toward_weekly_goal":false`)
 	workload := call(member, "GET", "/api/catalog/workload?week=2026-01-05", "", 200)
-	checkJSON(t, workload, `"members":2`, `"household_target":40`, `"recurring":{"tasks":3,"unknown":0,"minutes":55,"points":5.5,"goal_minutes":35}`)
+	checkJSON(t, workload, `"members":2`, `"household_target":40`, `"recurring":{"goal_tasks":2,"goal_unknown":0,"tasks":3,"unknown":0,"minutes":55,"points":5.5,"goal_minutes":35}`)
 	call(member, "GET", "/api/catalog/workload?week=2026-01-06", "", 400)
 	call(owner, "PUT", "/api/weekly-goals/2026-01-05", `{"target_points":0}`, 200)
 	checkJSON(t, call(member, "GET", "/api/catalog/workload?week=2026-01-05", "", 200), `"target_percent":0`, `"difference":5.5`)

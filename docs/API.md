@@ -339,7 +339,10 @@ configuration. Personal need marks belong to individual users and are omitted.
 For a recurring task, the estimate is active calendar days in the week
 divided by interval days, times one for shared tasks or the number of active
 members for personal tasks. Unscheduled time represents one execution per
-task. The response reports unknown estimates and overlap. Recurring totals
+task. Recurring task counts and missing estimates cover only tasks with a
+positive recurrence factor for the selected week. `goal_tasks` and
+`goal_unknown` describe the goal-eligible subset. On-demand estimates are
+reported separately and do not enter daily capacity. Recurring totals
 treat tasks as standalone and form an upper bound when tasks cover one
 another. Only `counts_toward_weekly_goal` controls goal eligibility. The
 target uses the existing shared weekly goal and defaults to 20 per person.

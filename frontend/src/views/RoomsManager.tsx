@@ -54,9 +54,10 @@ export function RoomsManager({ householdId }: RoomsManagerProps) {
         {rooms.length > 0 && <ViewSettings reset={() => setCompact(false)}>
           <label><input type="checkbox" checked={compact} onChange={(event) => setCompact(event.target.checked)} />{t('catalog.compact')}</label>
         </ViewSettings>}
-        <button className="primary-button catalog-add" type="button" onClick={openCreate}>
+        <button className="primary-button catalog-add" type="button" aria-label={t('catalog.addRoom')} onClick={openCreate}>
           <Plus aria-hidden="true" />
-          <span>{t('catalog.addRoom')}</span>
+          <span className="catalog-add-full">{t('catalog.addRoom')}</span>
+          <span className="catalog-add-short">{t('common.add')}</span>
         </button>
       </div>}
 

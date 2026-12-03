@@ -12,6 +12,9 @@ page background #f8f7fa and `--border` (#e5e0eb).
   when controls reach their intrinsic widths. On mobile, give search its
   own row when needed and reserve full-width primary actions for forms
   that benefit from them.
+- On mobile, give a frequent cross-screen action one floating button above
+  navigation when it replaces a header control. Leave scroll space below
+  the content so the last row can clear the button.
 - Use `field`, `field-pair`, `settings-tiles`, and the existing list rows
   for controls, grids and results. Align labels and actions. Use 4/8px
   spacing increments while following the spacing of the surrounding

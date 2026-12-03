@@ -319,8 +319,9 @@ function App() {
                   onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
               )}
               {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
-                <button className={activeRoute.path === '/zadania' ? '' : 'primary-button'} onClick={() => setAdding(true)}>
-                  <Plus aria-hidden="true" /> {t('navigation.addCompletion')}
+                <button type="button" className={activeRoute.path === '/zadania' ? 'completion-launch' : 'completion-launch primary-button'}
+                  aria-label={t('navigation.addCompletion')} onClick={() => { if (canLeaveDraft()) setAdding(true) }}>
+                  <Plus aria-hidden="true" /> <span>{t('navigation.addCompletion')}</span>
                 </button>
               )}
               {activeRoute.path === '/zadania' && (

@@ -194,7 +194,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                 </select>
               </label>
         </ViewSettings>
-        <CatalogCSV householdId={householdId} />
+        <CatalogCSV key={userId} householdId={householdId} />
       </div>
       <div className="segments">
         {Object.entries({ all: 'common.all', todo: 'catalog.todo', onDemand: 'catalog.onDemand' }).map(([id, label]) => (

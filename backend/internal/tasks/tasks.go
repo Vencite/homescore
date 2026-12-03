@@ -59,7 +59,8 @@ type Task struct {
 	Aliases          string `json:"aliases"`
 	MinGapDays       int    `json:"min_gap_days"`
 	EstimatedMinutes int    `json:"estimated_minutes"`
-	NeedsDone        bool   `json:"needs_done"`
+	needSince        *string
+	NeedsDone        bool `json:"needs_done"`
 }
 
 type taskInput struct {
@@ -104,10 +105,10 @@ const selectTask = `
 func scanTask(row interface{ Scan(...any) error }, today time.Time) (Task, error) {
 	var t Task
 	var room Room
-	var last, person, mark, created *string
+	var last, person, created *string
 	c := &t.Expand.Category
 	err := row.Scan(&t.ID, &t.Room, &t.Category, &t.Name, &t.Description, &t.Points, &t.Type, &t.Cadence, &t.Interval,
-		&t.CountsTowardsGoal, &t.Priority, &t.Active, &t.ArchivedAt, &t.CreatedBy, &t.MinGapDays, &t.EstimatedMinutes, &mark, &t.Aliases,
+		&t.CountsTowardsGoal, &t.Priority, &t.Active, &t.ArchivedAt, &t.CreatedBy, &t.MinGapDays, &t.EstimatedMinutes, &t.needSince, &t.Aliases,
 		&room.Name, &room.Icon, &room.SortOrder, &room.Active, &c.Name, &c.Kind, &c.SortOrder, &c.Active, &c.Builtin, &c.SystemName, &last, &created, &person)
 	if err != nil {
 		return t, err
@@ -117,8 +118,8 @@ func scanTask(row interface{ Scan(...any) error }, today time.Time) (Task, error
 		t.Expand.Room = &room
 	}
 	c.ID = t.Category
-	if t.Cadence == "on_demand" && mark != nil {
-		marked, _ := time.Parse(time.RFC3339Nano, *mark)
+	if t.Cadence == "on_demand" && t.needSince != nil {
+		marked, _ := time.Parse(time.RFC3339Nano, *t.needSince)
 		markedDay := marked.In(today.Location()).Format(time.DateOnly)
 		t.NeedsDone = last == nil || *last < markedDay
 		if last != nil && *last == markedDay {
@@ -190,11 +191,6 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, web.BadRequest("Uzupełnij nazwę, kategorię i punkty zadania.")
 		}
 	}
-	name := input.Name
-	if name != nil {
-		trimmed := strings.TrimSpace(*name)
-		name = &trimmed
-	}
 	if r.Method == http.MethodPost {
 		task := taskForCreate(input)
 		if task.invalidField() != "" {
@@ -204,29 +200,39 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-	} else {
-		result, err := s.DB.ExecContext(ctx, `
-			UPDATE tasks SET room=CASE WHEN ? IS NULL THEN room ELSE NULLIF(?,'') END,category=COALESCE(?,category),name=COALESCE(?,name),
-				description=COALESCE(?,description),points=COALESCE(?,points),task_type=COALESCE(?,task_type),
-				cadence_type=COALESCE(?,cadence_type),
-				interval_days=CASE WHEN COALESCE(?,cadence_type)='on_demand' THEN 0 ELSE COALESCE(?,NULLIF(interval_days,0),7) END,
-				counts_toward_weekly_goal=COALESCE(?,counts_toward_weekly_goal),priority=COALESCE(?,priority),
-				aliases=COALESCE(?,aliases),min_gap_days=COALESCE(?,min_gap_days),estimated_minutes=COALESCE(?,estimated_minutes),
+	} else if err := updateTask(ctx, s.DB, id, input, now); err != nil {
+		return nil, err
+	}
+	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), id), now)
+}
+
+func updateTask(ctx context.Context, db taskWriter, id string, input taskInput, now time.Time) error {
+	name := input.Name
+	if name != nil {
+		trimmed := strings.TrimSpace(*name)
+		name = &trimmed
+	}
+	result, err := db.ExecContext(ctx, `
+		UPDATE tasks SET room=CASE WHEN ? IS NULL THEN room ELSE NULLIF(?,'') END,category=COALESCE(?,category),name=COALESCE(?,name),
+			description=COALESCE(?,description),points=COALESCE(?,points),task_type=COALESCE(?,task_type),
+			cadence_type=COALESCE(?,cadence_type),
+			interval_days=CASE WHEN COALESCE(?,cadence_type)='on_demand' THEN 0 ELSE COALESCE(?,NULLIF(interval_days,0),7) END,
+			counts_toward_weekly_goal=COALESCE(?,counts_toward_weekly_goal),priority=COALESCE(?,priority),
+			aliases=COALESCE(?,aliases),min_gap_days=COALESCE(?,min_gap_days),estimated_minutes=COALESCE(?,estimated_minutes),
     need_since=CASE WHEN COALESCE(?,cadence_type)!='on_demand' THEN NULL
       WHEN ? IS NULL THEN need_since WHEN ? THEN ? ELSE NULL END,
     is_active=COALESCE(?,is_active),
-				archived_at=CASE WHEN ?=1 THEN '' WHEN ?=0 AND is_active THEN ? ELSE archived_at END
-			WHERE id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted))`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
-			input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Cadence, input.Need, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id, input.Category, input.Category)
-		if err != nil {
-			return nil, err
-		}
-		if n, err := result.RowsAffected(); err != nil || n == 0 {
-			if err != nil {
-				return nil, err
-			}
-			return nil, web.BadRequest("Zadanie lub kategoria jest niedostępna.")
-		}
+			archived_at=CASE WHEN ?=1 THEN '' WHEN ?=0 AND is_active THEN ? ELSE archived_at END
+		WHERE id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id=? AND NOT deleted))`, input.Room, input.Room, input.Category, name, input.Description, input.Points, input.Type, input.Cadence, input.Cadence,
+		input.Interval, input.Counts, input.Priority, input.Aliases, input.MinGap, input.Minutes, input.Cadence, input.Need, input.Need, now.UTC().Truncate(time.Millisecond).Format(time.RFC3339Nano), input.Active, input.Active, input.Active, now.UTC().Format(time.RFC3339), id, input.Category, input.Category)
+	if err != nil {
+		return err
 	}
-	return scanTask(s.DB.QueryRowContext(ctx, selectTask+" WHERE t.id=?", now.Format(time.DateOnly), id), now)
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		if err != nil {
+			return err
+		}
+		return web.BadRequest("Zadanie lub kategoria jest niedostępna.")
+	}
+	return nil
 }

@@ -104,8 +104,8 @@ Any active household session can read and write the catalogue. Bearer reads requ
 | `POST /api/tasks` | `{"name":"Okno","category":"cleaning","points":2}` | New task object `{"id":"t","name":"Okno","points":2}` |
 | `PATCH /api/tasks/{id}` | `{"is_active":false}` archives, true restores, and `needs_done` flags a task as needing attention | Updated object `{"id":"t","is_active":false}` |
 | `GET /api/tasks/csv?all=true` | CSV export independent of catalogue filters. Use `all=true` to include archived tasks or `template=true` for the synthetic template. Bearer scope `read` | UTF-8 CSV attachment |
-| `POST /api/tasks/csv/preview` | Multipart CSV and optional reference mappings. Bearer scope `catalog:write` | Validation counts, sample, row issues and confirmation when valid |
-| `POST /api/tasks/csv/import` | Same multipart data and confirmation. Bearer scope `catalog:write` | `{"created":2,"skipped":1}` |
+| `POST /api/tasks/csv/preview` | Member session or Bearer `catalog:write`. Multipart CSV with optional mappings and reconciliation | Create-only preview or reconciliation review |
+| `POST /api/tasks/csv/import` | Member session or Bearer `catalog:write`. Same multipart data and confirmation | Commit counts for the selected mode |
 | `GET /api/categories?all=true` | Optional `all=true` includes disabled categories. Active first, then sort order, name and ID | `[{"id":"cleaning","name":"Sprzątanie","kind":"cleaning","icon":"","sort_order":1,"is_active":true,"builtin":true}]` |
 | `GET /api/categories/{id}` | ID, optional `all=true` includes disabled categories | Category object as in the list, or 404 after deletion |
 | `POST /api/categories` | `{"name":"Ogród","kind":"other","icon":"leaf"}` | `{"id":"c","name":"Ogród","kind":"other","icon":"leaf","sort_order":0,"is_active":true,"builtin":false}` |
@@ -196,6 +196,63 @@ successful request skips the created rows, provided the catalogue still matches.
 No existing task or history is changed. Stable failures include `csv_request`
 (400 or 415), `csv_size` (413), and `csv_invalid` or `csv_changed` (409).
 Re-preview after a 409 to inspect row issues or confirm the updated plan.
+
+
+### Catalogue reconciliation
+
+Opt in by sending a multipart text field named `reconcile` containing a JSON
+object with `"version":1`. Omit it for the existing create-only contract.
+Reconciliation uses the same member session and actor header, or
+`catalog:write` Bearer access. Staging rooms and categories uses the same
+permissions as their existing POST endpoints.
+
+| Optional key | Value |
+|---|---|
+| `map` | Object keyed by preview group key, with active target reference IDs as values. Takes precedence over the legacy raw-name `mapping`. |
+| `stage` | Object keyed by group key, with `{}` or `{"icon":"door-open"}` for rooms and `{"kind":"cooking","icon":"chef-hat"}` for categories. Category kind is required and the icon defaults to empty. Cannot be combined with `map` for the same key. |
+| `exclude` | Array of physical data row numbers intentionally omitted from the import. Excluded rows count as skipped. |
+| `choices` | Object keyed by physical data row number. Each value contains `action` (`update` or `skip`) and the row's opaque `approval` from the preview. |
+
+The review returns `new`, `updated`, `skipped` and `invalid`, which
+partition the parsed data rows, plus the number of planned `references`.
+`file_issue` reports a file-level error separately. Each group contains its
+stable `key`, `field`, source `name`, original `variants`, affected
+`rows`, optional category context `kind`, `reason`, `can_create` and
+the `mapped` or `staged` outcome. Each row has its source `row`, `name`,
+`status` and any validation `issues`. A conflicting existing task includes
+its `target`, stored `task_name`, reference labels, typed `changes` with
+`field`, `current` and `desired`, allowed `actions`, and an `approval`. `bulk` indicates
+that the changes exclude archival, need and weekly-goal flags. Clients should
+show those changes and require individual approval. Send decisions with
+their exact approval values and review the returned plan. An approval stops
+matching if the target or its relevant state changes.
+
+The task identity is normalized name plus the resolved category and room.
+Spelling differences never rename the task. A blank room explicitly
+identifies a roomless task. With the room column omitted, only roomless
+tasks can match. If no such match exists but a task with that name and
+category has a room, supply the room column to identify it explicitly.
+Import does not move tasks. Nonempty columns `name`, `category` and
+`points` are required. For matched tasks, omitted columns and blank
+optional numbers, booleans and enums preserve current values. Present
+blank description or aliases clears that text. On-demand cadence sets
+the interval to zero. Switching to interval cadence defaults to seven
+days if no interval is supplied and clears the on-demand need.
+Creation uses ordinary task defaults. Identical duplicate rows skip.
+Conflicting file rows and ambiguous catalogue matches require correction
+or exclusion. Changing a task retains its ID, creator and completion history.
+
+A preview with at least one task write and zero invalid rows includes a
+`confirmation`. Send that value and the identical file, mappings and
+reconciliation options to import. The server rechecks the credential and
+plan under the SQLite writer lock. Changed references, targets, decisions,
+or effective values invalidate the confirmation. The transaction creates
+used staged references and creates or updates tasks together. The result is
+`{"created":71,"updated":2,"skipped":0,"references":3}`. A stale token or
+changed plan returns 409 `csv_changed`, and malformed files return 409
+`csv_invalid` on import. Re-preview after a conflict, restart or lost
+response. Already-applied changes become skips, and a plan with zero writes
+needs no import request.
 
 
 ## Completions, scores and goals

@@ -1,10 +1,13 @@
 package tasks
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"net/http"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"homescore/internal/web"
 )
@@ -40,31 +43,18 @@ func (s Service) registerReferences(mux web.Router, require func(web.Handler) ht
 			if err := web.Decode(w, r, &input); err != nil {
 				return nil, err
 			}
-			if input.Name != nil {
-				*input.Name = strings.TrimSpace(*input.Name)
+			if err := normalizeReference(table, &input); err != nil {
+				return nil, err
 			}
 			value := input.Icon
 			if extra == "kind" {
 				value = input.Kind
 			}
-			if (value != nil && len(*value) > 120) || (input.Icon != nil && len(*input.Icon) > 64) {
-				return nil, web.BadRequest("Nieprawidłowa ikona lub rodzaj kategorii.")
-			}
 			ctx := r.Context()
 			id := r.PathValue("id")
 			if id == "" {
 				id = rand.Text()
-				if input.Name == nil || (extra == "kind" && value == nil) {
-					return nil, web.BadRequest("Uzupełnij nazwę i rodzaj kategorii.")
-				}
-				query := "INSERT INTO rooms (id,name,icon,sort_order,is_active) VALUES (?,?,COALESCE(?,''),COALESCE(?,0),COALESCE(?,1))"
-				args := []any{id, input.Name, input.Icon, input.SortOrder, input.Active}
-				if table == "categories" {
-					query = "INSERT INTO categories(id,name,kind,sort_order,is_active,icon) VALUES (?,?,?,COALESCE(?,0),COALESCE(?,1),COALESCE(?,''))"
-					args = []any{id, input.Name, input.Kind, input.SortOrder, input.Active, input.Icon}
-				}
-				_, err := s.DB.ExecContext(ctx, query, args...)
-				if err != nil {
+				if err := insertReference(ctx, s.DB, table, id, input); err != nil {
 					return nil, err
 				}
 			} else {
@@ -118,4 +108,39 @@ func (s Service) deleteCategory(_ http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	return nil, tx.Commit()
+}
+
+func normalizeReference(table string, input *referenceInput) error {
+	if input.Name != nil {
+		*input.Name = strings.TrimSpace(*input.Name)
+		if *input.Name == "" || utf8.RuneCountInString(*input.Name) > 120 {
+			return web.BadRequest("Dane naruszają ograniczenia formularza.")
+		}
+	}
+	if (input.Icon != nil && len(*input.Icon) > 64) ||
+		(table == "categories" && input.Kind != nil && len(*input.Kind) > 120) {
+		return web.BadRequest("Nieprawidłowa ikona lub rodzaj kategorii.")
+	}
+	return nil
+}
+
+func insertReference(ctx context.Context, db taskWriter, table, id string, input referenceInput) error {
+	if input.Name == nil || (table == "categories" && input.Kind == nil) {
+		return web.BadRequest("Uzupełnij nazwę i rodzaj kategorii.")
+	}
+	if table == "categories" {
+		if !validReferenceKind(*input.Kind) {
+			return web.BadRequest("Dane naruszają ograniczenia formularza.")
+		}
+		_, err := db.ExecContext(ctx, "INSERT INTO categories(id,name,kind,sort_order,is_active,icon) VALUES (?,?,?,COALESCE(?,0),COALESCE(?,1),COALESCE(?,''))",
+			id, input.Name, input.Kind, input.SortOrder, input.Active, input.Icon)
+		return err
+	}
+	_, err := db.ExecContext(ctx, "INSERT INTO rooms (id,name,icon,sort_order,is_active) VALUES (?,?,COALESCE(?,''),COALESCE(?,0),COALESCE(?,1))",
+		id, input.Name, input.Icon, input.SortOrder, input.Active)
+	return err
+}
+
+func validReferenceKind(kind string) bool {
+	return slices.Contains([]string{"cleaning", "cooking", "pets", "other"}, kind)
 }

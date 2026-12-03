@@ -11,6 +11,8 @@ export function Dialog({
   finishLabel,
   compact = false,
   drawer = false,
+  className,
+  footer,
 }: {
   title: string
   children: ReactNode
@@ -20,6 +22,8 @@ export function Dialog({
   finishLabel?: string
   compact?: boolean
   drawer?: boolean
+  className?: string
+  footer?: (dismiss: () => void) => ReactNode
 }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
@@ -47,7 +51,9 @@ export function Dialog({
       viewport?.removeEventListener('resize', fitVisibleViewport)
       viewport?.removeEventListener('scroll', fitVisibleViewport)
       dialog.close()
-      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+      queueMicrotask(() => {
+        if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+      })
     }
   }, [])
   function dismiss() {
@@ -58,7 +64,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={drawer ? 'filter-drawer' : compact ? 'compact-dialog' : undefined}
+      className={[drawer ? 'filter-drawer' : compact ? 'compact-dialog' : '', className].filter(Boolean).join(' ')}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault()
@@ -106,6 +112,7 @@ export function Dialog({
         </button>
       </header>
       {children}
+      {footer && <footer className="dialog-footer">{footer(dismiss)}</footer>}
       {finishLabel && (
         <footer className="dialog-footer">
           <button type="button" disabled={pending} onClick={dismiss}>

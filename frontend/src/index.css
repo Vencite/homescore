@@ -435,3 +435,28 @@ details[open] > summary::before { transform: rotate(45deg) }
 .catalog-csv { overflow-wrap: anywhere }
 .csv-issues { display: grid; gap: 12px }
 .csv-issues li { display: grid; gap: 6px; border-block-start: 1px solid var(--border); padding-block-start: 8px }
+
+.csv-dialog { width: min(810px, calc(100% - 32px)) }
+.csv-dialog .dialog-footer { align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between }
+.csv-dialog .dialog-footer .toolbar { justify-content: flex-end; margin-inline-start: auto }
+.csv-dialog button, .csv-dialog select { min-height: 44px }
+.csv-dialog button { display: inline-flex; gap: 6px; align-items: center; justify-content: center }
+.csv-dialog button[aria-pressed=true] { background: var(--selected); color: var(--primary) }
+.csv-file { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px }
+.csv-file > div { flex: 1; min-width: 0 }
+.csv-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.csv-counts span { display: grid; align-content: start; padding: 8px; background: var(--selected); border-radius: 10px; font-size: .85rem }
+.csv-counts strong { font-size: 1.15rem; color: var(--primary) }
+.csv-issues { padding: 0 }
+.csv-issues li > button { justify-self: start }
+.csv-row-select { min-height: 44px; display: flex; align-items: center; gap: 8px; margin: 0 }
+.csv-row-select input { width: auto; flex: none }
+.csv-diff { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 6px; margin-block: 4px }
+.csv-diff strong { grid-column: 1 / -1 }
+.csv-diff span { padding: 5px 8px; background: var(--selected); border-radius: 6px; white-space: pre-wrap }
+@media (max-width: 767px) {
+  .csv-dialog { width: 100%; height: var(--visible-height, 100dvh); max-height: none; margin-block: auto var(--visible-bottom, 0px); border-radius: 0 }
+  .csv-dialog > .sheet-body { flex: 1; align-content: start; padding: 12px }
+  .csv-dialog .dialog-footer { padding-inline: 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)) }
+  .csv-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

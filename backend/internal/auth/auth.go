@@ -135,13 +135,33 @@ func cookieHash(r *http.Request) ([]byte, bool) {
 	return digest[:], true
 }
 
+type credentialReader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// Recheck validates the same credential and actor against the write transaction.
+func Recheck(r *http.Request, tx *sql.Tx) (User, error) {
+	if r.Header.Get("Authorization") != "" {
+		return authenticateBearer(r, tx)
+	}
+	user, err := authenticateSession(r, tx)
+	if err != nil {
+		return user, err
+	}
+	return user, checkActor(r, user)
+}
+
 func (s *Service) authenticate(r *http.Request) (User, error) {
+	return authenticateSession(r, s.DB)
+}
+
+func authenticateSession(r *http.Request, db credentialReader) (User, error) {
 	hash, ok := cookieHash(r)
 	if !ok {
 		return User{}, unauthorized
 	}
 	var user User
-	err := s.DB.QueryRowContext(r.Context(), `
+	err := db.QueryRowContext(r.Context(), `
 		SELECT u.id, u.email, u.name, COALESCE(u.avatar_version,''), u.role, COALESCE(u.locale,'')
 		FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.active AND s.token_hash=? AND s.expires>?`,
 		hash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role, &user.Locale)

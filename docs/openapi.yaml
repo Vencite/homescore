@@ -1392,12 +1392,16 @@ paths:
                 file: {type: string, format: binary, description: UTF-8 CSV with a 2 MiB limit}
                 delimiter: {type: string, enum: ['', comma, semicolon]}
                 mapping: {type: string, description: JSON map of room and category source names to target IDs}
+                reconcile: {type: string, description: "Opt-in JSON text matching CSVReconcile. Omit for legacy create-only behavior."}
       responses:
         '200':
           description: Validation report, including row issues if present
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/CSVPreview'}
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/CSVPreview'}
+                - {$ref: '#/components/schemas/CSVReview'}
         '400': {$ref: '#/components/responses/HTTP400'}
         '413':
           description: CSV size limit exceeded
@@ -1411,7 +1415,7 @@ paths:
         '500': {$ref: '#/components/responses/HTTP500'}
   /api/tasks/csv/import:
     post:
-      summary: Atomically create tasks from a confirmed CSV
+      summary: Atomically apply a confirmed CSV catalogue plan
       x-session-role: member
       security:
       - sessionCookie: []
@@ -1430,10 +1434,11 @@ paths:
                 file: {type: string, format: binary, description: UTF-8 CSV with a 2 MiB limit}
                 delimiter: {type: string, enum: ['', comma, semicolon]}
                 mapping: {type: string, description: JSON map of room and category source names to target IDs}
+                reconcile: {type: string, description: "Opt-in JSON text matching CSVReconcile. Omit for legacy create-only behavior."}
                 confirmation: {type: string, minLength: 64, maxLength: 64}
       responses:
         '200':
-          description: Created and skipped counts
+          description: Committed counts for the selected mode
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CSVImportResult'}
@@ -1687,6 +1692,109 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    CSVReconcile:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version: {type: integer, enum: [1]}
+        map:
+          type: object
+          description: Active reference IDs keyed by review group key
+          additionalProperties: {type: string, minLength: 1, maxLength: 160}
+        stage:
+          type: object
+          description: References to create at commit, keyed by review group key
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            properties:
+              kind: {type: string, enum: [cleaning, cooking, pets, other], description: Required for categories}
+              icon: {type: string, maxLength: 64}
+        choices:
+          type: object
+          maxProperties: 5000
+          description: Explicit decisions keyed by physical data row number
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [action, approval]
+            properties:
+              action: {type: string, enum: [update, skip]}
+              approval: {type: string, pattern: '^[0-9a-f]{64}$'}
+        exclude:
+          type: array
+          maxItems: 5000
+          items: {type: integer, minimum: 2}
+    CSVRowIssue:
+      type: object
+      required: [row, field, reason]
+      properties:
+        row: {type: integer, minimum: 1}
+        field: {type: string}
+        reason: {type: string}
+    CSVReview:
+      type: object
+      required: [new, updated, skipped, invalid, references, groups, rows]
+      properties:
+        new: {type: integer, minimum: 0}
+        updated: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
+        invalid: {type: integer, minimum: 0}
+        references: {type: integer, minimum: 0}
+        confirmation: {type: string, pattern: '^[0-9a-f]{64}$'}
+        file_issue: {$ref: '#/components/schemas/CSVRowIssue'}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, field, name, variants, rows, reason, can_create]
+            properties:
+              key: {type: string, pattern: '^[0-9a-f]{64}$'}
+              field: {type: string, enum: [category, room]}
+              kind: {type: string, enum: [named, cleaning, cooking, pets, other]}
+              name: {type: string}
+              variants: {type: array, items: {type: string}}
+              rows: {type: array, items: {type: integer, minimum: 2}}
+              reason: {type: string}
+              can_create: {type: boolean}
+              mapped: {type: string}
+              staged: {type: boolean}
+        rows:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [row, name, status]
+            properties:
+              row: {type: integer, minimum: 2}
+              name: {type: string}
+              status: {type: string, enum: [new, update, skip, excluded, conflict, invalid]}
+              issues: {type: array, items: {$ref: '#/components/schemas/CSVRowIssue'}}
+              target: {type: string}
+              task_name: {type: string}
+              room: {type: string}
+              category: {type: string}
+              approval: {type: string, pattern: '^[0-9a-f]{64}$'}
+              bulk: {type: boolean}
+              actions: {type: array, items: {type: string, enum: [update, skip]}}
+              changes:
+                type: array
+                items:
+                  type: object
+                  required: [field, current, desired]
+                  properties:
+                    field: {type: string}
+                    current:
+                      oneOf:
+                      - {type: string}
+                      - {type: number}
+                      - {type: boolean}
+                    desired:
+                      oneOf:
+                      - {type: string}
+                      - {type: number}
+                      - {type: boolean}
     CSVPreview:
       type: object
       required: [new, skipped, invalid, sample, issues]
@@ -1720,6 +1828,8 @@ components:
       properties:
         created: {type: integer, minimum: 0}
         skipped: {type: integer, minimum: 0}
+        updated: {type: integer, minimum: 0, description: Present in reconciliation mode}
+        references: {type: integer, minimum: 0, description: Present in reconciliation mode}
     MailConfig:
       type: object
       properties:

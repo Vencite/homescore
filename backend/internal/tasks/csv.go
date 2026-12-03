@@ -224,6 +224,7 @@ type csvRequest struct {
 	issue        *csvIssue
 	mapping      csvMappings
 	confirmation string
+	reconcile    *csvReconcile
 	fileHash     [32]byte
 	delimiter    string
 }
@@ -244,7 +245,7 @@ func readCSVRequest(w http.ResponseWriter, r *http.Request) (csvRequest, error) 
 	}
 	defer r.MultipartForm.RemoveAll()
 	for field, values := range r.MultipartForm.Value {
-		if len(values) != 1 || (field != "mapping" && field != "delimiter" && field != "confirmation") {
+		if len(values) != 1 || (field != "mapping" && field != "delimiter" && field != "confirmation" && field != "reconcile") {
 			return input, csvError(400, "csv_request")
 		}
 	}
@@ -285,6 +286,13 @@ func readCSVRequest(w http.ResponseWriter, r *http.Request) (csvRequest, error) 
 			}
 		}
 	}
+	if raw := r.MultipartForm.Value["reconcile"]; len(raw) != 0 {
+		reconcile, err := decodeCSVReconcile(raw[0])
+		if err != nil {
+			return input, err
+		}
+		input.reconcile = reconcile
+	}
 	input.rows, input.issue = readCSV(data, delimiter)
 	input.fileHash, input.delimiter = sha256.Sum256(data), delimiter
 	input.confirmation = r.PostFormValue("confirmation")
@@ -304,6 +312,9 @@ func (s Service) previewCSV(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
+	if input.reconcile != nil {
+		return previewReconciliation(r, s.DB, input, time.Now().In(s.Location))
+	}
 	report, _, err := planCSV(r.Context(), s.DB, input, time.Now().In(s.Location))
 	return report, err
 }
@@ -321,6 +332,9 @@ func (s Service) importCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	defer tx.Rollback()
 	now := time.Now().In(s.Location)
+	if input.reconcile != nil {
+		return applyReconciliation(r, tx, input, now)
+	}
 	report, creates, err := planCSV(ctx, tx, input, now)
 	if err != nil {
 		return nil, err
@@ -414,18 +428,24 @@ func csvText(fields map[string]string, field string) string {
 	return decodeCell(fields[field], fields[csvVersion] == "1")
 }
 
-func csvTask(row csvRow, room, category string) (taskValues, string) {
+func parseCSVTask(row csvRow) (taskInput, string) {
 	f := row.fields
 	if version, ok := f[csvVersion]; ok && version != "1" {
-		return taskValues{}, csvVersion
+		return taskInput{}, csvVersion
 	}
-	input := taskInput{Room: &room, Category: &category}
+	input := taskInput{}
 	name, description, aliases := csvText(f, "name"), csvText(f, "description"), csvText(f, "aliases")
-	input.Name, input.Description, input.Aliases = &name, &description, &aliases
+	input.Name = &name
+	if _, ok := f["description"]; ok {
+		input.Description = &description
+	}
+	if _, ok := f["aliases"]; ok {
+		input.Aliases = &aliases
+	}
 	rawPoints := strings.TrimSpace(f["points"])
 	points, err := strconv.ParseFloat(rawPoints, 64)
 	if err != nil || !csvDecimal.MatchString(rawPoints) || strings.Contains(rawPoints, ",") {
-		return taskValues{}, "points"
+		return taskInput{}, "points"
 	}
 	input.Points = &points
 	for _, field := range []struct {
@@ -445,7 +465,7 @@ func csvTask(row csvRow, room, category string) (taskValues, string) {
 		if raw := strings.TrimSpace(f[field.name]); raw != "" {
 			n, err := strconv.Atoi(raw)
 			if err != nil || !csvInteger.MatchString(raw) || (field.name == "interval_days" && n > 36500) {
-				return taskValues{}, field.name
+				return taskInput{}, field.name
 			}
 			*field.target = &n
 		}
@@ -462,9 +482,18 @@ func csvTask(row csvRow, room, category string) (taskValues, string) {
 			*field.target = &b
 		case "":
 		default:
-			return taskValues{}, field.name
+			return taskInput{}, field.name
 		}
 	}
+	return input, ""
+}
+
+func csvTask(row csvRow, room, category string) (taskValues, string) {
+	input, invalid := parseCSVTask(row)
+	if invalid != "" {
+		return taskValues{}, invalid
+	}
+	input.Room, input.Category = &room, &category
 	task := taskForCreate(input)
 	return task, task.invalidField()
 }

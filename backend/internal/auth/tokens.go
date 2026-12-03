@@ -87,6 +87,10 @@ func (s *Service) apiToken(w http.ResponseWriter, r *http.Request) (any, error) 
 }
 
 func (s *Service) bearer(r *http.Request) (User, error) {
+	return authenticateBearer(r, s.DB)
+}
+
+func authenticateBearer(r *http.Request, db credentialReader) (User, error) {
 	scheme, raw, ok := strings.Cut(r.Header.Get("Authorization"), " ")
 	if !ok || !strings.EqualFold(scheme, "Bearer") || len(raw) != 64 {
 		return User{}, unauthorized
@@ -94,7 +98,7 @@ func (s *Service) bearer(r *http.Request) (User, error) {
 	digest := sha256.Sum256([]byte(raw))
 	var user User
 	var packed string
-	err := s.DB.QueryRowContext(r.Context(), `SELECT u.id,u.name,u.role,t.scopes FROM api_tokens t JOIN users u ON u.id=t.user_id
+	err := db.QueryRowContext(r.Context(), `SELECT u.id,u.name,u.role,t.scopes FROM api_tokens t JOIN users u ON u.id=t.user_id
  WHERE t.digest=? AND u.active AND (t.expires IS NULL OR t.expires>?)`, digest[:], time.Now().UTC().Format(time.RFC3339)).Scan(&user.ID, &user.Name, &user.Role, &packed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, unauthorized

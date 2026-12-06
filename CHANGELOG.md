@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.1
+## v0.4.2
 
 This patch improves navigation and control layout on phones and desktops.
 
@@ -14,8 +14,9 @@ This patch improves navigation and control layout on phones and desktops.
 
 - Keep history search and filters together on narrow screens, and close the statistics menu after changing the comparison setting.
 - Group editing and cancellation in one menu on sent reminders.
+- Publish the GitHub release after the verified image build when publication reuses a successful rehearsal.
 
-[Full comparison](https://github.com/Vencite/homescore/compare/v0.4.0...v0.4.1)
+[Full comparison](https://github.com/Vencite/homescore/compare/v0.4.0...v0.4.2)
 
 ## v0.4.0
 

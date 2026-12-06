@@ -2,7 +2,7 @@ import { translate } from '../locales/language'
 import type { AuthUser } from './homescore'
 import { getUserAvatarUrl } from './homescore'
 
-export const MEMBER_COLORS = ['#6550a5', '#9d4b28', '#16746e', '#285b9d', '#a33266', '#67531b'] as const
+export const MEMBER_COLORS = [1, 2, 3, 4, 5, 6].map(slot => `var(--series-${slot})`)
 
 export function getUserDisplayName(
   user?: Pick<AuthUser, 'name' | 'email'> | null,

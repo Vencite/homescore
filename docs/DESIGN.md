@@ -70,3 +70,19 @@ The icon picker uses the local Pictogrammers catalogue. Keep common
 suggestions short, search by name, alias or tag, and page results. Load search
 metadata when the picker opens and preserve the stored icon until it changes.
 Package notices and licensing ship alongside the web assets.
+
+## System appearance
+
+The light and dark palettes share semantic roles in `tokens.css`. Browser
+appearance selects the palette at first paint and updates it while the app
+runs. Use foreground accents for readable text, separate fills for primary
+and destructive actions, and the shared focus and toast tokens. Chart series
+use the same member slots and line patterns in either palette.
+
+The in-app SVGs follow browser appearance. The launcher uses separate opaque
+normal, maskable and Apple icons generated from `brand/launcher-v2.svg`.
+Keep the maskable mark inside the central 60% square. Browser chrome uses
+media-qualified theme colors, with a light manifest fallback. The operating
+system controls splash screens, installed icon tinting and refresh. An older
+installation may retain its icon until the browser refreshes it or the user
+reinstalls it. Reinstallation may affect local browser data and sign-in state.

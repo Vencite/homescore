@@ -17,9 +17,12 @@ button:active,.nav-link:active { background: var(--selected) }
 button:disabled,.add-icon[aria-disabled="true"] { opacity: .6; cursor: default }
 button svg,.link svg,.nav-link svg { width: var(--icon-size); height: var(--icon-size); flex: none; stroke-width: 1.8 }
 a { color: inherit; text-decoration: none }
-:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px }
-.primary-button,.danger { background: var(--primary); color: var(--on-accent); border-color: transparent }
-.danger { background: var(--danger) }
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px }
+.primary-button,.danger { border-color: transparent }
+.primary-button { background: var(--accent-fill); color: var(--on-accent) }
+.danger { background: var(--danger-fill); color: var(--on-danger) }
+.primary-button:enabled:active,.completion-launch.primary-button:enabled:active { background: var(--accent-fill-hover) }
+.danger:enabled:active { background: var(--danger-fill-hover) }
 .icon-button,.add-icon { min-width: var(--control-size); padding: 0 }
 .icon-button,.link { border-color: transparent; background: transparent }
 .add-icon { background: var(--selected); border-color: transparent }
@@ -27,7 +30,7 @@ a { color: inherit; text-decoration: none }
 label,.field,.auth-form label { display: grid; gap: var(--space-1); font-size: var(--type-sm); font-weight: var(--weight-600) }
 label:has(> input[type=checkbox]),.auth-form .checkbox-field { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-size) }
 input:not([type=checkbox]):not([type=radio]),select,textarea,.search-launch { width: 100%; min-width: 0; min-height: var(--field-size); padding: var(--space-3) var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-control); color: var(--text); background: var(--surface); font-size: var(--type-body); font-weight: var(--weight-400) }
-input[type=checkbox],input[type=radio] { accent-color: var(--primary); width: var(--size-check); height: var(--size-check) }
+input[type=checkbox],input[type=radio] { accent-color: var(--accent-fill); width: var(--size-check); height: var(--size-check) }
 textarea { min-height: var(--space-20); resize: vertical }
 input::placeholder,.search-launch { color: var(--muted) }
 .desktop-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); background: var(--surface); border-right: 1px solid var(--border); padding: var(--space-8) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); overflow-y: auto }
@@ -67,8 +70,8 @@ input::placeholder,.search-launch { color: var(--muted) }
 .score-card p,.row-copy p { font-size: var(--type-sm) }
 progress { appearance: none; display: block; width: 100%; height: 7px; border: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--selected); color: var(--primary) }
 progress::-webkit-progress-bar { background: var(--selected) }
-progress::-webkit-progress-value { background: var(--primary); border-radius: var(--radius-sm); transition: width var(--motion-overlay) ease-out }
-progress::-moz-progress-bar { background: var(--primary) }
+progress::-webkit-progress-value { background: var(--accent-fill); border-radius: var(--radius-sm); transition: width var(--motion-overlay) ease-out }
+progress::-moz-progress-bar { background: var(--accent-fill) }
 .user-avatar { display: inline-grid; place-items: center; flex: none; width: var(--size-avatar); aspect-ratio: 1; background: var(--avatar-surface); border-radius: 50%; overflow: hidden; font-size: var(--type-sm); font-weight: var(--weight-650); color: var(--hover) }
 .user-avatar img { width: 100%; height: 100%; object-fit: cover }
 .segments { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: var(--space-1); align-items: stretch; padding: var(--space-1); border: 1px solid var(--border); background: var(--row-alternate); border-radius: var(--radius-medium) }
@@ -85,19 +88,20 @@ summary { min-height: var(--control-size); padding: var(--space-3) var(--space-1
 summary b { float: right; color: var(--primary); font-size: var(--type-sm) }
 details label { margin: var(--space-2) 0 var(--space-3) }
 .sheet-header { flex: none; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); touch-action: none }
-dialog { width: min(var(--overlay-width), calc(100% - var(--space-8))); max-width: 100%; max-height: 88dvh; padding: 0; margin: auto; border: 1px solid var(--border); border-radius: var(--radius-overlay); color: inherit; box-shadow: var(--shadow-dialog); overflow: hidden }
+dialog { width: min(var(--overlay-width), calc(100% - var(--space-8))); max-width: 100%; max-height: 88dvh; padding: 0; margin: auto; border: 1px solid var(--border); border-radius: var(--radius-overlay); color: var(--text); background: var(--surface); box-shadow: var(--shadow-dialog); overflow: hidden }
 dialog[open] { display: flex; flex-direction: column; animation: appear var(--motion-layout) ease-out }
 dialog::backdrop { background: var(--backdrop) }
 .sheet-body { padding: var(--overlay-inset); overflow: auto; overscroll-behavior: contain }
 .sheet-actions { position: sticky; bottom: calc(-1 * var(--overlay-inset)); background: var(--surface); border-top: 1px solid var(--border); margin-inline: calc(-1 * var(--overlay-inset)); padding: var(--space-3) var(--overlay-inset); justify-content: flex-end; z-index: 1 }
 .toast-host { position: fixed; z-index: 5; right: var(--space-3); bottom: var(--space-6); display: grid; justify-items: end; gap: var(--space-2); max-width: calc(100% - var(--space-6)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; pointer-events: none }
-.toast { background: var(--toast-surface); color: var(--on-accent); padding: var(--space-2) var(--space-3); border-radius: var(--radius-medium); display: flex; align-items: center; gap: var(--space-2); max-width: 100%; pointer-events: auto; box-shadow: var(--shadow-toast) }
+.toast { background: var(--toast-surface); color: var(--toast-text); padding: var(--space-2) var(--space-3); border-radius: var(--radius-medium); display: flex; align-items: center; gap: var(--space-2); max-width: 100%; pointer-events: auto; box-shadow: var(--shadow-toast) }
 .toast[hidden] { display: none }
-.toast-more { background: var(--toast-action); color: var(--on-accent); border: 0; border-radius: var(--radius-medium); padding: var(--space-2) var(--space-3); display: flex; align-items: center; gap: var(--space-2); pointer-events: auto; box-shadow: var(--shadow-toast) }
+.toast-more { background: var(--toast-action); color: var(--toast-text); border: 0; border-radius: var(--radius-medium); padding: var(--space-2) var(--space-3); display: flex; align-items: center; gap: var(--space-2); pointer-events: auto; box-shadow: var(--shadow-toast) }
 .toast-more:enabled:hover { background-color: var(--toast-action-hover) }
 .toast svg { flex: none }
 .toast span { overflow-wrap: anywhere }
-.toast button { background: transparent; color: var(--on-accent); border: 0; padding: var(--space-1) var(--space-2) }
+.toast button { background: transparent; color: var(--toast-text); border: 0; padding: var(--space-1) var(--space-2) }
+.toast button:focus-visible,.toast-more:focus-visible { outline-color: var(--toast-text) }
 dialog .toast-host { bottom: max(12px, env(safe-area-inset-bottom)) }
 .error,.form-error,.field-error { color: var(--error) }
 .toast-error > svg { color: var(--toast-error) }
@@ -143,12 +147,16 @@ button.settings-tile span:last-child { margin-left: auto }
     padding: 0;
     border-radius: 50%;
     border-color: transparent;
-    background: var(--primary);
+    background: var(--accent-fill);
     color: var(--on-accent);
     box-shadow: var(--shadow-fab);
   }
   .completion-launch span,.catalog-add-full { display: none }
   .catalog-add-short { display: inline }
+  .page-actions .completion-launch:active { background: var(--accent-fill-hover) }
+  @media (hover: hover) {
+    .page-actions .completion-launch:hover { background: var(--accent-fill-hover) }
+  }
   .completion-launch svg { width: var(--size-icon-large); height: var(--size-icon-large) }
   .app-frame:has(.completion-launch) { padding-bottom: calc(var(--fab-clearance) + env(safe-area-inset-bottom)) }
   html:has(.completion-launch) { scroll-padding-bottom: calc(var(--fab-clearance) + env(safe-area-inset-bottom)) }
@@ -184,8 +192,8 @@ button.settings-tile svg:last-child { margin-left: auto }
 
 @media(hover:hover) {
   button:enabled:hover,summary:hover,.nav-link:hover { background-color: var(--interactive-hover) }
-  .primary-button:enabled:hover { background-color: var(--hover) }
-  .danger:enabled:hover { background-color: var(--danger-hover) }
+  .primary-button:enabled:hover { background-color: var(--accent-fill-hover) }
+  .danger:enabled:hover { background-color: var(--danger-fill-hover) }
   .toast button:enabled:hover { background-color: var(--toast-action) }
   .segments button[aria-pressed=true]:hover,.nav-link.active:hover { background-color: var(--selected-hover) }
 }
@@ -332,7 +340,7 @@ dialog.filter-drawer {
 .statistics-weekdays li { display: grid; justify-items: center; gap: var(--space-1); color: var(--muted) }
 .statistics-weekdays strong { color: var(--hover); overflow-wrap: anywhere; max-width: 100% }
 .weekday-track { display: flex; align-items: end; width: min(24px, 70%); height: 80px; background: var(--selected); border-radius: var(--radius-xs); overflow: hidden }
-.weekday-track > span { width: 100%; background: var(--primary); border-radius: var(--radius-xs) }
+.weekday-track > span { width: 100%; background: var(--accent-fill); border-radius: var(--radius-xs) }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 @container statistics (max-width: 720px) {
   .statistics-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -395,6 +403,7 @@ details[open] > summary::before { transform: rotate(45deg) }
 .nav-link span { max-width: 100%; overflow-wrap: anywhere }
 .mobile-nav .nav-link span { text-align: center }
 .toast button { min-width: var(--control-size) }
+.toast button:focus-visible,.toast-more:focus-visible { outline-color: var(--toast-text) }
 .statistics-data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--type-sm) }
 .statistics-data th,.statistics-data td { border-bottom: 1px solid var(--border); padding: var(--space-2); text-align: start; overflow-wrap: anywhere }
 .statistics-data th:last-child,.statistics-data td:last-child { text-align: end }
@@ -411,8 +420,8 @@ details[open] > summary::before { transform: rotate(45deg) }
 }
 
 .statistics-view progress { margin-block: var(--space-1) var(--space-2); }
-.statistics-view progress::-webkit-progress-value { background: var(--progress-color, var(--primary)); }
-.statistics-view progress::-moz-progress-bar { background: var(--progress-color, var(--primary)); }
+.statistics-view progress::-webkit-progress-value { background: var(--progress-color, var(--accent-fill)); }
+.statistics-view progress::-moz-progress-bar { background: var(--progress-color, var(--accent-fill)); }
 .room-view-compact .task-item { padding-block: var(--space-1); }
 
 .catalog-csv { overflow-wrap: anywhere }

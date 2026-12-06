@@ -20,6 +20,10 @@ export default function StatisticsChart({ data, series }: {
         <YAxis width={48} domain={[(min) => Math.min(0, min), (max) => Math.max(1, max)]}
           tickFormatter={formatPoints} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
         <Tooltip labelFormatter={(value) => displayDate(String(value))}
+          contentStyle={{ background: 'var(--surface)', borderColor: 'var(--control-border)' }}
+          labelStyle={{ color: 'var(--text)' }}
+          itemStyle={{ paddingBlock: 'var(--space-1)' }}
+          cursor={{ stroke: 'var(--control-border)' }}
           formatter={(value) => formatPoints(Number(value))} />
         {series.map(([id, name]) => {
           const index = memberColorIndex(id)

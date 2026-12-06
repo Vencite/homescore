@@ -89,7 +89,9 @@ reinstalls it. Reinstallation may affect local browser data and sign-in state.
 
 ## Sheet gestures and motion
 
-Use `Dialog` for modal forms. Below 768px it presents a bottom sheet with a
+Use `Dialog` for modal forms. Pass dirty and pending state so dismissal and
+browser navigation protect the active draft. Inline forms use the same
+navigation guard via `data-inline-draft`. Below 768px it presents a bottom sheet with a
 draggable header. A downward gesture from the top of a scroll body can also
 dismiss the sheet when the browser yields the gesture. The header works
 independently of body scrolling. Form controls, nested scrolling, browser

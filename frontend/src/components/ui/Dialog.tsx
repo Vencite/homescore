@@ -133,6 +133,7 @@ export function Dialog({
       ref={ref}
       className={[drawer ? 'filter-drawer' : compact ? 'compact-dialog' : '', className].filter(Boolean).join(' ')}
       aria-labelledby={id}
+      data-modal-draft={pending ? 'pending' : dirty ? 'dirty' : 'clean'}
       data-focus-field={focusField ? '' : undefined}
       data-swipe={swipe && !fullScreen ? '' : undefined}
       data-sheet-fullscreen={fullScreen ? '' : undefined}

@@ -20,6 +20,8 @@ import { RoomsManager } from './views/RoomsManager'
 import { CategoriesManager } from './views/CategoriesManager'
 import { DashboardView } from './views/DashboardView'
 
+import { confirmDraftExit, draftState } from './lib/draftGuard'
+
 function getCurrentPath() {
   return window.location.pathname
 }
@@ -34,24 +36,44 @@ function App() {
   const [sessionError, setSessionError] = useState('')
   const [reconnecting, setReconnecting] = useState(false)
   const session = state && 'user' in state ? state : null
-  const canLeaveDraft = useCallback(() => {
-    const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
-    return draft !== 'pending' && (draft !== 'dirty' || window.confirm(t('dialog.discardSummary')))
-  }, [t])
+  const historyIndex = useRef(0)
+  const restoringHistory = useRef(false)
+  const canLeaveDraft = useCallback(() => confirmDraftExit(t('dialog.discardSummary')), [t])
   useEffect(() => {
-    const handlePopState = () => {
-      if (canLeaveDraft()) {
-        const nextPath = getCurrentPath()
-        if (nextPath !== path) {
-          startupEligible.current = false
-          setActionId(undefined)
-          setPath(nextPath)
+    const index = window.history.state?.homescoreIndex
+    if (typeof index === 'number') historyIndex.current = index
+    else window.history.replaceState({ ...window.history.state, homescoreIndex: historyIndex.current }, '')
+  }, [])
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const index = event.state?.homescoreIndex
+      if (restoringHistory.current && index === historyIndex.current) {
+        restoringHistory.current = false
+        return
+      }
+      if (!canLeaveDraft()) {
+        if (typeof index === 'number' && index !== historyIndex.current) {
+          restoringHistory.current = true
+          window.history.go(historyIndex.current - index)
+        } else if (getCurrentPath() !== path) {
+          window.history.pushState({ homescoreIndex: historyIndex.current }, '', path)
         }
-      } else window.history.pushState(null, '', path)
+        return
+      }
+      restoringHistory.current = false
+      if (typeof index === 'number') historyIndex.current = index
+      const nextPath = getCurrentPath()
+      if (nextPath !== path) {
+        startupEligible.current = false
+        setActionId(undefined)
+        setPath(nextPath)
+      }
     }
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
-      if (draft && draft !== 'clean') event.preventDefault()
+      if (draftState() !== 'clean') {
+        event.preventDefault()
+        event.returnValue = true
+      }
     }
     window.addEventListener('beforeunload', beforeUnload)
     window.addEventListener('popstate', handlePopState)
@@ -172,7 +194,7 @@ function App() {
     }
 
     startupEligible.current = false
-    window.history.pushState(null, '', nextPath)
+    window.history.pushState({ homescoreIndex: ++historyIndex.current }, '', nextPath)
     setActionId(undefined)
     setPath(nextPath)
     window.scrollTo(0, 0)

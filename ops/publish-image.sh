@@ -61,6 +61,7 @@ docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref
 [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$ref") == "https://github.com/$GITHUB_REPOSITORY" ]]
 [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref") == linux/amd64 ]]
 [[ $(docker run --rm "$ref" version) == "$VERSION" ]]
+[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$ref") == "$VERSION" ]]
 [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref") == "$GITHUB_SHA" ]]
 bash ops/release-manifest.sh "$VERSION" "$GITHUB_SHA" "$digest" > "$temp/homescore-release.json"
 jq -e --arg v "$VERSION" --arg s "$GITHUB_SHA" --arg d "$digest" \

@@ -35,6 +35,11 @@ jobs:
       VERSION: ${{ inputs.version }}
       PUBLISH: ${{ inputs.publish }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate curated release notes
+        run: bash ops/release-notes.sh "$VERSION" > /dev/null
       - name: Verify dispatch and unused tag
         run: |
           set -euo pipefail
@@ -111,8 +116,9 @@ jobs:
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) == "$GITHUB_SHA" ]]
           assets="$RUNNER_TEMP/homescore-assets"
+          bash ops/release-notes.sh "$VERSION" > "$RUNNER_TEMP/homescore-release-notes.md"
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
-          gh release create "$VERSION" "$assets/"* --verify-tag --draft --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          gh release create "$VERSION" "$assets/"* --verify-tag --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/homescore-release-notes.md"
           release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\" and .draft) | .id")
           [[ $release_id =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" > "$RUNNER_TEMP/homescore-draft-assets.json"

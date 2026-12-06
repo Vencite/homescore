@@ -23,6 +23,19 @@
   and when requested for diagnosis. Require a passing rehearsal for the exact
   release SHA before publishing.
 
+## Stable versions and changelog
+
+- Check published stable releases, tags and package versions. Choose the next
+  unused version from the latest stable and the complete unreleased diff.
+  Explain the choice before publication. Never bump per issue within a batch.
+- Use Semantic Versioning. PATCH covers compatible fixes and small corrections.
+  MINOR covers substantial compatible features, new modules and 0.x milestones.
+  Document compatibility changes explicitly. Require explicit owner approval for
+  MAJOR releases (including 1.0.0) and intentional breaking changes.
+- Every stable release uses its curated section in [CHANGELOG.md](CHANGELOG.md).
+  Include an overview, relevant Added, Changed and Fixed sections, security
+  and upgrade notes when needed, and a full comparison link. Omit empty sections.
+
 ## API and authorization
 
 - Assess API impact before changing behavior. Expose business capabilities

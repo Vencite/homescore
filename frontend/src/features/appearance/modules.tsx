@@ -13,7 +13,7 @@ import { ActivityWidget, ExpenseWidget, ReminderWidget, SuggestionsWidget, Weekl
 
 type Choice = { label: string; icon: LucideIcon; ownerOnly?: boolean }
 type RouteContext = { session: SessionState; path: string; navigate: (path: string) => void; home: () => ReactNode }
-type Destination = Choice & { path: string; shortLabel?: string; alias?: RegExp; contextAction?: string; Component: ComponentType<RouteContext> }
+type Destination = Choice & { path: string; alias?: RegExp; contextAction?: string; Component: ComponentType<RouteContext> }
 type ActionContext = { session: SessionState; onClose: () => void }
 type Action = Choice & { requiresRecipient?: boolean; prepare?: ComponentType<{ session: SessionState }>; context?: ComponentType<{ session: SessionState; open: () => void }>; Component: ComponentType<ActionContext> }
 type Widget = Choice & { wide?: boolean; Component: ComponentType<WidgetProps> }
@@ -30,7 +30,7 @@ export const destinations = {
     Component: ({ session }) => <WeekView householdId={session.household.id} /> },
   expenses: { path: '/wydatki', label: 'expense.titleNav', icon: Wallet, contextAction: 'expense',
     Component: ({ session }) => <ExpensesView identity={{ household: session.household.id, actor: session.user.id }} owner={session.user.role === 'owner'} /> },
-  statistics: { path: '/statystyki', label: 'statistics.title', shortLabel: 'statistics.navShort', icon: BarChart3,
+  statistics: { path: '/statystyki', label: 'statistics.title', icon: BarChart3,
     Component: ({ session }) => <StatisticsView householdId={session.household.id} /> },
   history: { path: '/historia', label: 'common.history', icon: History,
     Component: ({ session }) => <HistoryView householdId={session.household.id} userId={session.user.id} /> },

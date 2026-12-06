@@ -120,10 +120,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
       </label>
       {amount && !minor && <p className="field-error">{t('errors.expense_amount')}</p>}
       <p>{summary}</p>
-      {location.location?.latitude !== undefined && <div className="toolbar">
-        <span>{t('expense.locationAdded')}</span>
-        <button type="button" className="link" onClick={location.remove}>{t('expense.locationRemove')}</button>
-      </div>}
+      {location.location?.latitude !== undefined && <p>{t('expense.locationAdded')}</p>}
       <details open={entry ? true : undefined}>
         <summary>{t('expense.optionalDetails')}</summary>
         <div className="stack">
@@ -141,7 +138,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
               <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
           <label>{t('common.note')}<textarea maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></label>
-          <ExpenseLocationFields controls={location} historical={date !== currency.today || payer !== identity.actor || Boolean(entry)} />
+          <ExpenseLocationFields controls={location} />
           <details>
             <summary>{t('expense.split')} · {mode === 'payer' ? t('expense.allFor', { name: memberName(payer) }) : t(mode === 'equal' ? 'expense.equal' : 'expense.custom')}</summary>
             <div className="stack">

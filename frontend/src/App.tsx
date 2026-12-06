@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { AppearanceSettings } from './features/appearance/AppearanceSettings'
-import { AllModules, Navigation, QuickLauncher } from './features/appearance/ShellControls'
+import { MobileNavigation, Navigation, QuickLauncher } from './features/appearance/ShellControls'
 import { appearancePath, destinations, ordered, quickActions, resolveDestination, settingsRoute, type Action, type Destination } from './features/appearance/modules'
 import { currentLayout, defaultPreferences, uiPreferenceQuery, useLayoutName, useUIPreferences } from './features/appearance/preferences'
 import { useHouseholdMembers } from './lib/taskLogs'
@@ -175,6 +175,7 @@ function App() {
   const context = activeRoute === 'settings' || !activeRoute.contextAction
     ? undefined : ordered<Action>(quickActions, [activeRoute.contextAction], role)[0]
   const preparation = new Map([...launcher, ...(context ? [context] : [])])
+  const pageLauncher = launcher.filter(([id]) => id !== context?.[0])
   const ActiveAction = actionId ? ordered<Action>(quickActions, [actionId], role)[0]?.[1].Component : undefined
   function openAction(id: string) {
     if (!actionId && canLeaveDraft()) setActionId(id)
@@ -295,20 +296,17 @@ function App() {
         <div className="sidebar-head">
           {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <img alt="HomeScore" className="sidebar-logo" width="140" src="/brand/homescore_logotyp.svg" />}
         </div>
-        <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.desktop} variant="desktop" />
-        <AllModules role={role} labels={!collapsed} activePath={activePath} navigate={navigate} />
+        <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.desktop} />
         {profile}
       </aside>
       <div className="app-frame">
-        <div className="mobile-header">
-          <BrandLockup />
-          <div className="page-actions">
-            <AllModules role={role} activePath={activePath} navigate={navigate} />
-            <button type="button" className="icon-button" aria-label={t(destinations.reminders.label)}
-              onClick={() => navigate(destinations.reminders.path)}><destinations.reminders.icon aria-hidden="true" /></button>
-            {profile}
+        {layoutName === 'mobile' && <div className="mobile-header">
+          <div className="person">
+            <MobileNavigation key={path} role={role} layout={prefs.mobile} activePath={activePath} navigate={navigate} />
+            <BrandLockup />
           </div>
-        </div>
+          {profile}
+        </div>}
         {[...preparation].map(([id, { prepare: Prepare }]) => Prepare ? <Prepare key={id} session={session} /> : null)}
         {ActiveAction && <ActiveAction session={session} onClose={() => setActionId(undefined)} />}
         <main className={activeRoute === 'settings' ? 'view-panel settings-view' : 'view-panel'}>
@@ -320,14 +318,14 @@ function App() {
           <header className="page-head">
             <div>{activePath === destinations.home.path ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
             <div className="page-actions">
-              {context && (launcher.length !== 1 || launcher[0][0] !== context[0]) && (() => {
+              {context && (() => {
                 const [id, { label, icon: Icon, context: ContextButton }] = context
                 return ContextButton ? <ContextButton session={session} open={() => openAction(id)} /> :
                   <button type="button" className="primary-button" onClick={() => openAction(id)}>
                     <Icon aria-hidden="true" />{t(label)}
                   </button>
               })()}
-              <QuickLauncher entries={launcher} open={openAction} />
+              <QuickLauncher entries={pageLauncher} floating={!context} open={openAction} />
             </div>
           </header>
           {sessionError && !reconnecting && (
@@ -340,7 +338,6 @@ function App() {
         </main>
       </div>
 
-      <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.mobile} variant="mobile" />
     </div>
   )
   return (

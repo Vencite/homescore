@@ -87,6 +87,7 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
     <div className="dashboard-columns">
       <section className="card">
         <h2>{t('navigation.main')}</h2>
+        <p>{t('appearance.navigationOrder')}</p>
         <label><input type="checkbox" checked={layout.showLabels} disabled={pending}
           onChange={event => editLayout({ showLabels: event.target.checked })} />{t('appearance.labels')}</label>
         {variant === 'mobile' && <p>{t('appearance.mobileCount', { count: layout.navigation.length, min, max })}</p>}
@@ -95,8 +96,8 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
       </section>
       <section className="card">
         <h2>{t('appearance.preview')}</h2>
-        <div className={'preference-preview ' + variant} role="group" aria-label={t('appearance.preview')}>
-          <NavigationLinks layout={layout} variant={variant} role={role} activePath={destinationOptions.find(([id]) => id === layout.startRoute)?.[1].path} />
+        <div className="preference-preview desktop" role="group" aria-label={t('appearance.preview')}>
+          <NavigationLinks layout={layout} role={role} activePath={destinationOptions.find(([id]) => id === layout.startRoute)?.[1].path} />
         </div>
         <label>{t('appearance.start')}
           <select value={layout.startRoute} disabled={pending} onChange={event => editLayout({ startRoute: event.target.value })}>

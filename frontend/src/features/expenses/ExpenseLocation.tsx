@@ -49,14 +49,13 @@ type LocationControls = {
   remove: () => void
 }
 
-export function ExpenseLocationFields({ controls, historical }: { controls: LocationControls; historical: boolean }) {
+export function ExpenseLocationFields({ controls }: { controls: LocationControls }) {
   const { t } = useTranslation()
   const current = controls.location
   return <details>
     <summary>{t('expense.location')}</summary>
     <div className="stack">
       <label>{t('expense.place')}<input maxLength={160} value={current?.place_label ?? ''} onChange={event => controls.place(event.target.value)} /></label>
-      <p>{t(historical ? 'expense.locationHistorical' : 'expense.locationPrivacy')}</p>
       <div className="toolbar">
         <button type="button" disabled={controls.status === 'pending'} onClick={controls.manual}>
           <MapPin aria-hidden="true" />{t(current?.latitude !== undefined ? 'expense.locationRetry' : 'expense.locationAdd')}
@@ -77,11 +76,8 @@ export function MapLink({ location }: { location: ExpenseLocation }) {
   const { t } = useTranslation()
   if (location.latitude === undefined || location.longitude === undefined) return null
   // Build and open the external URL only from the user's deliberate action.
-  return <div>
-    <p>{t('expense.locationMapPrivacy')}</p>
-    <button type="button" className="link" onClick={() => {
-      const query = new URLSearchParams({ mlat: String(location.latitude), mlon: String(location.longitude) })
-      window.open('https://www.openstreetmap.org/?' + query.toString(), '_blank', 'noopener,noreferrer')
-    }}>{t('expense.locationMap')}</button>
-  </div>
+  return <button type="button" className="link" onClick={() => {
+    const query = new URLSearchParams({ mlat: String(location.latitude), mlon: String(location.longitude) })
+    window.open('https://www.openstreetmap.org/?' + query.toString(), '_blank', 'noopener,noreferrer')
+  }}>{t('expense.locationMap')}</button>
 }

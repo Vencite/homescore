@@ -134,11 +134,12 @@ existing expense, and open external maps only on explicit action.
 
 Register destinations, quick actions and dashboard cards in the appearance
 module registry. Keep stable preference IDs and mirror the backend manifest.
-Pin three to five destinations on mobile and keep All modules and the profile
-reachable on both layouts. Hidden labels keep accessible names and active
-indicators. Zero quick actions removes the launcher, one opens its form
-directly, and several use the shared anchored menu. Contextual create buttons
-stay available.
+Show all destinations directly in the desktop sidebar and in the mobile
+drawer. Show configured destinations first in their saved order. Mobile keeps
+three to five preferred destinations. Hidden labels keep accessible names and
+active indicators. Zero quick actions removes the launcher, one opens its
+form directly, and several use the shared anchored menu. On pages with a
+contextual create action, show any remaining quick actions in the header.
 
 Dashboard cards own their queries and mount only when enabled. Keep the
 greeting and search independent of the card layout. Preview settings locally

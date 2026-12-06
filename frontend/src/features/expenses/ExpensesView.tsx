@@ -112,20 +112,21 @@ function Journal({ identity, currency, categories, owner }: {
 
   return <FilterLayout panel={panel}>
     <div className="stack">
-      <PeriodToolbar range={monthLabel(month)} previous={() => { if (month > '1900-01') setMonth(stepMonth(month, -1)) }}
+      <PeriodToolbar previous={() => { if (month > '1900-01') setMonth(stepMonth(month, -1)) }}
         next={() => { if (month < currency.today.slice(0, 7)) setMonth(stepMonth(month, 1)) }}
-        preset={<input type="month" aria-label={t('expense.period')} min="1900-01" max={currency.today.slice(0, 7)} value={month}
+        range={<input type="month" aria-label={t('expense.period')} min="1900-01" max={currency.today.slice(0, 7)} value={month}
           onChange={event => { if (/^\d{4}-\d{2}$/.test(event.target.value) && event.target.validity.valid) setMonth(event.target.value) }} />}
-        actions={<OverflowMenu label={t('expense.actions')}>{close => <>
-          <button type="button" onClick={() => { close(); setSettings(true) }}>{t('expense.settings')}</button>
-          <button type="button" onClick={() => { close(); setExportLocation(false); setExporting(true) }}>{t('expense.csvExport')}</button>
-          <button type="button" onClick={() => { close(); setImporting(true) }}>{t('expense.csvImport')}</button>
-        </>}</OverflowMenu>} />
-      <div className="toolbar">
+      />
+      <div className="toolbar expense-search">
         <input type="search" aria-label={t('expense.search')} placeholder={t('expense.search')} maxLength={160} value={search}
           onChange={event => setSearch(event.target.value)} />
         <button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}
           aria-expanded={filters} onClick={() => setFilters(value => !value)}><SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count || null}</button>
+        <OverflowMenu label={t('expense.actions')}>{close => <>
+          <button type="button" onClick={() => { close(); setSettings(true) }}>{t('expense.settings')}</button>
+          <button type="button" onClick={() => { close(); setExportLocation(false); setExporting(true) }}>{t('expense.csvExport')}</button>
+          <button type="button" onClick={() => { close(); setImporting(true) }}>{t('expense.csvImport')}</button>
+        </>}</OverflowMenu>
       </div>
       <div className="segments">
         <button type="button" aria-pressed={mode === 'journal'} onClick={() => setMode('journal')}>{t('expense.journal')}</button>

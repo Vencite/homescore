@@ -23,6 +23,15 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
 
     const page = await phone.newPage()
     await page.goto('/')
+    const menu = page.getByRole('button', { name: 'Menu', exact: true })
+    await menu.tap()
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+    await navigation.waitFor()
+    assert.equal(await navigation.getByRole('link').count(), 7)
+    assert.equal(await navigation.locator('[aria-current=page]').getAttribute('href'), '/')
+    await page.keyboard.press('Escape')
+    await navigation.waitFor({ state: 'hidden' })
+    assert(await menu.evaluate(node => node === document.activeElement))
     await page.locator('.quick-launch').tap()
     await page.getByRole('button', { name: 'Log completion', exact: true }).tap()
     const dialog = page.locator('dialog[open]')
@@ -69,8 +78,11 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
       localStorage.setItem('homescore:expense-location:' + JSON.stringify(['home', actor]), 'on')
     }, session.user.id)
     await page.reload()
-    await page.locator('.desktop-nav a[href="/wydatki"]').evaluate(node => node.click())
+    await menu.click()
+    await navigation.getByRole('link', { name: 'Expenses' }).click()
+    await navigation.waitFor({ state: 'hidden' })
     await page.waitForURL('**/wydatki')
+    assert.equal(await page.locator('.quick-launch-fab').count(), 0)
     await page.getByRole('button', { name: 'Add expense', exact: true }).click()
     const amount = dialog.locator('input[inputmode=decimal]').first()
     await amount.fill('24.50')
@@ -92,6 +104,49 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
     await page.waitForURL(baseURL + '/')
     await page.goForward()
     await page.waitForURL('**/wydatki')
+
+    for (const [locale, title, navigationName, period, location] of [
+      ['en', 'Expenses', 'Main navigation', 'Expense month', 'Location'],
+      ['pl', 'Wydatki', 'Główna nawigacja', 'Miesiąc wydatków', 'Lokalizacja'],
+    ]) {
+      assert((await phone.request.put('/api/profile/locale', { headers, data: { locale } })).ok())
+      for (const [view, width, height] of [
+        [page, 320, 740], [page, 390, 844], [page, 667, 375],
+        [desktopPage, 768, 900], [desktopPage, 1024, 900], [desktopPage, 1440, 900],
+      ]) {
+        await view.setViewportSize({ width, height })
+        await view.goto('/wydatki')
+        await view.getByRole('heading', { name: title, exact: true }).waitFor()
+        const month = view.getByLabel(period, { exact: true })
+        await month.waitFor()
+        const controls = await view.locator('.period-range > *, .expense-search > *').evaluateAll(nodes =>
+          nodes.map(node => {
+            const { left, right, top, bottom } = node.getBoundingClientRect()
+            return { left, right, top, bottom }
+          }))
+        assert(await view.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        const [arrow, picker, next, searchBox, filter, actions] = controls
+        assert(arrow.right <= picker.left && picker.right <= next.left)
+        assert(searchBox.right <= filter.left && filter.right <= actions.left && searchBox.top < actions.bottom)
+        const nav = view.getByRole('navigation', { name: navigationName })
+        if (width < 768) await view.getByRole('button', { name: 'Menu', exact: true }).click()
+        await nav.waitFor()
+        assert.equal(await nav.getByRole('link').count(), 7)
+        assert.equal(await nav.locator('[aria-current=page]').getAttribute('href'), '/wydatki')
+        if (width >= 768) continue
+        await view.keyboard.press('Escape')
+        await nav.waitFor({ state: 'hidden' })
+        if (width !== 320) continue
+        const add = locale === 'pl' ? 'Dodaj wydatek' : 'Add expense'
+        await view.getByRole('button', { name: add, exact: true }).click()
+        const sheet = view.locator('dialog[open]')
+        await sheet.locator('details > summary').first().click()
+        const summary = sheet.getByText(location, { exact: true })
+        await summary.click()
+        const section = summary.locator('..')
+        assert.equal(await section.locator('p, [title]').count(), 0)
+      }
+    }
   } finally {
     await browser.close()
   }

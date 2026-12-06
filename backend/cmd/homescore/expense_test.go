@@ -284,3 +284,19 @@ func TestExpenseLocationLifecycleAndCSV(t *testing.T) {
 	place := call(owner, "POST", path, `{"amount_minor":1,"idempotency_key":"place","location":{"place_label":"  Shop  "}}`, 200)
 	checkJSON(t, place, `"location":{"place_label":"Shop"}`)
 }
+
+func TestExpenseConcurrentRetry(t *testing.T) {
+	db, _, client, call := expenseFixture(t)
+	t.Run("writers", func(t *testing.T) {
+		for i := range 4 {
+			t.Run(fmt.Sprint(i), func(t *testing.T) {
+				t.Parallel()
+				call(client, "POST", "/api/expenses", `{"amount_minor":101,"idempotency_key":"concurrent"}`, 200)
+			})
+		}
+	})
+	var count, total int
+	if err := db.QueryRow("SELECT COUNT(*), SUM(amount_minor) FROM expenses").Scan(&count, &total); err != nil || count != 1 || total != 101 {
+		t.Fatalf("unexpected concurrent replay result: count=%d total=%d err=%v", count, total, err)
+	}
+}

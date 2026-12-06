@@ -30,7 +30,7 @@ SQL
 docker build --build-arg HOMESCORE_VERSION=v9.0.3 --build-arg HOMESCORE_COMMIT=bad-health-fixture -t homescore-test:bad "$tmp"
 
 # Real historical revisions for the upgrade-compatibility test.
-for rev in 9ad38f1467ce2d27cd3c868e17730164678d41d0:real-legacy 0fde0a5c48c6593886f0b29624c7df63bff75927:real-pre-mail; do
+for rev in 9ad38f1467ce2d27cd3c868e17730164678d41d0:real-legacy 0fde0a5c48c6593886f0b29624c7df63bff75927:real-pre-mail 34ee10cc218ec949e3e3e54938f4b1f040d0a685:real-v032; do
   sha=${rev%%:*}
   tag=${rev##*:}
   mkdir "$tmp/$tag"

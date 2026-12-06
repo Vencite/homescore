@@ -35,7 +35,10 @@ Run the checks relevant to the change from the repository root:
 
 The Go suite includes the [API contract check](API.md). The frontend suite
 includes locale checks. For UI changes, exercise the affected flow in a
-local browser using synthetic data.
+local browser using synthetic data. After the frontend build, install the
+Playwright Chromium browser with `(cd frontend && npx playwright install chromium)`
+and run `bash ops/test-browser.sh`. The test starts its own server on loopback
+port 15340 and removes its disposable SQLite data on exit.
 
 For deployment changes, validate Compose and test in a separate project
 with private test volumes and a free loopback port. For a full local

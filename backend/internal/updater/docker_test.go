@@ -188,6 +188,7 @@ func TestComposeRealUpgrade(t *testing.T) {
 	}{
 		{"legacy 9ad38f1", "homescore-test:real-legacy", ""},
 		{"pre-mail 0fde0a5", "homescore-test:real-pre-mail", "en"},
+		{"stable v0.3.2", "homescore-test:real-v032", "en"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)

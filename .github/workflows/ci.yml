@@ -79,6 +79,13 @@ jobs:
           go test ./...
           go build ./...
 
+      - name: Run browser regressions
+        run: |
+          cd frontend
+          npx playwright install --with-deps chromium
+          cd ..
+          bash ops/test-browser.sh
+
       - name: Verify installer and host activation fixtures
         if: steps.deployment.outputs.run == 'true'
         run: |

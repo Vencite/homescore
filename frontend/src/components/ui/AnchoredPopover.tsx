@@ -20,7 +20,7 @@ export function AnchoredPopover({ trigger, label, iconOnly, triggerId, buttonCla
   return (
     <div className="popover-anchor">
       <button id={buttonId} type="button" className={buttonClassName ?? (iconOnly ? 'icon-button' : undefined)}
-        popoverTarget={id} aria-label={label} title={iconOnly ? label : undefined} onClick={(event) => {
+        popoverTarget={id} aria-label={label} onClick={(event) => {
           const box = event.currentTarget.getBoundingClientRect()
           if (align === 'start') {
             ref.current?.style.setProperty('--anchor-left', Math.min(box.left, Math.max(8, window.innerWidth - 296)) + 'px')

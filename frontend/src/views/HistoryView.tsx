@@ -92,7 +92,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
   )
   const content = (
     <div className="card">
-      <div className="toolbar">
+      <div className="toolbar search-toolbar">
         <input
           aria-label={t('history.search')}
           type="search"

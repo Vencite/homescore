@@ -48,8 +48,9 @@ thresholds aligned between CSS and their JavaScript media queries.
 
 ## Mobile interaction
 
-Keep one primary action per context. Use the quick-completion FAB where
-available and put infrequent actions in one overflow or the relevant sheet.
+Keep quick actions in the page header and infrequent actions in one overflow
+or the relevant sheet. The home search opens quick completion. Avoid repeating
+actions already available in the view or its dashboard cards.
 Give search room to expand next to one compact filter trigger. Use segments
 for peer modes and a select or menu for grouping, sorting, export and other
 secondary settings. Keep date navigation together and list rows to one
@@ -57,9 +58,9 @@ primary action plus a trailing action when needed.
 
 Maintain 44px touch targets, named icon-only controls, visible keyboard focus,
 readable text and usable long labels. Use Lucide for functional icons and MDI
-for user-selected room and category icons. Keep clearance for navigation,
-the FAB, toasts and safe areas. Let the viewport resize without losing modal
-drafts or hiding form actions. Respect reduced motion.
+for user-selected room and category icons. Keep clearance for toasts and safe
+areas. Let the viewport resize without losing modal drafts or hiding form
+actions. Respect reduced motion.
 
 Check synthetic Polish and English flows in a browser at narrow mobile,
 tablet and desktop widths. Include 320px, 390px, 768px, 1024px and 1440px,

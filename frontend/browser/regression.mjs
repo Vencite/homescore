@@ -7,7 +7,7 @@ import { chromium } from 'playwright'
 const baseURL = env.HOMESCORE_BROWSER_URL ?? 'http://127.0.0.1:15340'
 const account = { email: 'browser@example.test', password: 'fixture-password' }
 
-test('mobile forms and cross-device preferences', { timeout: 60000 }, async () => {
+test('mobile forms and cross-device preferences', { timeout: 120000 }, async () => {
   const browser = await chromium.launch()
   try {
     const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
@@ -32,8 +32,7 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
     await page.keyboard.press('Escape')
     await navigation.waitFor({ state: 'hidden' })
     assert(await menu.evaluate(node => node === document.activeElement))
-    await page.locator('.quick-launch').tap()
-    await page.getByRole('button', { name: 'Log completion', exact: true }).tap()
+    await page.locator('.search-launch').tap()
     const dialog = page.locator('dialog[open]')
     const search = dialog.locator('input[type=search]')
     await search.fill('Fixture')
@@ -82,7 +81,7 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
     await navigation.getByRole('link', { name: 'Expenses' }).click()
     await navigation.waitFor({ state: 'hidden' })
     await page.waitForURL('**/wydatki')
-    assert.equal(await page.locator('.quick-launch-fab').count(), 0)
+    assert.equal(await page.getByRole('button', { name: 'Add expense', exact: true }).count(), 1)
     await page.getByRole('button', { name: 'Add expense', exact: true }).click()
     const amount = dialog.locator('input[inputmode=decimal]').first()
     await amount.fill('24.50')
@@ -105,11 +104,86 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
     await page.goForward()
     await page.waitForURL('**/wydatki')
 
+    const member = await phone.request.post('/api/members', { headers, data: {
+      name: 'Member with a longer display name', email: 'member@example.test', password: 'fixture-password',
+    } })
+    assert(member.ok(), await member.text())
+    const { id: recipient } = await member.json()
+    const reminder = await phone.request.post('/api/reminders', { headers, data: {
+      recipient, kind: 'text', text: 'Fixture reminder with a long title so that the row wraps on a phone',
+      idempotency_key: 'browser-reminder',
+    } })
+    assert(reminder.ok(), await reminder.text())
+    const completion = await phone.request.post('/api/completions', { headers, data: {
+      name: 'Fixture completion with a longer title', points: 2, idempotency_key: 'browser-completion',
+    } })
+    assert(completion.ok(), await completion.text())
+    const guest = await browser.newPage({ baseURL, locale: 'pl-PL', viewport: { width: 320, height: 740 } })
+    await guest.goto('/')
+    await guest.getByRole('heading', { name: 'Zaloguj się' }).waitFor()
+    assert(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    await guest.close()
+
     for (const [locale, title, navigationName, period, location] of [
       ['en', 'Expenses', 'Main navigation', 'Expense month', 'Location'],
       ['pl', 'Wydatki', 'Główna nawigacja', 'Miesiąc wydatków', 'Lokalizacja'],
     ]) {
       assert((await phone.request.put('/api/profile/locale', { headers, data: { locale } })).ok())
+      await page.goto('/ustawienia')
+      await page.locator('.settings-links a').first().waitFor()
+      const settings = await page.locator('.settings-links a').evaluateAll(links => links.map(link => link.pathname))
+      const routes = new Set(['/', '/zadania', '/tydzien', '/statystyki', '/historia', '/przypomnienia', '/ustawienia',
+        '/ustawienia/bilans/punktacja', ...settings])
+      for (const [view, width] of [[page, 320], [desktopPage, 1440]]) {
+        await view.setViewportSize({ width, height: 900 })
+        for (const path of routes) {
+          await view.goto(path)
+          const main = view.getByRole('main')
+          await main.getByRole('heading', { level: 1 }).waitFor().catch(error => {
+            throw new Error(`${locale} ${width}px ${path}: ${view.url()}`, { cause: error })
+          })
+          await view.waitForLoadState('networkidle')
+          if (path === '/przypomnienia') {
+            await view.getByRole('button', { name: locale === 'pl' ? 'Wysłane' : 'Sent', exact: true }).click()
+            await view.getByText('Fixture reminder with a long title so that the row wraps on a phone').waitFor()
+            if (width === 320) {
+              const row = view.locator('.reminder-list .journal-row')
+              assert.equal(await row.getByRole('button').count(), 1)
+              const trigger = row.getByRole('button')
+              await trigger.click()
+              await row.getByRole('button', { name: locale === 'pl' ? 'Edytuj' : 'Edit', exact: true }).click()
+              const editor = view.locator('.reminder-list .inline-task-editor')
+              await editor.waitFor()
+              await editor.getByRole('button', { name: locale === 'pl' ? 'Anuluj' : 'Cancel', exact: true }).click()
+              await editor.waitFor({ state: 'hidden' })
+            }
+          }
+          if (path === '/statystyki' && width === 320) {
+            await view.getByRole('button', { name: locale === 'pl' ? 'Opcje statystyk' : 'Statistics options' }).click()
+            const compare = view.getByRole('button', { name: locale === 'pl'
+              ? 'Porównaj z poprzednim okresem' : 'Compare with the previous period' })
+            await compare.click()
+            await compare.waitFor({ state: 'hidden' })
+          }
+          const layout = await main.evaluate(node => {
+            const overlap = [...node.querySelectorAll('.toolbar, .page-actions, .period-range, .segments, .journal-row')].find(row => {
+              const bounds = [...row.children].map(element => element.getBoundingClientRect())
+                .filter(box => box.width && box.height)
+              return bounds.some((box, index) => bounds.slice(index + 1).some(other =>
+                Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1 &&
+                Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1))
+            })
+            return {
+              viewport: document.documentElement.clientWidth,
+              document: document.documentElement.scrollWidth,
+              fixedActions: [...node.querySelectorAll('button')].filter(button => window.getComputedStyle(button).position === 'fixed').length,
+              overlap: overlap?.className,
+            }
+          })
+          assert(layout.document <= layout.viewport && !layout.fixedActions && !layout.overlap,
+            `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
+        }
+      }
       for (const [view, width, height] of [
         [page, 320, 740], [page, 390, 844], [page, 667, 375],
         [desktopPage, 768, 900], [desktopPage, 1024, 900], [desktopPage, 1440, 900],
@@ -119,7 +193,7 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
         await view.getByRole('heading', { name: title, exact: true }).waitFor()
         const month = view.getByLabel(period, { exact: true })
         await month.waitFor()
-        const controls = await view.locator('.period-range > *, .expense-search > *').evaluateAll(nodes =>
+        const controls = await view.locator('.period-range > *, .search-toolbar > *').evaluateAll(nodes =>
           nodes.map(node => {
             const { left, right, top, bottom } = node.getBoundingClientRect()
             return { left, right, top, bottom }

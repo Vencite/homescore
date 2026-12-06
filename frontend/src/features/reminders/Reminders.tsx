@@ -3,9 +3,9 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { Bell, Check, MoreHorizontal, Pencil, Plus, Send } from 'lucide-react'
+import { Bell, Check, Plus, Send } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
-import { AnchoredPopover } from '../../components/ui/AnchoredPopover'
+import { OverflowMenu } from '../../components/ui/OverflowMenu'
 import { QueryState } from '../../components/ui/JournalRows'
 import { CompletionSheet } from '../completions/CompletionSheet'
 import { api, errorMessage } from '../../lib/api'
@@ -204,16 +204,20 @@ export function ReminderRows({ householdId, actor, items, compact = false, onOpe
                   {item.kind === 'text' ? <Check /> : <Plus />}
                 </button>
               )}
-              {!compact && pending && !received && <button id={'edit-reminder-' + item.id} className="icon-button" disabled={Boolean(edit)} type="button"
-                aria-label={t('common.edit') + ': ' + item.text} onClick={() => setEdit(item)}><Pencil /></button>}
               {!compact && pending && (
-                <AnchoredPopover label={t('catalog.moreFor', { name: item.text })} trigger={<MoreHorizontal />} iconOnly>
-                  {(close) => <button disabled={action.busy} onClick={() => {
-                    close()
-                    if (received) void transition(item, 'resolve', 'dismissed')
-                    else setCancel(item)
-                  }}>{t(received ? 'reminders.dismiss' : 'reminders.cancelRequest')}</button>}
-                </AnchoredPopover>
+                <OverflowMenu label={t('catalog.moreFor', { name: item.text })} triggerId={'edit-reminder-' + item.id}>
+                  {close => <>
+                    {!received && <button type="button" disabled={Boolean(edit)} onClick={() => {
+                      close()
+                      setEdit(item)
+                    }}>{t('common.edit')}</button>}
+                    <button type="button" disabled={action.busy} onClick={() => {
+                      close()
+                      if (received) void transition(item, 'resolve', 'dismissed')
+                      else setCancel(item)
+                    }}>{t(received ? 'reminders.dismiss' : 'reminders.cancelRequest')}</button>
+                  </>}
+                </OverflowMenu>
               )}
             </li>
           )

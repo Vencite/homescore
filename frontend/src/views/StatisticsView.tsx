@@ -167,8 +167,8 @@ function Statistics({ householdId, today }: { householdId: string; today: string
               aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal aria-hidden="true" />
               <span>{t('common.filters')}</span>{filterCount > 0 && <small aria-hidden="true">{filterCount}</small>}
             </button>
-            <OverflowMenu label={t('statistics.actions')}>{() =>
-              <button type="button" aria-pressed={compare} onClick={() => setCompare(!compare)}>{t('statistics.compare')}</button>
+            <OverflowMenu label={t('statistics.actions')}>{close =>
+              <button type="button" aria-pressed={compare} onClick={() => { setCompare(!compare); close() }}>{t('statistics.compare')}</button>
             }</OverflowMenu>
           </>}
         />

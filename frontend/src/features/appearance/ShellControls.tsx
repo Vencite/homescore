@@ -56,10 +56,10 @@ export function MobileNavigation({ navigate, ...props }: NavigationProps & { nav
   </>
 }
 
-export function QuickLauncher({ entries, floating, open }: { entries: (readonly [string, Action])[]; floating: boolean; open: (id: string) => void }) {
+export function QuickLauncher({ entries, secondary, open }: { entries: (readonly [string, Action])[]; secondary: boolean; open: (id: string) => void }) {
   const { t } = useTranslation()
   if (!entries.length) return null
-  const launcher = floating ? 'quick-launch quick-launch-fab primary-button' : 'quick-launch'
+  const launcher = secondary ? 'quick-launch quick-launch-secondary' : 'quick-launch'
   if (entries.length === 1) {
     const [id, { label, icon: Icon }] = entries[0]
     return <button type="button" className={launcher} aria-label={t(label)} onClick={() => open(id)}>

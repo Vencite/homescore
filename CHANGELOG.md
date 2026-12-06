@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.4.1
+
+This patch improves navigation and control layout on phones and desktops.
+
+### Changed
+
+- Show every module in the desktop sidebar and the mobile menu. Keep preferred modules first.
+- Put quick actions in the page header so they stay clear of list rows. Use home search to log a completion.
+- Simplify month selection, expense search actions and optional location details.
+
+### Fixed
+
+- Keep history search and filters together on narrow screens, and close the statistics menu after changing the comparison setting.
+- Group editing and cancellation in one menu on sent reminders.
+
+[Full comparison](https://github.com/Vencite/homescore/compare/v0.4.0...v0.4.1)
+
 ## v0.4.0
 
 HomeScore adds a household expense journal and lets each member customize their workspace across devices.

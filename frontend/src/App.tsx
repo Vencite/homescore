@@ -175,7 +175,9 @@ function App() {
   const context = activeRoute === 'settings' || !activeRoute.contextAction
     ? undefined : ordered<Action>(quickActions, [activeRoute.contextAction], role)[0]
   const preparation = new Map([...launcher, ...(context ? [context] : [])])
-  const pageLauncher = launcher.filter(([id]) => id !== context?.[0])
+  const homeActions = prefs.dashboard.widgets.includes('reminders') ? ['completion', 'reminder'] : ['completion']
+  const pageLauncher = launcher.filter(([id]) => id !== context?.[0] &&
+    (activePath !== destinations.home.path || !homeActions.includes(id)))
   const ActiveAction = actionId ? ordered<Action>(quickActions, [actionId], role)[0]?.[1].Component : undefined
   function openAction(id: string) {
     if (!actionId && canLeaveDraft()) setActionId(id)
@@ -325,7 +327,7 @@ function App() {
                     <Icon aria-hidden="true" />{t(label)}
                   </button>
               })()}
-              <QuickLauncher entries={pageLauncher} floating={!context} open={openAction} />
+              <QuickLauncher entries={pageLauncher} secondary={Boolean(context)} open={openAction} />
             </div>
           </header>
           {sessionError && !reconnecting && (

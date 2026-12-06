@@ -163,11 +163,6 @@
   --auth-width: 460px;
   --overlay-inset: var(--space-5);
   --sheet-toast-clearance: var(--space-20);
-  --fab-size: 56px;
-  --fab-offset: var(--space-4);
-  --fab-clearance: calc(var(--fab-offset) + var(--fab-size) + var(--space-4));
-  --toast-offset: calc(var(--fab-offset) + var(--space-1));
-  --fab-toast-offset: calc(var(--fab-offset) + var(--fab-size) + var(--space-2));
   color-scheme: light dark;
   font: var(--type-body)/var(--leading-body) var(--font-body);
   font-variant-numeric: tabular-nums;

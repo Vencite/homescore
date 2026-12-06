@@ -117,7 +117,7 @@ function Journal({ identity, currency, categories, owner }: {
         range={<input type="month" aria-label={t('expense.period')} min="1900-01" max={currency.today.slice(0, 7)} value={month}
           onChange={event => { if (/^\d{4}-\d{2}$/.test(event.target.value) && event.target.validity.valid) setMonth(event.target.value) }} />}
       />
-      <div className="toolbar expense-search">
+      <div className="toolbar search-toolbar">
         <input type="search" aria-label={t('expense.search')} placeholder={t('expense.search')} maxLength={160} value={search}
           onChange={event => setSearch(event.target.value)} />
         <button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}

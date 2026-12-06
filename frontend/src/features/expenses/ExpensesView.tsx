@@ -16,6 +16,7 @@ import { useToast } from '../../lib/toast'
 import { expenseKeys, formatMoney, refreshExpenses, useExpenseOptions, type Category, type Currency, type Expense, type Identity, type Summary } from './expenses'
 import { ExpenseSheet } from './ExpenseSheet'
 import { ExpenseSettings } from './ExpenseSettings'
+import { MapLink } from './ExpenseLocation'
 import { ExpenseCSV } from './ExpenseCSV'
 
 const defaults = { payer: '', participant: '', category: '' }
@@ -44,6 +45,9 @@ function Journal({ identity, currency, categories, owner }: {
   const [filters, setFilters] = useState(false)
   const [applied, setApplied] = useState(defaults)
   const [mode, setMode] = useState<'journal' | 'statistics'>('journal')
+  const [viewing, setViewing] = useState<Expense>()
+  const [exporting, setExporting] = useState(false)
+  const [exportLocation, setExportLocation] = useState(false)
   const [editing, setEditing] = useState<Expense>()
   const [removing, setRemoving] = useState<Expense>()
   const [settings, setSettings] = useState(false)
@@ -114,7 +118,7 @@ function Journal({ identity, currency, categories, owner }: {
           onChange={event => { if (/^\d{4}-\d{2}$/.test(event.target.value) && event.target.validity.valid) setMonth(event.target.value) }} />}
         actions={<OverflowMenu label={t('expense.actions')}>{close => <>
           <button type="button" onClick={() => { close(); setSettings(true) }}>{t('expense.settings')}</button>
-          <a className="nav-link" href={'/api/expenses/csv/export?' + query} download onClick={close}>{t('expense.csvExport')}</a>
+          <button type="button" onClick={() => { close(); setExportLocation(false); setExporting(true) }}>{t('expense.csvExport')}</button>
           <button type="button" onClick={() => { close(); setImporting(true) }}>{t('expense.csvImport')}</button>
         </>}</OverflowMenu>} />
       <div className="toolbar">
@@ -153,10 +157,11 @@ function Journal({ identity, currency, categories, owner }: {
                   <UserAvatar user={{ id: item.payer_id, name: memberName(item.payer_id), email: '' }} />
                   <div className="row-copy">
                     <h3 aria-label={label}>{item.title || shownAmount}</h3>
-                    <p>{[memberName(item.payer_id), item.category_id && categoryName(item.category_id), split && t('expense.split')].filter(Boolean).join(' · ')}</p>
+                    <p>{[memberName(item.payer_id), item.category_id && categoryName(item.category_id), split && t('expense.split'), item.location?.place_label || (item.location?.latitude !== undefined && t('expense.location'))].filter(Boolean).join(' · ')}</p>
                   </div>
                   {item.title && <strong className="points">{shownAmount}</strong>}
                   <OverflowMenu label={t('catalog.moreFor', { name: label })}>{close => <>
+                    <button onClick={() => { close(); setViewing(item) }}>{t('history.details')}</button>
                     <button onClick={() => { close(); setEditing(item) }}>{t('common.edit')}</button>
                     <button onClick={() => { close(); setError(''); setRemoving(item) }}>{t('expense.delete')}</button>
                   </>}</OverflowMenu>
@@ -179,6 +184,31 @@ function Journal({ identity, currency, categories, owner }: {
         </section>}
       </div>
     </div>
+    {viewing && <Dialog title={viewing.title || money(viewing.amount_minor)} onClose={() => setViewing(undefined)} compact>
+      <div className="sheet-body">
+        <p>{[displayDate(viewing.date), memberName(viewing.payer_id), viewing.category_id && categoryName(viewing.category_id)].filter(Boolean).join(' · ')}</p>
+        {viewing.title && <strong>{money(viewing.amount_minor)}</strong>}
+        {viewing.note && <p>{viewing.note}</p>}
+        <ul className="ranked-list">{viewing.allocations.map(item => <li className="journal-row" key={item.member_id}>
+          <span className="row-copy">{memberName(item.member_id)}</span><strong>{money(item.amount_minor)}</strong>
+        </li>)}</ul>
+        {viewing.location && <div className="stack">
+          <h3>{t('expense.location')}</h3>
+          {viewing.location.place_label && <p>{viewing.location.place_label}</p>}
+          {viewing.location.accuracy_m !== undefined && <p>{t('expense.locationAccuracy', { meters: viewing.location.accuracy_m })}</p>}
+          <MapLink location={viewing.location} />
+        </div>}
+      </div>
+    </Dialog>}
+    {exporting && <Dialog title={t('expense.csvExport')} onClose={() => setExporting(false)} compact>
+      <div className="sheet-body">
+        <label><input type="checkbox" checked={exportLocation} onChange={event => setExportLocation(event.target.checked)} />{t('expense.csvLocationInclude')}</label>
+        <p>{t('expense.csvLocationPrivacy')}</p>
+        <a className="maintenance-download" href={'/api/expenses/csv/export?' + query + (exportLocation ? '&includeLocation=true' : '')} download>
+          {t('expense.csvExport')}
+        </a>
+      </div>
+    </Dialog>}
     {editing && <ExpenseSheet identity={identity} entry={editing} onClose={() => setEditing(undefined)} />}
     {settings && <ExpenseSettings identity={identity} currency={currency} categories={categories} owner={owner} onClose={() => setSettings(false)} />}
     {importing && <ExpenseCSV identity={identity} currency={currency} categories={categories} onClose={() => setImporting(false)} />}

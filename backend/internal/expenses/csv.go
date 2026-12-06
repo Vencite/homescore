@@ -22,6 +22,8 @@ import (
 
 var csvHeader = []string{"expense_ref", "date", "title", "currency", "amount", "payer_ref", "payer_name", "category", "note", "allocation_member_ref", "allocation_member_name", "allocation_amount"}
 
+var csvLocationHeader = []string{"place_label", "latitude", "longitude", "accuracy_m", "captured_at"}
+
 const csvLimit = 2 << 20
 const rowLimit = 5000
 
@@ -78,19 +80,25 @@ func (s Service) exportCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	where, args := f.where()
-	rows, err := s.DB.QueryContext(r.Context(), `SELECT e.id,e.date,e.title,e.currency,e.amount_minor,e.payer_id,p.name,COALESCE(c.name,''),e.note,a.member_id,m.name,a.amount_minor
+	rows, err := s.DB.QueryContext(r.Context(), `SELECT e.id,e.date,e.title,e.currency,e.amount_minor,e.payer_id,p.name,COALESCE(c.name,''),e.note,a.member_id,m.name,a.amount_minor,e.location
  FROM expenses e JOIN expense_allocations a ON a.expense_id=e.id JOIN users p ON p.id=e.payer_id JOIN users m ON m.id=a.member_id
  LEFT JOIN expense_categories c ON c.id=e.category_id WHERE `+where+ordering+",a.member_id LIMIT ?", append(args, rowLimit+1)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	records := [][]string{csvHeader}
+	includeLocation := r.URL.Query().Get("includeLocation") == "true"
+	header := csvHeader
+	if includeLocation {
+		header = append(slices.Clone(csvHeader), csvLocationHeader...)
+	}
+	records := [][]string{header}
 	codes := money.Currencies()
 	for rows.Next() {
 		var rec [12]string
 		var amount, share int64
-		if err = rows.Scan(&rec[0], &rec[1], &rec[2], &rec[3], &amount, &rec[5], &rec[6], &rec[7], &rec[8], &rec[9], &rec[10], &share); err != nil {
+		var stored sql.NullString
+		if err = rows.Scan(&rec[0], &rec[1], &rec[2], &rec[3], &amount, &rec[5], &rec[6], &rec[7], &rec[8], &rec[9], &rec[10], &share, &stored); err != nil {
 			return nil, err
 		}
 		rec[4] = money.Decimal(amount, codes[rec[3]])
@@ -98,7 +106,17 @@ func (s Service) exportCSV(w http.ResponseWriter, r *http.Request) (any, error) 
 		for _, i := range []int{2, 6, 7, 8, 10} {
 			rec[i] = escape(rec[i])
 		}
-		records = append(records, rec[:])
+		row := rec[:]
+		if includeLocation {
+			var location *expenseLocation
+			if stored.Valid {
+				if err = json.Unmarshal([]byte(stored.String), &location); err != nil {
+					return nil, err
+				}
+			}
+			row = append(row, csvLocationFields(location)...)
+		}
+		records = append(records, row)
 		if len(records) > rowLimit+1 {
 			return nil, invalid("csv_limit")
 		}
@@ -118,9 +136,10 @@ type categoryMapping struct {
 	Name string `json:"name,omitempty"`
 }
 type csvGroup struct {
-	Line   int
-	Head   []string
-	Shares [][]string
+	Line     int
+	Head     []string
+	Shares   [][]string
+	Location []string
 }
 type csvProblem struct {
 	Row   int    `json:"row"`
@@ -178,7 +197,8 @@ func groupCSV(raw []byte) ([]csvGroup, int, error) {
 		reader.Comma = ';'
 	}
 	fields, err := reader.Read()
-	if err != nil || !slices.Equal(fields, csvHeader) {
+	withLocation := slices.Equal(fields, append(slices.Clone(csvHeader), csvLocationHeader...))
+	if err != nil || !slices.Equal(fields, csvHeader) && !withLocation {
 		return nil, 0, invalid("csv_file")
 	}
 	groups := []csvGroup{}
@@ -205,12 +225,16 @@ func groupCSV(raw []byte) ([]csvGroup, int, error) {
 		if !ok {
 			index = len(groups)
 			indexes[row[0]] = index
-			groups = append(groups, csvGroup{Line: line, Head: row[:9]})
+			group := csvGroup{Line: line, Head: row[:9]}
+			if withLocation {
+				group.Location = row[len(csvHeader):]
+			}
+			groups = append(groups, group)
 		}
-		if !slices.Equal(groups[index].Head, row[:9]) {
+		if !slices.Equal(groups[index].Head, row[:9]) || withLocation && !slices.Equal(groups[index].Location, row[len(csvHeader):]) {
 			return nil, count, invalid("csv_file")
 		}
-		groups[index].Shares = append(groups[index].Shares, row[9:])
+		groups[index].Shares = append(groups[index].Shares, row[9:len(csvHeader)])
 	}
 	if count == 0 {
 		return nil, 0, invalid("csv_file")
@@ -366,6 +390,11 @@ func (s Service) planCSV(ctx context.Context, tx *sql.Tx, groups []csvGroup, cou
 			issue("expense", "")
 			continue
 		}
+		next.Location, err = csvLocation(group.Location)
+		if err != nil {
+			issue("location", "")
+			continue
+		}
 		var existing sql.NullString
 		err = tx.QueryRowContext(ctx, "SELECT expense_id FROM expense_csv_refs WHERE household=? AND ref=?", household, h[0]).Scan(&existing)
 		if err == nil {
@@ -374,7 +403,7 @@ func (s Service) planCSV(ctx context.Context, tx *sql.Tx, groups []csvGroup, cou
 				if err != nil {
 					return report, nil, err
 				}
-				if sameExpense(next, old) {
+				if sameExpense(next, old) && (group.Location == nil || asLocationColumn(next.Location) == asLocationColumn(old.Location)) {
 					report.Duplicates++
 					continue
 				}

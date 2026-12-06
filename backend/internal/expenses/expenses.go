@@ -50,34 +50,36 @@ type allocation struct {
 }
 
 type expense struct {
-	ID       string       `json:"id"`
-	Title    string       `json:"title"`
-	Amount   int64        `json:"amount_minor"`
-	Currency string       `json:"currency"`
-	Date     string       `json:"date"`
-	Payer    string       `json:"payer_id"`
-	Category string       `json:"category_id"`
-	Note     string       `json:"note"`
-	Creator  string       `json:"created_by"`
-	Editor   string       `json:"updated_by"`
-	Created  string       `json:"created"`
-	Updated  string       `json:"updated"`
-	Revision int64        `json:"revision"`
-	Shares   []allocation `json:"allocations"`
+	ID       string           `json:"id"`
+	Title    string           `json:"title"`
+	Amount   int64            `json:"amount_minor"`
+	Currency string           `json:"currency"`
+	Date     string           `json:"date"`
+	Payer    string           `json:"payer_id"`
+	Category string           `json:"category_id"`
+	Note     string           `json:"note"`
+	Creator  string           `json:"created_by"`
+	Editor   string           `json:"updated_by"`
+	Created  string           `json:"created"`
+	Updated  string           `json:"updated"`
+	Revision int64            `json:"revision"`
+	Shares   []allocation     `json:"allocations"`
+	Location *expenseLocation `json:"location,omitempty"`
 }
 
 type input struct {
-	Title    *string       `json:"title,omitempty"`
-	Amount   *int64        `json:"amount_minor,omitempty"`
-	Currency *string       `json:"currency,omitempty"`
-	Date     *string       `json:"date,omitempty"`
-	Payer    *string       `json:"payer_id,omitempty"`
-	Category *string       `json:"category_id,omitempty"`
-	Note     *string       `json:"note,omitempty"`
-	Shares   *[]allocation `json:"allocations,omitempty"`
-	Equal    *[]string     `json:"equal_members,omitempty"`
-	Revision int64         `json:"revision,omitempty"`
-	Key      string        `json:"idempotency_key,omitempty"`
+	Title    *string         `json:"title,omitempty"`
+	Amount   *int64          `json:"amount_minor,omitempty"`
+	Currency *string         `json:"currency,omitempty"`
+	Date     *string         `json:"date,omitempty"`
+	Payer    *string         `json:"payer_id,omitempty"`
+	Category *string         `json:"category_id,omitempty"`
+	Note     *string         `json:"note,omitempty"`
+	Shares   *[]allocation   `json:"allocations,omitempty"`
+	Equal    *[]string       `json:"equal_members,omitempty"`
+	Revision int64           `json:"revision,omitempty"`
+	Key      string          `json:"idempotency_key,omitempty"`
+	Location json.RawMessage `json:"location,omitempty"`
 }
 
 type reader interface {
@@ -87,7 +89,7 @@ type reader interface {
 
 const expenseJSON = `json_object('id',e.id,'title',e.title,'amount_minor',e.amount_minor,'currency',e.currency,'date',e.date,'payer_id',e.payer_id,
  'category_id',COALESCE(e.category_id,''),'note',e.note,'created_by',e.created_by,'updated_by',e.updated_by,'created',e.created,'updated',e.updated,
- 'revision',e.revision,'allocations',(SELECT json_group_array(json_object('member_id',member_id,'amount_minor',amount_minor) ORDER BY member_id)
+ 'revision',e.revision,'location',json(e.location),'allocations',(SELECT json_group_array(json_object('member_id',member_id,'amount_minor',amount_minor) ORDER BY member_id)
  FROM expense_allocations WHERE expense_id=e.id))`
 
 func readExpense(ctx context.Context, db reader, id string) (expense, error) {
@@ -149,6 +151,13 @@ func apply(in input, old expense, currency, actor, today string) (expense, error
 	next.Payer = value(in.Payer, next.Payer)
 	next.Category = value(in.Category, next.Category)
 	next.Note = value(in.Note, next.Note)
+	if in.Location != nil {
+		var err error
+		next.Location, err = normalizeLocation(in.Location)
+		if err != nil {
+			return next, err
+		}
+	}
 	if len([]rune(next.Title)) > 160 || len([]rune(next.Note)) > 2000 {
 		return next, invalid("text")
 	}
@@ -256,16 +265,22 @@ func writeExpense(ctx context.Context, tx *sql.Tx, next, old expense, actor stri
 	now := time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")
 	if old.ID == "" {
 		next.ID = rand.Text()
-		_, err := tx.ExecContext(ctx, `INSERT INTO expenses(id,household,title,amount_minor,currency,date,payer_id,category_id,note,created_by,updated_by,created,updated)
-  VALUES(?,?,?,?,?,?,?,NULLIF(?,''),?,?,?,?,?)`, next.ID, household, next.Title, next.Amount, next.Currency, next.Date, next.Payer, next.Category, next.Note, actor, actor, now, now)
+		_, err := tx.ExecContext(ctx, `INSERT INTO expenses(id,household,title,amount_minor,currency,date,payer_id,category_id,note,created_by,updated_by,created,updated,location)
+  VALUES(?,?,?,?,?,?,?,NULLIF(?,''),?,?,?,?,?,?)`, next.ID, household, next.Title, next.Amount, next.Currency, next.Date, next.Payer, next.Category, next.Note, actor, actor, now, now, asLocationColumn(next.Location))
 		if err != nil {
 			return next, err
 		}
 	} else {
-		_, err := tx.ExecContext(ctx, `UPDATE expenses SET title=?,amount_minor=?,date=?,payer_id=?,category_id=NULLIF(?,''),note=?,updated_by=?,updated=?,revision=revision+1 WHERE id=? AND household=?`,
-			next.Title, next.Amount, next.Date, next.Payer, next.Category, next.Note, actor, now, next.ID, household)
+		_, err := tx.ExecContext(ctx, `UPDATE expenses SET title=?,amount_minor=?,date=?,payer_id=?,category_id=NULLIF(?,''),note=?,updated_by=?,updated=?,location=?,revision=revision+1 WHERE id=? AND household=?`,
+			next.Title, next.Amount, next.Date, next.Payer, next.Category, next.Note, actor, now, asLocationColumn(next.Location), next.ID, household)
 		if err != nil {
 			return next, err
+		}
+		if asLocationColumn(old.Location) != asLocationColumn(next.Location) {
+			// Replace historical replay metadata when a member removes or edits location.
+			if _, err = tx.ExecContext(ctx, `UPDATE expense_requests SET response=json_remove(response,'$.location') WHERE expense_id=?`, next.ID); err != nil {
+				return next, err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "DELETE FROM expense_allocations WHERE expense_id=?", next.ID); err != nil {
 			return next, err
@@ -297,6 +312,13 @@ func (s Service) save(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	normalized(&in)
+	if in.Location != nil {
+		location, err := normalizeLocation(in.Location)
+		if err != nil {
+			return nil, err
+		}
+		in.Location, _ = json.Marshal(location)
+	}
 	ctx, actor := r.Context(), auth.Current(r).ID
 	id := r.PathValue("id")
 	if id == "" && (!web.Text(in.Key, 128) || in.Revision != 0) || id != "" && (in.Revision < 1 || in.Key != "") {

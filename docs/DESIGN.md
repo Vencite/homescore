@@ -118,3 +118,12 @@ footer. Keep the date, payer, category, note and split in optional details,
 with a compact summary outside the disclosure. For entries without a title,
 display the amount once as the row title and include the actual date in its
 accessible name. Keep paid and allocated amounts labelled separately.
+
+
+Keep location inside optional expense details and never wait for it when
+saving. The app can attempt a one-shot location on a new current-day,
+self-paid expense when account/device capture is enabled and the browser
+reports permission granted. Apple WebKit uses manual capture because the
+reported permission state can diverge from native prompting behavior.
+Expose consent under Expense settings, allow removal from a draft or
+existing expense, and open external maps only on explicit action.

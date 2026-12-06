@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '../../components/ui/Dialog'
 import { api, errorMessage, getApiUser } from '../../lib/api'
+import { ExpenseLocationSettings } from './ExpenseLocation'
 import { refreshExpenses, type Category, type Currency, type Identity } from './expenses'
 
 export function ExpenseSettings({ identity, currency, categories, owner, onClose }: {
@@ -64,6 +65,7 @@ export function ExpenseSettings({ identity, currency, categories, owner, onClose
         <button type="button" disabled={pending} onClick={() => { setCategory(item); setName(item.name) }}>{t('common.edit')}</button>
         {item.active && <button type="button" disabled={pending} onClick={() => setArchiving(item)}>{t('catalog.archive')}</button>}
       </li>)}</ul>
+      <ExpenseLocationSettings identity={identity} />
       {error && <p role="alert" className="form-error">{error}</p>}
     </div>
     {archiving && <Dialog title={t('expense.archiveCategory', { name: archiving.name })} onClose={() => setArchiving(undefined)} pending={pending} swipe={false}

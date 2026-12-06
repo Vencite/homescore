@@ -6,6 +6,8 @@ import { QueryState } from '../../components/ui/JournalRows'
 import { api, errorMessage, getApiUser } from '../../lib/api'
 import { displayDate } from '../../lib/calendar'
 import { useToast } from '../../lib/toast'
+import { ExpenseLocationFields } from './ExpenseLocation'
+import { useExpenseLocation } from './location'
 import { equalShares, formatMoney, minorDecimal, parseMinor, refreshExpenses, useExpenseOptions, type Category, type Currency, type Expense, type ExpenseInput, type Identity } from './expenses'
 
 type Props = { identity: Identity; entry?: Expense; onClose: () => void }
@@ -31,6 +33,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
   const initialCustom = Object.fromEntries((entry?.allocations ?? []).map(item => [item.member_id, minorDecimal(item.amount_minor, digits)]))
   const initialMode = entry && (entry.allocations.length !== 1 || entry.allocations[0].member_id !== defaultPayer) ? 'custom' : 'payer'
   const [amount, setAmount] = useState(initialAmount)
+  const location = useExpenseLocation(identity, entry?.location ?? null, !entry)
   const [title, setTitle] = useState(entry?.title ?? '')
   const [payer, setPayer] = useState(defaultPayer)
   const [date, setDate] = useState(defaultDate)
@@ -57,7 +60,8 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
     (mode !== 'equal' || participants.length > 0) && (mode !== 'custom' || validCustom && remaining === 0)
   const dirty = amount !== initialAmount || title !== (entry?.title ?? '') || payer !== defaultPayer || date !== defaultDate ||
     category !== (entry?.category_id ?? '') || note !== (entry?.note ?? '') || mode !== initialMode ||
-    mode === 'custom' && JSON.stringify(custom) !== JSON.stringify(initialCustom)
+    mode === 'custom' && JSON.stringify(custom) !== JSON.stringify(initialCustom) ||
+    Boolean(entry && JSON.stringify(location.location) !== JSON.stringify(entry.location ?? null)) || Boolean(location.location?.place_label && !entry)
   const money = (value: number) => formatMoney(value, currency)
   const splitMembers = currency.members.filter(member => member.active || Object.hasOwn(initialCustom, member.id))
   const summary = [
@@ -69,8 +73,12 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid || minor === null || lock.current || getApiUser() !== identity.actor) return
+    const place = location.location
+    const locationInput = place?.latitude !== undefined || place?.place_label?.trim() ? place : null
+    location.cancel()
     const input: ExpenseInput = {
       amount_minor: minor, currency: currency.currency, date: effectiveDate, payer_id: payer, title: title.trim(), category_id: category, note: note.trim(),
+      ...(entry?.location || locationInput ? { location: locationInput } : {}),
       ...(mode === 'equal' ? { equal_members: [...participants].sort() } :
         { allocations: mode === 'custom' ? customShares : [{ member_id: payer, amount_minor: minor }] }),
     }
@@ -106,13 +114,17 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
       </label>
       {amount && !minor && <p className="field-error">{t('errors.expense_amount')}</p>}
       <p>{summary}</p>
+      {location.location?.latitude !== undefined && <div className="toolbar">
+        <span>{t('expense.locationAdded')}</span>
+        <button type="button" className="link" onClick={location.remove}>{t('expense.locationRemove')}</button>
+      </div>}
       <details open={entry ? true : undefined}>
         <summary>{t('expense.optionalDetails')}</summary>
         <div className="stack">
           <label>{t('expense.title')}<input maxLength={160} value={title} onChange={event => setTitle(event.target.value)} /></label>
           <div className="field-pair">
-            <label>{t('expense.date')}<input type="date" max={currency.today} value={date} onChange={event => setDate(event.target.value)} /></label>
-            <label>{t('expense.payer')}<select value={payer} onChange={event => setPayer(event.target.value)}>
+            <label>{t('expense.date')}<input type="date" max={currency.today} value={date} onChange={event => { if (date !== event.target.value) location.changeContext(); setDate(event.target.value) }} /></label>
+            <label>{t('expense.payer')}<select value={payer} onChange={event => { if (payer !== event.target.value) location.changeContext(); setPayer(event.target.value) }}>
               {currency.members.filter(member => member.active || member.id === defaultPayer).map(member =>
                 <option key={member.id} value={member.id}>{member.name}</option>)}
             </select></label>
@@ -123,6 +135,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
               <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
           <label>{t('common.note')}<textarea maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></label>
+          <ExpenseLocationFields controls={location} historical={date !== currency.today || payer !== identity.actor || Boolean(entry)} />
           <details>
             <summary>{t('expense.split')} · {mode === 'payer' ? t('expense.allFor', { name: memberName(payer) }) : t(mode === 'equal' ? 'expense.equal' : 'expense.custom')}</summary>
             <div className="stack">

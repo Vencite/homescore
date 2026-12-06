@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
+import type { ExpenseLocation } from './location'
 import { formattingLocale } from '../../locales/language'
 
 export type Identity = { household: string; actor: string }
@@ -11,7 +12,7 @@ export type Currency = {
 export type Allocation = { member_id: string; amount_minor: number }
 export type Expense = {
   id: string; title: string; amount_minor: number; currency: string; date: string; payer_id: string
-  category_id: string; note: string; allocations: Allocation[]; revision: number
+  category_id: string; note: string; allocations: Allocation[]; revision: number; location?: ExpenseLocation | null
 }
 export type Summary = {
   total_minor: number; previous_total_minor: number | null; previous_month: string
@@ -20,7 +21,7 @@ export type Summary = {
 }
 export type ExpenseInput = {
   amount_minor: number; currency: string; date: string; payer_id: string; title: string; category_id: string; note: string
-  allocations?: Allocation[]; equal_members?: string[]
+  allocations?: Allocation[]; equal_members?: string[]; location?: ExpenseLocation | null
 }
 export const expenseKeys = ({ household, actor }: Identity) => ['expenses', household, actor] as const
 

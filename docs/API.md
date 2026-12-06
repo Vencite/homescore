@@ -19,7 +19,7 @@ Use the instance address, such as `https://homescore.example.test`, with the `/a
 | `goals:write` | Set weekly goals |
 | `reminders:read` | Read reminders where the token actor is a participant |
 | `reminders:write` | Send and manage reminders as the token actor |
-| `expenses:read` | Read shared expense records, categories and export CSV |
+| `expenses:read` | Read shared expense records, including attached locations and categories, and export CSV |
 | `expenses:write` | Edit shared expense records and categories, and preview or import CSV. Requires `expenses:read` |
 | Session only | Tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
 
@@ -546,7 +546,7 @@ even if the journal is emptied.
 | `POST /api/expense-categories` | Member. `{"name":"Groceries"}` | Expense category |
 | `PATCH /api/expense-categories/{id}` | Member. New `name` | Renamed category |
 | `DELETE /api/expense-categories/{id}` | Member | `null`. Archives the category and retains historical references |
-| `GET /api/expenses/csv/export` | Member. Same filters as the journal without pagination | UTF-8 allocation CSV |
+| `GET /api/expenses/csv/export` | Member. Same filters as the journal without pagination. Optional `includeLocation=true` | UTF-8 allocation CSV. Location columns excluded by default |
 | `GET /api/expenses/csv/template` | Member | UTF-8 sample for the active currency and actor |
 | `POST /api/expenses/csv/preview` | Member. Multipart `file` and optional JSON-string `mapping` field | Ready/duplicate counts, issues, total and a confirmation when valid |
 | `POST /api/expenses/csv/import` | Member. Same file and mapping plus reviewed `confirmation` | `{created,duplicates}`. Atomic on failure. Confirmation belongs to the actor and exact resolved review |
@@ -586,3 +586,23 @@ apostrophe is exported with a protective apostrophe, and import reverses
 that convention. Expense references persist across retries and deletion.
 Identical live entries are skipped; conflicting or deleted references are
 rejected. For intentional duplicates assign a new reference.
+
+
+### Optional expense location
+
+The same expense scopes cover location. It is included in expense detail
+and list responses but excluded from summary, the generic session, and
+default CSV export. A `location` object accepts `place_label` (up to 160
+characters) and optional paired finite `latitude` and `longitude` within
+±90 and ±180. Coordinates require `captured_at` (RFC 3339) and can include
+approximate `accuracy_m` (0–10,000,000 meters). The server rounds coordinates
+to four decimal places and accuracy to whole meters. This is a device
+observation, not proof of purchase. A place name alone is valid. Omission
+preserves the attachment and explicit `null` clears it. Editing or removing
+location also removes the old location from the creation retry response.
+
+Opt-in CSV export appends `place_label,latitude,longitude,accuracy_m,captured_at`
+to the v1 header. Either header can be imported. When present, repeat
+these fields on each allocation row. Imports without these columns skip
+identical existing expenses without changing their attachments. Review
+and commit coordinates only when intentionally sharing the CSV.

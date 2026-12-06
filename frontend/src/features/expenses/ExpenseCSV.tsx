@@ -56,6 +56,7 @@ export function ExpenseCSV({ identity, currency, categories, onClose }: {
         onClick={() => void run(true)}>{t('expense.csvImport')}</button>
     </>}>
     <div className="sheet-body">
+      <p>{t('expense.csvLocationPrivacy')}</p>
       <a className="maintenance-download" href="/api/expenses/csv/template" download>{t('expense.csvTemplate')}</a>
       <label>{t('expense.csvFile')}<input type="file" accept=".csv,text/csv" disabled={pending} onChange={event => {
         setFile(event.target.files?.[0]); setReport(undefined); setReviewed(false); setMembers({}); setMapping({})

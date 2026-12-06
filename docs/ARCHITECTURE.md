@@ -148,3 +148,11 @@ Paid totals and allocated totals each sum to the household total, with
 allocation independent of payer. Archived references remain in history.
 Expenses stay outside task scoring and catalogue deletion and are included
 in the SQLite backup. See the [expense API](API.md#household-expenses).
+
+
+An optional expense attachment stores a user-entered place and a rounded
+device observation with optional accuracy. It shares the expense revision,
+authorization, backup and deletion lifecycle. A pending browser location
+request is draft-only and does not participate in saving, follow-up updates,
+or CSV review. Consent is a device preference keyed by household and
+account. Coordinates are kept out of browser storage and request URLs.

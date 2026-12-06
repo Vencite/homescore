@@ -237,3 +237,50 @@ func TestExpenseAuthorizationAndDeletedRetry(t *testing.T) {
 	expect("POST", path, `{"amount_minor":1,"idempotency_key":"scoped"}`, write, "", 200)
 	expect("POST", path, payload, "", "other-actor", 412)
 }
+
+func TestExpenseLocationLifecycleAndCSV(t *testing.T) {
+	_, server, owner, call := expenseFixture(t)
+	const path = "/api/expenses"
+	const location = `{"place_label":"=Market","latitude":52.229712,"longitude":21.012234,"accuracy_m":32.5,"captured_at":"2026-01-01T10:00:00+01:00"}`
+	payload := `{"amount_minor":4200,"idempotency_key":"position","location":` + location + `}`
+	response := call(owner, "POST", path, payload, 200)
+	id := idOf(t, response)
+	checkJSON(t, response, `"latitude":52.2297`, `"longitude":21.0122`, `"accuracy_m":33`, `"captured_at":"2026-01-01T09:00:00Z"`)
+	for _, bad := range []string{
+		`{"latitude":1}`, `{"latitude":91,"longitude":30,"captured_at":"2026-01-01T10:00:00Z"}`,
+		`{"latitude":1,"longitude":2,"accuracy_m":-1,"captured_at":"2026-01-01T10:00:00Z"}`,
+		`{"latitude":1,"longitude":2,"captured_at":"invalid"}`, `{"provider":"other"}`,
+	} {
+		call(owner, "POST", path, `{"amount_minor":1,"idempotency_key":"invalid-loc","location":`+bad+`}`, 400)
+	}
+	checkJSON(t, call(owner, "PATCH", path+"/"+id, `{"revision":1,"note":"retains position"}`, 200), `"latitude":52.2297`)
+	normal := call(owner, "GET", path+"/csv/export", "", 200)
+	if strings.Contains(normal, "latitude") || strings.Contains(normal, "Market") {
+		t.Fatal("default CSV exposed location")
+	}
+	preview := expenseCSV(t, owner, server.URL, []byte(normal), "preview", "", "", 200)
+	checkJSON(t, preview, `"duplicates":1`)
+	explicit := call(owner, "GET", path+"/csv/export?includeLocation=true", "", 200)
+	checkJSON(t, explicit, "place_label,latitude,longitude", "'=Market,52.2297,21.0122")
+	rows, err := csv.NewReader(strings.NewReader(explicit)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows[1][0] = "new-location"
+	var b bytes.Buffer
+	writer := csv.NewWriter(&b)
+	if err = writer.WriteAll(rows); err != nil {
+		t.Fatal(err)
+	}
+	preview = expenseCSV(t, owner, server.URL, b.Bytes(), "preview", "", "", 200)
+	checkJSON(t, expenseCSV(t, owner, server.URL, b.Bytes(), "import", confirmation(t, preview), "", 200), `"created":1`)
+	checkJSON(t, call(owner, "GET", path, "", 200), `"place_label":"=Market"`, `"latitude":52.2297`)
+	call(owner, "PATCH", path+"/"+id, `{"revision":2,"location":null}`, 200)
+	for _, result := range []string{call(owner, "GET", path+"/"+id, "", 200), call(owner, "POST", path, payload, 200)} {
+		if strings.Contains(result, "latitude") {
+			t.Fatal("removed location leaked through API")
+		}
+	}
+	place := call(owner, "POST", path, `{"amount_minor":1,"idempotency_key":"place","location":{"place_label":"  Shop  "}}`, 200)
+	checkJSON(t, place, `"location":{"place_label":"Shop"}`)
+}

@@ -306,6 +306,7 @@ paths:
       - {name: participant, in: query, schema: {type: string}}
       - {name: category, in: query, schema: {type: string}}
       - {name: q, in: query, schema: {type: string}}
+      - {name: includeLocation, in: query, schema: {type: boolean, default: false}}
       responses:
         '200':
           description: Success
@@ -2297,6 +2298,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        location: {$ref: '#/components/schemas/ExpenseLocation'}
         title: {type: string, maxLength: 160}
         amount_minor: {$ref: '#/components/schemas/ExpenseAmount'}
         currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
@@ -2325,6 +2327,7 @@ components:
       type: object
       required: [id, title, amount_minor, currency, date, payer_id, category_id, note, allocations, created_by, updated_by, created, updated, revision]
       properties:
+        location: {$ref: '#/components/schemas/ExpenseLocation'}
         id: {type: string}
         title: {type: string}
         amount_minor: {$ref: '#/components/schemas/ExpenseAmount'}
@@ -2339,6 +2342,17 @@ components:
         created: {type: string, format: date-time}
         updated: {type: string, format: date-time}
         revision: {type: integer, format: int64, minimum: 1}
+    ExpenseLocation:
+      type: object
+      nullable: true
+      additionalProperties: false
+      description: Optional shared expense attachment. Coordinates require both fields and a capture timestamp. Accuracy applies only to coordinates. Null clears an attachment on update.
+      properties:
+        place_label: {type: string, maxLength: 160}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+        accuracy_m: {type: number, minimum: 0, maximum: 10000000}
+        captured_at: {type: string, format: date-time}
     ExpensePage:
       type: object
       required: [items, next]

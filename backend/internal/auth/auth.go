@@ -79,6 +79,8 @@ func (s *Service) Register(mux web.Router) {
 	mux.Handle("PATCH /api/members/{id}/profile", s.Require(s.profile))
 	mux.Handle("PUT /api/household/preferences", s.Require(s.preferences))
 	mux.Handle("PUT /api/profile/locale", s.Require(sessionOnly(s.profileLocale)))
+	mux.Handle("GET /api/profile/ui-preferences", s.Require(sessionOnly(s.uiPreferences)))
+	mux.Handle("PUT /api/profile/ui-preferences", s.Require(sessionOnly(s.uiPreferences)))
 	mux.Handle("PATCH /api/profile", s.Require(s.profile))
 	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.avatar)
 }

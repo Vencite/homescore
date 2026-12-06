@@ -28,16 +28,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
+    const root = document.documentElement
+    function measure() {
+      if (host.parentElement === document.body) root.style.setProperty('--page-toast-height', host.offsetHeight + 'px')
+    }
     function place() {
       const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog:modal')
       const target = dialogs[dialogs.length - 1] ?? document.body
-      if (host.parentElement !== target) target.append(host)
+      if (host.parentElement !== target) {
+        target.append(host)
+        measure()
+      }
     }
     const observer = new MutationObserver(place)
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    const resize = new ResizeObserver(measure)
     place()
+    resize.observe(host)
     return () => {
       observer.disconnect()
+      resize.disconnect()
+      root.style.removeProperty('--page-toast-height')
       host.remove()
     }
   }, [host])

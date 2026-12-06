@@ -10,7 +10,7 @@ import { MailSettings } from './MailSettings'
 import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
-import { KeyRound, DoorOpen, Users, SlidersHorizontal, ListChecks, Tag, Mail, Languages, ChevronRight, ChartNoAxesCombined } from 'lucide-react'
+import { KeyRound, DoorOpen, Users, SlidersHorizontal, PanelsTopLeft, Tag, Mail, Languages, ChevronRight, ChartNoAxesCombined } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
@@ -19,6 +19,7 @@ import { HouseholdPreferences } from './HouseholdPreferences'
 import { Dialog } from '../../components/ui/Dialog'
 import { MemberAccess } from './MemberAccess'
 import { Workload } from './Workload'
+import { appearancePath, destinations } from '../appearance/modules'
 import { AccountFields } from '../auth/AccountFields'
 
 export function SettingsTiles({
@@ -69,6 +70,10 @@ export function SettingsTiles({
   }
   const groups = [
     {
+      id: 'personal', name: t('appearance.personal'),
+      rows: [{ label: 'appearance.title', icon: PanelsTopLeft, path: appearancePath }],
+    },
+    {
       id: 'household',
       name: t('settings.household'),
       rows: [
@@ -81,7 +86,7 @@ export function SettingsTiles({
       id: 'catalog',
       name: t('settings.catalog'),
       rows: [
-        { label: 'common.tasks', icon: ListChecks, path: '/zadania' },
+        destinations.tasks,
         { label: 'workload.title', icon: ChartNoAxesCombined, path: '/ustawienia/bilans' },
         { label: 'common.rooms', icon: DoorOpen, path: '/ustawienia/pomieszczenia' },
         { label: 'common.categories', icon: Tag, path: '/ustawienia/kategorie' },

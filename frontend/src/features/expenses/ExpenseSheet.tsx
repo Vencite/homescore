@@ -5,6 +5,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { QueryState } from '../../components/ui/JournalRows'
 import { api, errorMessage, getApiUser } from '../../lib/api'
 import { displayDate } from '../../lib/calendar'
+import type { SessionState } from '../../lib/homescore'
 import { useToast } from '../../lib/toast'
 import { ExpenseLocationFields } from './ExpenseLocation'
 import { useExpenseLocation } from './location'
@@ -19,6 +20,11 @@ export function ExpenseSheet(props: Props) {
     <div className="sheet-body"><QueryState failed={currency.isError} retry={currency.refetch} /></div>
   </Dialog>
   return <ExpenseForm {...props} currency={currency.data} categories={categories.data ?? []} />
+}
+
+export function ExpenseOptionsPrefetch({ session }: { session: SessionState }) {
+  useExpenseOptions({ household: session.household.id, actor: session.user.id })
+  return null
 }
 
 function ExpenseForm({ identity, entry, onClose, currency, categories }: Props & { currency: Currency; categories: Category[] }) {

@@ -25,9 +25,13 @@ export type ExpenseInput = {
 }
 export const expenseKeys = ({ household, actor }: Identity) => ['expenses', household, actor] as const
 
+export function useExpenseCurrency(identity: Identity) {
+  return useQuery({ queryKey: [...expenseKeys(identity), 'currency'], queryFn: () => api<Currency>('/expenses/currency', 'GET', undefined, identity.actor) })
+}
+
 export function useExpenseOptions(identity: Identity) {
   const key = expenseKeys(identity)
-  const currency = useQuery({ queryKey: [...key, 'currency'], queryFn: () => api<Currency>('/expenses/currency', 'GET', undefined, identity.actor) })
+  const currency = useExpenseCurrency(identity)
   const categories = useQuery({ queryKey: [...key, 'categories'], queryFn: () => api<Category[]>('/expense-categories', 'GET', undefined, identity.actor) })
   return { currency, categories }
 }

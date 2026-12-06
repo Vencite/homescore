@@ -1,0 +1,24 @@
+{
+  "destinations": ["home", "tasks", "week", "expenses", "statistics", "history", "reminders"],
+  "actions": ["completion", "expense", "reminder"],
+  "widgets": ["weekly", "reminders", "suggestions", "activity", "expenses"],
+  "mobileMin": 3,
+  "mobileMax": 5,
+  "defaults": {
+    "version": 1,
+    "revision": 0,
+    "mobile": {
+      "navigation": ["home", "tasks", "week", "statistics", "history"],
+      "showLabels": true,
+      "quickActions": ["completion", "expense"],
+      "startRoute": "home"
+    },
+    "desktop": {
+      "navigation": ["home", "tasks", "week", "expenses", "statistics", "history", "reminders"],
+      "showLabels": true,
+      "quickActions": ["completion", "expense"],
+      "startRoute": "home"
+    },
+    "dashboard": {"widgets": ["weekly", "reminders", "suggestions", "activity"]}
+  }
+}

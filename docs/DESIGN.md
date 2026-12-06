@@ -127,3 +127,18 @@ reports permission granted. Apple WebKit uses manual capture because the
 reported permission state can diverge from native prompting behavior.
 Expose consent under Expense settings, allow removal from a draft or
 existing expense, and open external maps only on explicit action.
+
+## Personal layout
+
+Register destinations, quick actions and dashboard cards in the appearance
+module registry. Keep stable preference IDs and mirror the backend manifest.
+Pin three to five destinations on mobile and keep All modules and the profile
+reachable on both layouts. Hidden labels keep accessible names and active
+indicators. Zero quick actions removes the launcher, one opens its form
+directly, and several use the shared anchored menu. Contextual create buttons
+stay available.
+
+Dashboard cards own their queries and mount only when enabled. Keep the
+greeting and search independent of the card layout. Preview settings locally
+until Save and require review when another device saves first. The sidebar rail
+follows the desktop label setting. Old unscoped sidebar storage is ignored.

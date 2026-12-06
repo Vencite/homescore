@@ -606,3 +606,23 @@ to the v1 header. Either header can be imported. When present, repeat
 these fields on each allocation row. Imports without these columns skip
 identical existing expenses without changing their attachments. Review
 and commit coordinates only when intentionally sharing the CSV.
+
+## Personal appearance
+
+| Request | Access and input | Result |
+| --- | --- | --- |
+| `GET /api/profile/ui-preferences` | Own session. Bearer denied | Current normalized preferences, or defaults at revision 0 |
+| `PUT /api/profile/ui-preferences` | Own session with matching actor header. Send the full document and its current revision | Saved document at the next revision, or 409 `ui_preferences_stale` |
+
+Version 1 has `mobile` and `desktop` layouts with ordered `navigation` and
+`quickActions` arrays, `showLabels`, and `startRoute`. The shared
+`dashboard.widgets` array lists enabled cards in display order. Navigation
+and start routes accept `home`, `tasks`, `week`, `expenses`, `statistics`,
+`history`, and `reminders`. Mobile navigation needs three to five unique
+destinations. An unpinned destination can still be the start route.
+Quick actions accept `completion`, `expense`, and `reminder`. Widgets accept
+`weekly`, `reminders`, `suggestions`, `activity`, and `expenses`.
+Desktop navigation, quick actions and widgets can be empty. Invalid values,
+duplicates and arbitrary URLs return 400 `invalid_ui_preferences`. To
+reset, PUT the default layout with the latest revision. The session API
+and existing Bearer scopes are unchanged.

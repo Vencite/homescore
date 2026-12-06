@@ -156,3 +156,13 @@ authorization, backup and deletion lifecycle. A pending browser location
 request is draft-only and does not participate in saving, follow-up updates,
 or CSV review. Consent is a device preference keyed by household and
 account. Coordinates are kept out of browser storage and request URLs.
+
+## Personal UI preferences
+
+Auth owns versioned per-account layout documents and atomically checks their
+revisions on write. The frontend module registry binds stable IDs to routes,
+cards and action entry points. The compiled backend and frontend share a
+tested manifest of IDs and defaults. Missing rows read as defaults. Reading
+normalizes retired IDs without writing. Each account invalidates its own
+preferences on focus, save and a cross-tab notification. Dashboard item-count
+choices remain device-local and account-scoped.

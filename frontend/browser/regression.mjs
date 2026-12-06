@@ -22,7 +22,6 @@ test('mobile forms and cross-device preferences', { timeout: 60000 }, async () =
     assert(task.ok(), await task.text())
 
     const page = await phone.newPage()
-    page.on('pageerror', error => console.error(error))
     await page.goto('/')
     await page.locator('.quick-launch').tap()
     await page.getByRole('button', { name: 'Log completion', exact: true }).tap()

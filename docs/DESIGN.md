@@ -86,3 +86,27 @@ media-qualified theme colors, with a light manifest fallback. The operating
 system controls splash screens, installed icon tinting and refresh. An older
 installation may retain its icon until the browser refreshes it or the user
 reinstalls it. Reinstallation may affect local browser data and sign-in state.
+
+## Sheet gestures and motion
+
+Use `Dialog` for modal forms. Below 768px it presents a bottom sheet with a
+draggable header. A downward gesture from the top of a scroll body can also
+dismiss the sheet when the browser yields the gesture. The header works
+independently of body scrolling. Form controls, nested scrolling, browser
+edges and horizontal gestures keep their usual behavior. Use `fullScreen`
+for fullscreen mobile forms such as CSV import, or `swipe={false}` where a
+confirmation calls for an explicit action. Desktop dialogs remain centered
+and filter panels are in flow from 1024px. Mobile sheets reserve room for
+toasts so notifications cannot cover the form controls.
+
+Use the shared motion durations and curves for press feedback, state changes,
+overlays and top-level route transitions. Prefer opacity and translation to
+layout animation. Keep dismissal in the native top layer until exit finishes
+and restore focus after close. Parent teardown is immediate. Respect reduced
+motion and keep mutation, undo and focus timing independent of animation.
+
+Use the shared segmented control for peer modes and preserve their drafts
+when switching. Keep quick execution prominent and place catalogue creation
+in the existing overflow, with a direct action in the empty state. Use an
+in-place acknowledgement after successful saves and the shared toast for
+status and undo.

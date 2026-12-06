@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, ChevronDown, ChevronUp, Info, TriangleAlert, X } from 'lucide-react'
@@ -14,6 +14,7 @@ import {
   type ToastNotice,
   type ToastState,
 } from '../../lib/toast'
+import { animateEnter, reducedMotion } from './motion'
 
 const icons = { success: Check, info: Info, warning: TriangleAlert, error: AlertCircle }
 
@@ -45,7 +46,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setState((current) => addToast(current, input))
   }
 
-  function dismiss(id: number) {
+  const exitToast = useRef<HTMLDivElement | null>(null)
+  useEffect(() => () => exitToast.current?.remove(), [])
+
+  function dismiss(id: number, node: HTMLDivElement | null) {
+    if (node && !node.hidden && !reducedMotion() && !document.hidden && host.parentElement) {
+      // Retire actions immediately while the last visible notice fades out.
+      exitToast.current?.remove()
+      const ghost = node.cloneNode(true) as HTMLDivElement
+      const box = node.getBoundingClientRect()
+      ghost.inert = true
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.classList.add('toast-exit')
+      Object.assign(ghost.style, { top: box.top + 'px', left: box.left + 'px', width: box.width + 'px' })
+      host.parentElement.append(ghost)
+      exitToast.current = ghost
+      const animation = ghost.getAnimations()[0]
+      if (animation) void animation.finished.then(() => ghost.remove(), () => ghost.remove())
+      else ghost.remove()
+    }
     setState((current) => removeToast(current, id))
   }
 
@@ -64,7 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={notice.id}
               notice={notice}
               hidden={!visible.has(notice.id)}
-              dismiss={() => dismiss(notice.id)}
+              dismiss={(node) => dismiss(notice.id, node)}
             />
           ))}
           {collapsed.hiddenActions > 0 && (
@@ -92,7 +111,7 @@ function MoreLabel({ keyName, count }: { keyName: 'feedback.moreActions' | 'feed
   return <span>{t(keyName, { count })}</span>
 }
 
-function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boolean; dismiss: () => void }) {
+function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boolean; dismiss: (node: HTMLDivElement | null) => void }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const dismissRef = useRef(dismiss)
@@ -103,6 +122,10 @@ function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boole
   const variant = failed ? 'error' : notice.variant ?? 'success'
   const Icon = icons[variant]
 
+  useLayoutEffect(() => {
+    const node = ref.current!
+    if (!node.hidden) return animateEnter(node, '--motion-toast-in')
+  }, [])
   useEffect(() => { dismissRef.current = dismiss }, [dismiss])
   useEffect(() => {
     const lifetime = noticeDuration({ ...notice, variant })
@@ -119,7 +142,7 @@ function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boole
       }
       if (document.hidden || node.matches(':hover, :focus-within') || running.current) return
       started = performance.now()
-      timer = setTimeout(() => dismissRef.current(), remaining)
+      timer = setTimeout(() => dismissRef.current(node), remaining)
     }
     refreshTimer.current = update
     const events = ['pointerenter', 'pointerleave', 'focusin', 'focusout']
@@ -149,7 +172,7 @@ function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boole
     running.current = false
     setPending(false)
     setFailed(!done)
-    if (done) dismiss()
+    if (done) dismiss(ref.current)
     else refreshTimer.current()
   }
 
@@ -158,7 +181,7 @@ function Toast({ notice, hidden, dismiss }: { notice: ToastNotice; hidden: boole
       <Icon aria-hidden="true" size={18} />
       <span role={variant === 'error' ? 'alert' : 'status'}>{failed ? t('completion.undoFailed') : notice.text}</span>
       {notice.action && <button type="button" onClick={act} disabled={pending}>{notice.action.label}</button>}
-      <button type="button" disabled={pending} aria-label={t('feedback.dismiss')} onClick={dismiss}>
+      <button type="button" disabled={pending} aria-label={t('feedback.dismiss')} onClick={() => dismiss(ref.current)}>
         <X aria-hidden="true" size={16} />
       </button>
     </div>

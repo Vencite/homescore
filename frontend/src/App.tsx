@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { ToastProvider } from './components/ui/ToastProvider'
+import { animateEnter } from './components/ui/motion'
 import { UserAvatar } from './components/UserAvatar'
 import { useScores } from './lib/weekScore'
 import { ApiUserContext, setApiUser } from './lib/api'
@@ -70,6 +71,8 @@ function App() {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('homescore-sidebar') === 'collapsed')
   const [path, setPath] = useState(getCurrentPath)
+  const [adding, setAdding] = useState(false)
+  const [sendingReminder, setSendingReminder] = useState(false)
   const queryClient = useQueryClient()
   const [state, setState] = useState<SessionState | { needsSetup: boolean } | null>(null)
   const [sessionError, setSessionError] = useState('')
@@ -81,8 +84,14 @@ function App() {
   }, [t])
   useEffect(() => {
     const handlePopState = () => {
-      if (canLeaveDraft()) setPath(getCurrentPath())
-      else window.history.pushState(null, '', path)
+      if (canLeaveDraft()) {
+        const nextPath = getCurrentPath()
+        if (nextPath !== path) {
+          setAdding(false)
+          setSendingReminder(false)
+          setPath(nextPath)
+        }
+      } else window.history.pushState(null, '', path)
     }
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
@@ -99,9 +108,6 @@ function App() {
 
   const currentUser = useRef<string | undefined>(undefined)
   const sessionRequest = useRef(0)
-  const [adding, setAdding] = useState(false)
-  const [sendingReminder, setSendingReminder] = useState(false)
-  const [createTaskRequest, setCreateTaskRequest] = useState(0)
   const reloadSession = useCallback(async () => {
     const sequence = ++sessionRequest.current
     const next = await loadSession()
@@ -162,6 +168,14 @@ function App() {
   }, [displayedUserId])
 
   const activeRoute = useMemo(() => getActiveRoute(path), [path])
+  const content = useRef<HTMLDivElement>(null)
+  const previousRoute = useRef(activeRoute.path)
+  useLayoutEffect(() => {
+    const changed = previousRoute.current !== activeRoute.path
+    previousRoute.current = activeRoute.path
+    const node = content.current
+    if (changed && node) return animateEnter(node, '--motion-layout', 0.7)
+  }, [activeRoute.path])
 
   const navigate = (nextPath: string) => {
     if (nextPath === path || !canLeaveDraft()) {
@@ -169,6 +183,8 @@ function App() {
     }
 
     window.history.pushState(null, '', nextPath)
+    setAdding(false)
+    setSendingReminder(false)
     setPath(nextPath)
     window.scrollTo(0, 0)
   }
@@ -193,7 +209,7 @@ function App() {
       )
     }
     if (activeRoute.path === '/zadania')
-      return <TaskCatalog key={path} householdId={session.household.id} path={path} userId={session.user.id} createRequest={createTaskRequest} />
+      return <TaskCatalog key={path} householdId={session.household.id} path={path} userId={session.user.id} />
     if (path === '/statystyki') return <StatisticsView householdId={session.household.id} />
     if (activeRoute.path === '/przypomnienia') return <RemindersView key={path} householdId={session.household.id} actor={session.user.id}
       id={path.split('/')[2]} onInbox={() => navigate('/przypomnienia')} />
@@ -324,14 +340,9 @@ function App() {
                   onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
               )}
               {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
-                <button type="button" className={activeRoute.path === '/zadania' ? 'completion-launch' : 'completion-launch primary-button'}
+                <button type="button" className="completion-launch primary-button"
                   aria-label={t('navigation.addCompletion')} onClick={() => { if (canLeaveDraft()) setAdding(true) }}>
                   <Plus aria-hidden="true" /> <span>{t('navigation.addCompletion')}</span>
-                </button>
-              )}
-              {activeRoute.path === '/zadania' && (
-                <button className="catalog-create" onClick={() => { if (canLeaveDraft()) setCreateTaskRequest((count) => count + 1) }}>
-                  <Plus aria-hidden="true" /> {t('catalog.newTask')}
                 </button>
               )}
             </div>
@@ -342,7 +353,7 @@ function App() {
             </p>
           )}
           {reconnecting && <p role="status">{t('auth.reconnecting')}</p>}
-          {subview}
+          <div ref={content}>{subview}</div>
         </main>
       </div>
 

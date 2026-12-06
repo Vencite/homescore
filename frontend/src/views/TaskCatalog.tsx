@@ -5,7 +5,7 @@ import { useViewSettings } from '../lib/useViewSettings'
 import { categoryName } from '../lib/tasks'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { SlidersHorizontal, ChevronRight, Search, Archive, CalendarClock, CircleCheck, CircleHelp, Flag, Repeat, Zap } from 'lucide-react'
 import { RoomIcon } from '../components/RoomIcon'
 import { OverflowMenu } from '../components/ui/OverflowMenu'
@@ -26,7 +26,7 @@ import {
   useUpdateTask,
   type Task,
 } from '../lib/tasks'
-import { CatalogCSV } from './CatalogCSV'
+import { CatalogActions } from './CatalogCSV'
 import { TaskFormSheet } from './TaskFormSheet'
 import { TaskRow, QueryState } from '../components/ui/JournalRows'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
@@ -39,7 +39,7 @@ const statusIcons = new Map([
 
 const defaultFilters = { room: '', category: '', status: '', type: '', quick: false, archived: false }
 
-export function TaskCatalog({ householdId, path, userId, createRequest }: { householdId: string; path: string; userId: string; createRequest: number }) {
+export function TaskCatalog({ householdId, path, userId }: { householdId: string; path: string; userId: string }) {
   const { t, i18n } = useTranslation()
   const notify = useToast()
   const storageKey = 'homescore:catalog-view:v1:' + JSON.stringify([householdId, userId])
@@ -72,12 +72,6 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   const toggle = useToggleTaskActive(householdId)
   const update = useUpdateTask(householdId)
   const ready = tasks.isSuccess && rooms.isSuccess && categories.isSuccess
-  const lastCreateRequest = useRef(createRequest)
-  useEffect(() => {
-    if (lastCreateRequest.current === createRequest || !ready) return
-    lastCreateRequest.current = createRequest
-    setEditing(null)
-  }, [createRequest, ready])
   const statusLabels = {
     due: 'taskStatus.due', needed: 'catalog.marked', no_history: 'taskStatus.noHistory',
     ok: 'taskStatus.ok', on_demand: 'catalog.asNeeded', outside_season: 'workload.outsideSeason',
@@ -110,6 +104,9 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
   function canLeaveEditor() {
     const draft = document.querySelector<HTMLElement>('[data-inline-draft]')?.dataset.inlineDraft
     return draft !== 'pending' && (draft !== 'dirty' || window.confirm(t('dialog.discardSummary')))
+  }
+  function createTask() {
+    if (ready && canLeaveEditor()) setEditing(null)
   }
   function closeEditor(id: string) {
     setEditing(undefined)
@@ -240,7 +237,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
           <button className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')} aria-expanded={filters} onClick={() => setFilters(!filters)}>
             <SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count > 0 && <small aria-hidden="true">{count}</small>}
           </button>
-          <CatalogCSV key={userId} householdId={householdId}>
+          <CatalogActions key={userId} householdId={householdId} createTask={createTask} ready={ready}>
             <ViewSettings embedded reset={() => changeView(standardView)}>
               <label>{t('catalog.groupBy')}
                 <select value={view.group} onChange={(event) => changeView({ ...view, group: event.target.value as CatalogView['group'] })}>
@@ -265,7 +262,7 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
                 </select>
               </label>
             </ViewSettings>
-          </CatalogCSV>
+          </CatalogActions>
         </div>
       </div>
       {path === '/zadania/bez-czasu' && <a className="nav-link" href="/zadania" aria-label={t('workload.clearMissing')}>{t('workload.missingOnly')} ×</a>}
@@ -370,7 +367,10 @@ export function TaskCatalog({ householdId, path, userId, createRequest }: { hous
           </section>
         )
       }) : (
-        <p>{tasks.data?.length ? t('completion.noMatchingTasks') : t('catalog.emptyTasks')}</p>
+        <div>
+          <p>{tasks.data?.length ? t('completion.noMatchingTasks') : t('catalog.emptyTasks')}</p>
+          {!tasks.data?.length && <button type="button" className="link" disabled={!ready} onClick={createTask}>{t('catalog.newTask')}</button>}
+        </div>
       )}
       {delegating && <CompletionSheet householdId={householdId} forMember={{ task: delegating, actor: userId }} onClose={() => setDelegating(null)} />}
       {removing && <CatalogueDelete resource="tasks" id={removing.id} name={removing.name} onClose={() => setRemoving(null)} />}

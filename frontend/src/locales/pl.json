@@ -443,6 +443,8 @@
   "completion.updateFailed": "Nie udało się poprawić wykonania.",
   "completion.requiredName": "Podaj nazwę.",
   "completion.positivePoints": "Podaj liczbę punktów większą od 0 i nie większą niż 100.",
+  "completion.mode": "Tryb zapisu",
+  "completion.oneOffMode": "Jednorazowe",
   "completion.searchTask": "Szukaj zadania",
   "completion.currentWeek": "bieżący tydzień",
   "completion.dateWeek": "tydzień według daty",

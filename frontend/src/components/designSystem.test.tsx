@@ -8,6 +8,7 @@ import { i18n } from '../locales/language'
 import { AvatarSelector } from './ui/AvatarSelector'
 import { FilterLayout } from './ui/FilterLayout'
 import { PeriodToolbar } from './ui/PeriodToolbar'
+import { shouldDismissSheet } from './ui/sheetGesture'
 
 test('visual styling uses the shared token layer', () => {
   const visual = /(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-radius|-color)?|box-shadow|font-size|font-weight|(?:row-|column-)?gap|padding(?:-[\w-]+)?|margin(?:-[\w-]+)?)\s*:\s*([^;{}]+)/gm
@@ -104,4 +105,13 @@ test('launcher assets have separate opaque normal, maskable and Apple variants',
     assert.equal(png.subarray(12, 16).toString(), 'IHDR')
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [size, size, 2])
   }
+})
+
+test('sheet dismissal requires a proportional pull or a decisive downward flick', () => {
+  assert.equal(shouldDismissSheet(119, 600, 0), false)
+  assert.equal(shouldDismissSheet(120, 600, 0), true)
+  assert.equal(shouldDismissSheet(60, 240, 0), true)
+  assert.equal(shouldDismissSheet(24, 600, 0.6), true)
+  assert.equal(shouldDismissSheet(23, 600, 1), false)
+  assert.equal(shouldDismissSheet(40, 600, -1), false)
 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartNoAxesCombined, Check, Download, FileUp, Upload } from 'lucide-react'
+import { ChartNoAxesCombined, Check, Download, FileUp, Plus, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { Dialog } from '../components/ui/Dialog'
@@ -10,7 +10,9 @@ import { useToast } from '../lib/toast'
 import { CSVReview, type Draft, type Report } from './CSVReview'
 
 const endpoint = '/tasks/csv'
-export function CatalogCSV({ householdId, children }: { householdId: string; children?: ReactNode }) {
+export function CatalogActions({ householdId, children, createTask, ready }: {
+  householdId: string; children?: ReactNode; createTask: () => void; ready: boolean
+}) {
   const { t } = useTranslation()
   const [dialog, setDialog] = useState<'import' | 'export'>()
   const [archived, setArchived] = useState(false)
@@ -18,6 +20,9 @@ export function CatalogCSV({ householdId, children }: { householdId: string; chi
   return <>
     <OverflowMenu label={t('catalog.moreActions')}>
       {(close) => <>
+        <button type="button" disabled={!ready} onClick={() => { close(); createTask() }}>
+          <Plus aria-hidden="true" />{t('catalog.newTask')}
+        </button>
         {children}
         <a className="nav-link" href="/ustawienia/bilans" onClick={close}><ChartNoAxesCombined size={17} aria-hidden="true" />{t('workload.balance')}</a>
         <button type="button" onClick={() => { close(); setDialog('import') }}>
@@ -122,7 +127,7 @@ function ImportCSV({ householdId, onClose }: { householdId: string; onClose: () 
   const ready = verified && Boolean(report?.confirmation)
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 })
   return <Dialog title={t('csv.import')} onClose={onClose} pending={committing} dirty={Boolean(input.file && !result && !noChanges)}
-    className="csv-dialog" footer={(dismiss) => <>
+    className="csv-dialog" fullScreen footer={(dismiss) => <>
       {!result && reason && <small id="csv-import-status" role="status">{reason}</small>}
       <div className="toolbar">
         {!result && !noChanges && <button type="button" disabled={committing} onClick={dismiss}>{t('common.cancel')}</button>}

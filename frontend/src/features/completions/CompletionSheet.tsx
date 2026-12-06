@@ -1,9 +1,9 @@
-import { CalendarDays, StickyNote } from 'lucide-react'
+import { CalendarDays, Search, StickyNote } from 'lucide-react'
 import { AvatarSelector } from '../../components/ui/AvatarSelector'
 import { decimalInput, parseDecimal } from '../../lib/decimal'
 import { categoryName } from '../../lib/tasks'
 import { useTranslation } from 'react-i18next'
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
 import { displayDate, monday, range } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
@@ -35,6 +35,7 @@ export function CompletionSheet({
   const formId = useId()
   const nameInput = useRef<HTMLInputElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
+  const prefillName = useRef(false)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
   const [week, setWeek] = useState(
@@ -51,6 +52,13 @@ export function CompletionSheet({
   const [omitted, setOmitted] = useState<string[]>([])
   const [recipient, setRecipient] = useState('')
   const [options, setOptions] = useState<'date' | 'note' | ''>('')
+  const newSelfCompletion = !entry && !request && !forMember
+  useLayoutEffect(() => {
+    if (oneOff && prefillName.current) {
+      prefillName.current = false
+      nameInput.current?.focus({ preventScroll: true })
+    }
+  }, [oneOff])
   const members = useHouseholdMembers(forMember ? householdId : '')
   const eligible = members.data?.filter(member => member.active && member.user !== forMember?.actor) ?? []
   const recipientReady = eligible.some(member => member.user === recipient)
@@ -143,12 +151,16 @@ export function CompletionSheet({
         </button>
         {oneOff && !entry && <button type="submit" form={formId} value="continue" disabled={busy}>{t('completion.saveAnother')}</button>}
       </> : undefined}
-      compact={!entry && !oneOff}
+      compact={newSelfCompletion || (!entry && !oneOff)}
       dirty={dirty}
       pending={busy || correct.isPending}
       onClose={onClose}
     >
       <form id={formId} className="sheet-body completion-body" onChange={() => setFieldError('')} onSubmit={submit}>
+        {newSelfCompletion && <div className="segments segments-wide" role="group" aria-label={t('completion.mode')}>
+          <button type="button" aria-pressed={!oneOff} onClick={() => setOneOff(false)}>{t('completion.fromCatalog')}</button>
+          <button type="button" aria-pressed={oneOff} onClick={() => setOneOff(true)}>{t('completion.oneOffMode')}</button>
+        </div>}
         {request && <><strong>{request.text}</strong><CoverageSelection covers={covers} omitted={omitted} onChange={setOmitted} /></>}
         {forMember && <>
           <strong>{forMember.task.name} · {formatPoints(forMember.task.points)} {t('common.pointUnit')}</strong>
@@ -204,10 +216,12 @@ export function CompletionSheet({
             )}
           </>
         ) : (
-          !entry && !request && !forMember && (
-            <label>
-              {t('completion.searchTask')}
+          newSelfCompletion && (
+            <label className="search-field">
+              <Search aria-hidden="true" />
               <input
+                aria-label={t('completion.searchTask')}
+                placeholder={t('dashboard.search')}
                 ref={searchInput}
                 data-initial-focus="true"
                 type="search"
@@ -256,9 +270,6 @@ export function CompletionSheet({
           <button type="button" aria-expanded={options === 'note'} onClick={() => setOptions(options === 'note' ? '' : 'note')}>
             <StickyNote aria-hidden="true" />{t(activeNote ? 'completion.noteAttached' : 'common.note')}
           </button>
-          {!entry && !request && !forMember && <button type="button" className="link" onClick={() => setOneOff(!oneOff)}>
-            {t(oneOff ? 'completion.fromCatalog' : 'completion.addOneOff')}
-          </button>}
         </div>
         {activeNote && options !== 'note' && <p className="completion-note">{activeNote}</p>}
         {week && <p className="completion-context">{t('completion.accountingWeek')} · {range(week)}</p>}
@@ -275,7 +286,7 @@ export function CompletionSheet({
               else setCatalogNote(e.target.value)
             }} />
         </label>}
-        {!oneOff && !entry && !request && !forMember && (
+        {!oneOff && newSelfCompletion && (
           <>
             {tasks.isPending || (tasks.isError && !tasks.data) ? (
               <QueryState failed={tasks.isError} retry={tasks.refetch} />
@@ -303,6 +314,7 @@ export function CompletionSheet({
                     className="link"
                     onClick={() => {
                       if (!name) setName(search.trim())
+                      prefillName.current = true
                       setOneOff(true)
                     }}
                   >

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { motionDuration, reducedMotion } from './motion'
+import { listenForSheetSwipe } from './sheetGesture'
 
 export function Dialog({
   title,
@@ -11,6 +13,8 @@ export function Dialog({
   finishLabel,
   compact = false,
   drawer = false,
+  swipe = true,
+  fullScreen = false,
   className,
   footer,
 }: {
@@ -22,14 +26,17 @@ export function Dialog({
   finishLabel?: string
   compact?: boolean
   drawer?: boolean
+  swipe?: boolean
+  fullScreen?: boolean
   className?: string
   footer?: (dismiss: () => void) => ReactNode
 }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
-  const drag = useRef<number | null>(null)
+  const cancelExit = useRef<(() => void) | null>(null)
   const [discard, setDiscard] = useState(false)
   const id = useId()
+  const dismissBySwipe = useEffectEvent(() => dismiss())
   useLayoutEffect(() => {
     const dialog = ref.current!
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -37,17 +44,14 @@ export function Dialog({
     const inline = window.matchMedia('(min-width: 1024px)')
     const viewport = window.visualViewport
     const drawer = dialog.classList.contains('filter-drawer')
+    const stopSwipe = listenForSheetSwipe(dialog, () => mobile.matches && dialog.hasAttribute('data-swipe'), () => dismissBySwipe())
     function fitVisibleViewport() {
       if (!viewport || (!mobile.matches && !drawer)) return
       const height = Math.round(viewport.height) + 'px'
       const bottom = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) + 'px'
-      if (drawer) {
-        dialog.style.height = inline.matches ? '' : height
-        dialog.style.bottom = inline.matches ? '' : bottom
-      } else {
-        dialog.style.setProperty('--visible-height', height)
-        dialog.style.setProperty('--visible-bottom', bottom)
-      }
+      dialog.style.setProperty('--visible-top', Math.round(viewport.offsetTop) + 'px')
+      dialog.style.setProperty('--visible-height', height)
+      dialog.style.setProperty('--visible-bottom', bottom)
     }
     fitVisibleViewport()
     viewport?.addEventListener('resize', fitVisibleViewport)
@@ -57,6 +61,7 @@ export function Dialog({
       else dialog.showModal()
     }
     function switchDrawer() {
+      if (dialog.hasAttribute('data-closing')) return
       const focused = document.activeElement
       dialog.close()
       showDrawer()
@@ -69,6 +74,8 @@ export function Dialog({
       dialog.querySelector<HTMLButtonElement>('.sheet-header button')?.focus()
     } else dialog.querySelector<HTMLElement>('[data-initial-focus="true"]')?.focus()
     return () => {
+      stopSwipe()
+      cancelExit.current?.()
       viewport?.removeEventListener('resize', fitVisibleViewport)
       viewport?.removeEventListener('scroll', fitVisibleViewport)
       inline.removeEventListener('change', switchDrawer)
@@ -79,16 +86,59 @@ export function Dialog({
       })
     }
   }, [])
+  function close() {
+    const dialog = ref.current
+    if (!dialog?.open || dialog.hasAttribute('data-closing')) return
+    if (!dialog.matches(':modal') || reducedMotion() || document.hidden) {
+      onClose()
+      return
+    }
+    dialog.dataset.closing = ''
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const timer = window.setTimeout(finish, motionDuration(getComputedStyle(dialog), '--motion-exit') + 50)
+    function cleanup() {
+      window.clearTimeout(timer)
+      dialog?.removeEventListener('transitionend', ended)
+      document.removeEventListener('visibilitychange', hidden)
+      motion.removeEventListener('change', motionChanged)
+      cancelExit.current = null
+    }
+    function finish() {
+      cleanup()
+      onClose()
+    }
+    function ended(event: TransitionEvent) {
+      if (event.target === dialog && !event.pseudoElement && event.propertyName === 'opacity') finish()
+    }
+    function hidden() {
+      if (document.hidden) finish()
+    }
+    function motionChanged() {
+      if (motion.matches) finish()
+    }
+    cancelExit.current = cleanup
+    dialog.addEventListener('transitionend', ended)
+    document.addEventListener('visibilitychange', hidden)
+    motion.addEventListener('change', motionChanged)
+  }
   function dismiss() {
-    if (pending) return
+    if (pending || ref.current?.hasAttribute('data-closing')) return
     if (dirty) setDiscard(true)
-    else onClose()
+    else close()
   }
   return (
     <dialog
       ref={ref}
       className={[drawer ? 'filter-drawer' : compact ? 'compact-dialog' : '', className].filter(Boolean).join(' ')}
       aria-labelledby={id}
+      data-swipe={swipe && !fullScreen ? '' : undefined}
+      data-sheet-fullscreen={fullScreen ? '' : undefined}
+      onClickCapture={event => {
+        if (event.currentTarget.hasAttribute('data-closing')) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      }}
       onKeyDown={event => {
         if (drawer && event.key === 'Escape' && !event.currentTarget.matches(':modal')) {
           event.preventDefault()
@@ -113,28 +163,7 @@ export function Dialog({
         }
       }}
     >
-      <header
-        className="sheet-header"
-        onPointerDown={(event) => {
-          if (!drawer && event.pointerType === 'touch' && !(event.target as Element).closest('button')) {
-            drag.current = event.clientY
-            event.currentTarget.setPointerCapture(event.pointerId)
-          }
-        }}
-        onPointerMove={(event) => {
-          if (drag.current !== null)
-            ref.current?.style.setProperty('--drag-transform', 'translateY(' + Math.max(0, event.clientY - drag.current) + 'px)')
-        }}
-        onPointerCancel={() => {
-          drag.current = null
-          ref.current?.style.removeProperty('--drag-transform')
-        }}
-        onPointerUp={(event) => {
-          if (drag.current !== null && event.clientY - drag.current > 72) dismiss()
-          drag.current = null
-          ref.current?.style.removeProperty('--drag-transform')
-        }}
-      >
+      <header className="sheet-header">
         <h2 id={id}>{title}</h2>
         <button className="icon-button" disabled={pending} onClick={dismiss} aria-label={t('common.close')}>
           <X />
@@ -150,12 +179,12 @@ export function Dialog({
         </footer>
       )}
       {discard && (
-        <Dialog title={t('dialog.discardTitle')} onClose={() => setDiscard(false)}>
+        <Dialog title={t('dialog.discardTitle')} onClose={() => setDiscard(false)} swipe={false}>
           <div className="sheet-body">
             <p>{t('dialog.discardSummary')}</p>
             <div className="sheet-actions">
               <button onClick={() => setDiscard(false)}>{t('dialog.keepEditing')}</button>
-              <button className="danger" onClick={onClose}>
+              <button className="danger" onClick={() => { setDiscard(false); close() }}>
                 {t('dialog.discard')}
               </button>
             </div>

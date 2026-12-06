@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { Plus, LoaderCircle, UserRound } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Check, Plus, LoaderCircle, UserRound } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { relativeDay } from '../../lib/calendar'
 import type { Task } from '../../lib/tasks'
 import type { TaskLog, HouseholdMemberUser } from '../../lib/taskLogs'
 import { formatPoints, type ScoreSummary } from '../../lib/weekScore'
 import { useCompleteTask } from '../../lib/useCompleteTask'
 import { UserAvatar } from '../UserAvatar'
+import { motionDuration } from './motion'
 import { getMemberColor, getUserDisplayName, memberColorIndex } from '../../lib/userDisplay'
 
 export function TaskRow({
@@ -27,10 +28,17 @@ export function TaskRow({
   const { t } = useTranslation()
   const { save, busy } = useCompleteTask()
   const [saving, setSaving] = useState(false)
+  const [acknowledged, setAcknowledged] = useState(false)
+  useEffect(() => {
+    if (!acknowledged) return
+    const style = getComputedStyle(document.documentElement)
+    const timer = window.setTimeout(() => setAcknowledged(false), motionDuration(style, '--motion-success-hold'))
+    return () => window.clearTimeout(timer)
+  }, [acknowledged])
   const [omitted, setOmitted] = useState<string[]>([])
   const covers = task.covers ?? []
   return (
-    <li className="journal-row task-row">
+    <li className="journal-row task-row" data-saved={acknowledged ? '' : undefined}>
       <div className="row-copy">
         <h3 className="task-headline">{task.scope === 'personal' && <UserRound size={15} aria-label={t('workload.personal')} />}{task.name}</h3>
         <p>
@@ -54,17 +62,22 @@ export function TaskRow({
           }}
           onClick={async () => {
             if (busy) return
+            setAcknowledged(false)
             setSaving(true)
             try {
               const selected = covers.length ? covers.filter(child => !omitted.includes(child.id)).map(child => child.id) : undefined
               const saved = await (onSave ? onSave(selected) : save({ task: task.id, covered_tasks: selected }))
-              if (saved) setOmitted([])
+              if (saved) {
+                setOmitted([])
+                setAcknowledged(true)
+              }
             } finally {
               setSaving(false)
             }
           }}
         >
-          {saving ? <LoaderCircle className="spin" /> : <Plus />}
+          {saving ? <LoaderCircle className="spin" aria-hidden="true" />
+            : acknowledged ? <Check className="completion-check" aria-hidden="true" /> : <Plus aria-hidden="true" />}
         </button>
       )}
       {children}

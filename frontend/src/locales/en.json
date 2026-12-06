@@ -443,6 +443,8 @@
   "completion.updateFailed": "Could not update the completion.",
   "completion.requiredName": "Enter a name.",
   "completion.positivePoints": "Enter more than 0 and up to 100 points.",
+  "completion.mode": "Completion mode",
+  "completion.oneOffMode": "One-off",
   "completion.searchTask": "Search tasks",
   "completion.currentWeek": "current week",
   "completion.dateWeek": "week of completion",

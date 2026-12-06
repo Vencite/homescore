@@ -12,8 +12,11 @@ ul { padding: 0; list-style: none }
 p,small { color: var(--muted) }
 button,input,select,textarea { font: inherit }
 button,summary,a { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
-button,.nav-link { display: inline-flex; gap: var(--space-2); justify-content: center; align-items: center; min-height: var(--control-size); padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--primary); font-weight: var(--weight-600); cursor: pointer; transition: background var(--motion-control), border-color var(--motion-control) }
+button,.nav-link { display: inline-flex; gap: var(--space-2); justify-content: center; align-items: center; min-height: var(--control-size); padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--primary); font-weight: var(--weight-600); cursor: pointer; transition: background-color var(--motion-control) var(--ease-standard), border-color var(--motion-control) var(--ease-standard), color var(--motion-control) var(--ease-standard), scale var(--motion-press) ease-out }
 button:active,.nav-link:active { background: var(--selected) }
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled:not([aria-disabled=true]):active,.nav-link:active { scale: var(--press-scale) }
+}
 button:disabled,.add-icon[aria-disabled="true"] { opacity: .6; cursor: default }
 button svg,.link svg,.nav-link svg { width: var(--icon-size); height: var(--icon-size); flex: none; stroke-width: 1.8 }
 a { color: inherit; text-decoration: none }
@@ -70,7 +73,7 @@ input::placeholder,.search-launch { color: var(--muted) }
 .score-card p,.row-copy p { font-size: var(--type-sm) }
 progress { appearance: none; display: block; width: 100%; height: 7px; border: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--selected); color: var(--primary) }
 progress::-webkit-progress-bar { background: var(--selected) }
-progress::-webkit-progress-value { background: var(--accent-fill); border-radius: var(--radius-sm); transition: width var(--motion-overlay) ease-out }
+progress::-webkit-progress-value { background: var(--accent-fill); border-radius: var(--radius-sm); transition: width var(--motion-layout) var(--ease-enter) }
 progress::-moz-progress-bar { background: var(--accent-fill) }
 .user-avatar { display: inline-grid; place-items: center; flex: none; width: var(--size-avatar); aspect-ratio: 1; background: var(--avatar-surface); border-radius: 50%; overflow: hidden; font-size: var(--type-sm); font-weight: var(--weight-650); color: var(--hover) }
 .user-avatar img { width: 100%; height: 100%; object-fit: cover }
@@ -87,10 +90,28 @@ progress::-moz-progress-bar { background: var(--accent-fill) }
 summary { min-height: var(--control-size); padding: var(--space-3) var(--space-1); cursor: pointer; font-weight: var(--weight-600) }
 summary b { float: right; color: var(--primary); font-size: var(--type-sm) }
 details label { margin: var(--space-2) 0 var(--space-3) }
-.sheet-header { flex: none; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); touch-action: none }
+.sheet-header { flex: none; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border) }
 dialog { width: min(var(--overlay-width), calc(100% - var(--space-8))); max-width: 100%; max-height: 88dvh; padding: 0; margin: auto; border: 1px solid var(--border); border-radius: var(--radius-overlay); color: var(--text); background: var(--surface); box-shadow: var(--shadow-dialog); overflow: hidden }
-dialog[open] { display: flex; flex-direction: column; animation: appear var(--motion-layout) ease-out }
-dialog::backdrop { background: var(--backdrop) }
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  transition: opacity var(--motion-overlay) var(--ease-enter), scale var(--motion-overlay) var(--ease-enter);
+}
+dialog::backdrop {
+  background: var(--backdrop);
+  opacity: var(--sheet-backdrop-opacity, 1);
+  transition: opacity var(--motion-overlay) var(--ease-enter);
+}
+dialog[data-closing] {
+  opacity: 0;
+  scale: var(--overlay-scale);
+  transition: opacity var(--motion-exit) var(--ease-exit), scale var(--motion-exit) var(--ease-exit);
+}
+dialog[data-closing]::backdrop { opacity: 0; transition: opacity var(--motion-exit) var(--ease-exit) }
+@starting-style {
+  dialog:modal { opacity: 0; scale: var(--overlay-scale) }
+  dialog:modal::backdrop { opacity: 0 }
+}
 .sheet-body { padding: var(--overlay-inset); overflow: auto; overscroll-behavior: contain }
 .sheet-actions { position: sticky; bottom: calc(-1 * var(--overlay-inset)); background: var(--surface); border-top: 1px solid var(--border); margin-inline: calc(-1 * var(--overlay-inset)); padding: var(--space-3) var(--overlay-inset); justify-content: flex-end; z-index: 1 }
 .toast-host { position: fixed; z-index: 5; right: var(--space-3); bottom: var(--space-6); display: grid; justify-items: end; gap: var(--space-2); max-width: calc(100% - var(--space-6)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; pointer-events: none }
@@ -120,7 +141,6 @@ button.settings-tile span:last-child { margin-left: auto }
 .spin { animation: spin var(--motion-spin) linear infinite }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes pulse { to { opacity: .45 } }
-@keyframes appear { from { opacity: 0; translate: 0 8px } }
 @media(max-width: 1023px) {
   .dashboard-columns { grid-template-columns: 1fr }
 }
@@ -135,7 +155,6 @@ button.settings-tile span:last-child { margin-left: auto }
   .page-head { align-items: center }
   .page-head > :first-child { flex: 1 1 auto }
   .page-head .page-actions { flex: 0 1 auto }
-  .page-head .catalog-create { font-size: var(--type-sm) }
   .page-head .page-actions:has(> .completion-launch:only-child) { display: contents }
   .page-actions .completion-launch {
     position: fixed;
@@ -168,11 +187,16 @@ button.settings-tile span:last-child { margin-left: auto }
   .segments button { padding-inline: var(--space-2) }
   .toast-host { bottom: calc(var(--toast-offset) + env(safe-area-inset-bottom)) }
   html:has(.completion-launch) body > .toast-host { bottom: calc(var(--fab-toast-offset) + env(safe-area-inset-bottom)) }
-  dialog { width: 100%; max-height: min(94dvh, var(--visible-height, 94dvh)); margin: auto auto var(--visible-bottom, var(--space-1)); border-radius: var(--radius-overlay) var(--radius-overlay) 0 0; transform: var(--drag-transform, none); padding-bottom: env(safe-area-inset-bottom) }
-  dialog[open] { animation: slide var(--motion-overlay) ease-out }
-  .sheet-header { position: relative; padding-top: var(--space-5) }
-  .sheet-header::before { content: ''; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; background: var(--handle); border-radius: var(--radius-xs) }
-  @keyframes slide { from { opacity: .6; translate: 0 38px } }
+  dialog { --sheet-toast-space: min(var(--sheet-toast-clearance), calc(var(--visible-height, 100dvh) * .3)); width: 100%; max-height: calc(var(--visible-height, 100dvh) - var(--sheet-toast-space) - env(safe-area-inset-top)); margin: auto auto var(--visible-bottom, var(--space-1)); border-radius: var(--radius-overlay) var(--radius-overlay) 0 0; padding-bottom: env(safe-area-inset-bottom) }
+  dialog:modal { translate: var(--sheet-offset, none); scale: none; transition: opacity var(--motion-overlay) var(--ease-enter), translate var(--motion-overlay) var(--ease-enter) }
+  dialog[data-returning] { transition: translate var(--motion-layout) var(--ease-enter) }
+  dialog[data-dragging]:not([data-closing]),dialog[data-dragging]:not([data-closing])::backdrop { transition: none }
+  dialog[data-closing]:modal { translate: 0 105%; transition: opacity var(--motion-exit) var(--ease-exit), translate var(--motion-exit) var(--ease-exit) }
+  .sheet-header { padding-top: var(--space-5) }
+  dialog[data-sheet-fullscreen] { width: 100%; height: var(--visible-height, 100dvh); max-height: none; border-radius: 0; padding-top: calc(var(--sheet-toast-space) + env(safe-area-inset-top)) }
+  [data-swipe] > .sheet-header { position: relative; touch-action: pinch-zoom }
+  [data-swipe] > .sheet-header::before { content: ''; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; background: var(--handle); border-radius: var(--radius-xs) }
+  @starting-style { dialog:modal { translate: 0 100%; opacity: .7 } }
 }
 @media(prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
@@ -184,9 +208,6 @@ button.settings-tile span:last-child { margin-left: auto }
 .settings-tile.is-info .task-meta { column-gap: var(--space-5) }
 button.settings-tile svg:last-child { margin-left: auto }
 .mobile-header .profile-link { background: transparent; border-radius: 50% }
-@media(prefers-reduced-motion: no-preference) {
-  .view-panel > .stack,.view-panel > .card,.view-panel > .settings-tiles { animation: appear var(--motion-layout) ease-out }
-}
 [aria-invalid=true] { border-color: var(--error) !important }
 .field-error { font-size: var(--type-sm); font-weight: var(--weight-500) }
 
@@ -285,10 +306,10 @@ button.settings-tile svg:last-child { margin-left: auto }
 .sheet-header .icon-button { flex: none }
 
 @media (max-width: 767px) {
-  dialog:not(.filter-drawer) > .toast-host {
-    top: max(8px, env(safe-area-inset-top));
+  dialog:modal > .toast-host {
+    top: calc(var(--visible-top, 0px) + max(var(--space-2), env(safe-area-inset-top)));
     bottom: auto;
-    max-height: min(28dvh, 176px);
+    max-height: calc(var(--sheet-toast-space) - var(--space-2));
     overflow: auto;
   }
   .compact-dialog .completion-body { padding: var(--space-3) var(--space-4); gap: var(--space-3) }
@@ -296,15 +317,24 @@ button.settings-tile svg:last-child { margin-left: auto }
 }
 
 dialog.filter-drawer {
-  inset: auto 0 0 auto;
+  inset: auto 0 var(--visible-bottom, 0px) auto;
   margin: 0;
   width: min(100%, var(--drawer-width));
-  height: 100dvh;
+  height: var(--visible-height, 100dvh);
   max-height: 100dvh;
   border-radius: 0;
 }
 .filter-drawer::backdrop { background: var(--drawer-backdrop) }
-.filter-drawer .sheet-header::before { display: none }
+@media (max-width: 767px) {
+  dialog.filter-drawer {
+    inset: auto 0 0;
+    margin: auto auto var(--visible-bottom, var(--space-1));
+    width: 100%;
+    height: auto;
+    max-height: calc(var(--visible-height, 100dvh) - var(--sheet-toast-space) - env(safe-area-inset-top));
+    border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  }
+}
 .drawer-form { display: flex; flex-direction: column; min-height: 0; flex: 1 }
 .drawer-form .sheet-body { align-content: start; flex: 1 }
 .drawer-form .dialog-footer { gap: var(--space-2) }
@@ -366,9 +396,26 @@ dialog.filter-drawer {
   box-shadow: var(--shadow-popover);
   color: var(--text);
   background: var(--surface);
+  opacity: 0;
+  translate: 0 var(--space-1);
+  pointer-events: none;
+  transition: opacity var(--motion-exit) var(--ease-exit), translate var(--motion-exit) var(--ease-exit);
 }
 .anchored-popover.popover-above { inset: auto var(--anchor-right) var(--anchor-bottom) auto; max-height: calc(100dvh - var(--anchor-bottom) - var(--space-2)) }
-.anchored-popover:popover-open { display: grid; gap: var(--space-2) }
+.anchored-popover:popover-open {
+  display: grid;
+  gap: var(--space-2);
+  opacity: 1;
+  translate: none;
+  pointer-events: auto;
+  transition: opacity var(--motion-control) var(--ease-enter), translate var(--motion-control) var(--ease-enter);
+}
+@supports (transition-behavior: allow-discrete) {
+  .anchored-popover { transition-property: opacity, translate, display, overlay; transition-behavior: allow-discrete }
+}
+@starting-style {
+  .anchored-popover:popover-open { opacity: 0; translate: 0 var(--space-1) }
+}
 .catalog-search { position: relative; flex: 1 1 180px; min-width: 0 }
 .catalog-search > svg { position: absolute; inset: 14px auto auto 12px; color: var(--muted); pointer-events: none }
 .catalog-search input[type=search] { width: 100%; padding-inline-start: var(--space-9) }
@@ -376,7 +423,7 @@ dialog.filter-drawer {
 .catalog-group h2 button:hover { background: var(--selected) }
 .catalog-group h2 button:disabled { opacity: 1; cursor: default }
 .catalog-group h2 button svg { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--primary) }
-.catalog-group h2 button .group-chevron { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--muted) }
+.catalog-group h2 button .group-chevron { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--muted); transition: transform var(--motion-control) var(--ease-standard) }
 .catalog-group h2 button[aria-expanded=true] .group-chevron { transform: rotate(90deg) }
 .catalog-group h2 .room-icon { flex: none; display: inline-flex }
 .catalog-group h2 small { margin-inline-start: auto; font-size: var(--type-sm); font-weight: var(--weight-500) }
@@ -447,7 +494,6 @@ details[open] > summary::before { transform: rotate(45deg) }
 .csv-diff strong { grid-column: 1 / -1 }
 .csv-diff span { padding: var(--space-1) var(--space-2); background: var(--selected); border-radius: var(--radius-sm); white-space: pre-wrap }
 @media (max-width: 767px) {
-  .csv-dialog { width: 100%; height: var(--visible-height, 100dvh); max-height: none; margin-block: auto var(--visible-bottom, var(--space-1)); border-radius: 0 }
   .csv-dialog > .sheet-body { flex: 1; align-content: start; padding: var(--space-3) }
   .csv-dialog .dialog-footer { padding-inline: var(--space-3); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)) }
   .csv-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -588,6 +634,11 @@ details[open] > summary::before { transform: rotate(45deg) }
   .period-range { flex: 1 1 100% }
 }
 
+.search-field { position: relative; display: block }
+.search-field > svg { position: absolute; inset-inline-start: var(--space-3); top: 50%; width: var(--icon-size); height: var(--icon-size); translate: 0 -50%; color: var(--muted); pointer-events: none }
+.search-field > input[type=search] { padding-inline-start: calc(var(--space-3) * 2 + var(--icon-size)) }
+.segments-wide { width: 100% }
+.segments-wide > button { flex: 1 1 0; overflow-wrap: anywhere }
 .completion-options { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) }
 .completion-options button { padding-inline: var(--space-2); font-size: var(--type-sm) }
 .completion-note { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
@@ -612,3 +663,15 @@ details[open] > summary::before { transform: rotate(45deg) }
   .task-row > .add-icon { grid-column: 3; grid-row: 2 }
   .task-row > .popover-anchor { grid-column: 4; grid-row: 2 }
 }
+
+.journal-row.task-row { transition: background-color var(--motion-control) var(--ease-standard) }
+.journal-row.task-row[data-saved] { background: var(--selected) }
+.completion-check { color: var(--success); animation: completion-check var(--motion-control) var(--ease-enter) }
+@keyframes completion-check { from { opacity: .4; scale: var(--overlay-scale) } }
+.toast.toast-exit {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  animation: toast-exit var(--motion-toast-out) var(--ease-exit) both;
+}
+@keyframes toast-exit { to { opacity: 0; translate: 0 var(--space-1) } }

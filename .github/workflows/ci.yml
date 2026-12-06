@@ -8,103 +8,88 @@ on:
     inputs:
       full:
         type: boolean
-        default: false
-
-concurrency:
-  group: homescore-ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+        default: true
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-24.04 # Supported by the pinned Playwright browser.
-
+  changes:
+    if: '!inputs.full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      checks: ${{ steps.diff.outputs.checks }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Detect deployment changes
-        id: deployment
+      - name: Detect application changes
+        id: diff
         env:
-          FULL: ${{ inputs.full }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$FULL" == true ]] || ! git diff --quiet "$BASE" HEAD -- . \
-            ':(exclude)frontend/src/**' ':(exclude)docs/**' ':(exclude)design/**' \
-            ':(exclude)AGENTS.md' ':(exclude)README.md'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+          checks=$(bash ops/ci-changes.sh "$BASE")
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+  frontend:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.checks != 'docs') }}
+    # A docs-only push does not replace an in-flight application check.
+    concurrency:
+      group: homescore-ci-frontend-${{ inputs.full && github.run_id || github.ref }}
+      cancel-in-progress: ${{ !inputs.full }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Typecheck frontend
-        working-directory: frontend
-        run: npm run typecheck
-
-      - name: Lint frontend
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Build frontend
-        working-directory: frontend
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Typecheck and build frontend
         run: npm run build
 
-      - name: Test frontend
-        working-directory: frontend
-        run: npm test
-
-      - name: Setup Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+  backend:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.checks != 'docs') }}
+    concurrency:
+      group: homescore-ci-backend-${{ inputs.full && github.run_id || github.ref }}
+      cancel-in-progress: ${{ !inputs.full }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - run: go test ./...
+      - run: go build ./...
 
-      - name: Test and build backend
-        working-directory: backend
-        run: |
-          go test ./...
-          go build ./...
-
-      - name: Run browser regressions
-        run: |
-          cd frontend
-          npx playwright install --with-deps chromium
-          cd ..
-          bash ops/test-browser.sh
-
-      - name: Verify installer and host activation fixtures
-        if: steps.deployment.outputs.run == 'true'
-        run: |
-          for script in ops/*.sh; do bash -n "$script"; done
-          bash ops/test-install.sh
-          bash ops/test-updater-upgrade.sh
-
-      - name: Validate Docker Compose
-        if: steps.deployment.outputs.run == 'true'
-        run: docker compose config
-
-      - name: Verify build context excludes private data
-        if: steps.deployment.outputs.run == 'true'
-        run: bash ops/check-build-context.sh
-
-      - name: Build deployment image
-        if: steps.deployment.outputs.run == 'true'
-        run: docker compose build
-
-      - name: Exercise upgrade and rollback on isolated Compose
-        if: steps.deployment.outputs.run == 'true'
-        run: bash ops/test-update-compose.sh
+  # Keep the existing check name available for branch protection.
+  build:
+    needs: [changes, frontend, backend]
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.checks != 'docs') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      FRONTEND: ${{ needs.frontend.result }}
+      BACKEND: ${{ needs.backend.result }}
+    steps:
+      - run: '[[ $FRONTEND == success && $BACKEND == success ]]'

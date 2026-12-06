@@ -1,0 +1,99 @@
+name: Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      checks: ${{ steps.diff.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect deployment changes
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          checks=$(bash ops/ci-changes.sh "$BASE")
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+
+  browser:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.checks != 'docs' && needs.changes.outputs.checks != 'fast') }}
+    runs-on: ubuntu-24.04 # Supported by the pinned Playwright browser.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            .github/workflows/integration.yml
+      - name: Build frontend and install Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - run: bash ops/test-browser.sh
+
+  deployment:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.checks != 'docs' && needs.changes.outputs.checks != 'fast') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Upgrade fixtures build pinned historical commits.
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            .github/workflows/integration.yml
+      - name: Verify installer, host activation and CI routing fixtures
+        run: |
+          for script in ops/*.sh; do bash -n "$script"; done
+          bash ops/test-install.sh
+          bash ops/test-updater-upgrade.sh
+          bash ops/test-ci-changes.sh
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+      - name: Verify build context excludes private data
+        run: bash ops/check-build-context.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build deployment image from Compose
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: docker-compose.yml
+          load: true
+          provenance: false
+          set: |
+            homescore.cache-from=type=gha,scope=homescore-compose,timeout=1m
+            homescore.cache-to=type=gha,scope=homescore-compose,mode=max,ignore-error=true,timeout=1m
+      - name: Exercise upgrade and rollback on isolated Compose
+        run: bash ops/test-update-compose.sh

@@ -56,14 +56,18 @@ test with `sudo`. Keep release rehearsal separate from routine edits and
 follow the [release procedure](OPERATIONS.md#release-with-github-actions) for
 GHCR verification of the exact release SHA.
 
-[GitHub Actions CI](../.github/workflows/ci.yml) runs backend and frontend
-checks for pull requests and pushes to `main`. New commits cancel superseded
-checks on the same pull request. CI also runs installer fixtures, validates
-Compose and the build context, builds the deployment image, and exercises
-upgrade and rollback when the diff touches deployment inputs or when called by
-the release workflow. Changes confined to frontend source, documentation and
-design references use the application checks. Report local and remote results
-according to the checks actually run.
+[Fast CI](../.github/workflows/ci.yml) runs frontend and backend checks in
+parallel for pull requests and pushes to `main`. New application checks
+cancel superseded jobs on the same ref. Documentation and design-only changes
+skip the build jobs and still report the `build` check. The API guide route
+tables and OpenAPI schema are test inputs, so changes to them run fast CI.
+
+[Integration](../.github/workflows/integration.yml) runs browser regressions,
+installer fixtures, build-context checks, a Compose image build, and upgrade
+and rollback tests. Deployment, updater, installer, database and infrastructure
+changes trigger it automatically. Unknown paths or an unavailable diff run
+the full suite. Use **Run workflow** when diagnosing integration behavior.
+The release rehearsal runs both workflows in full for its exact commit.
 
 Run `bash ops/test-install.sh` for installer argument, artifact failure, port,
 transaction and Tailscale checks against synthetic command fixtures. This

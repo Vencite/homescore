@@ -18,10 +18,14 @@
   after local checks and remote SHA verification. Wait for CI only when requested,
   required to merge or release, or needed for a check unavailable locally.
   When waiting, watch the final SHA once and inspect logs only on failure.
-- Keep Go tests, the API contract check, lint and type checking in CI. Run the
-  full Docker build, upgrade, rollback and GHCR pull rehearsal for releases
-  and when requested for diagnosis. Require a passing rehearsal for the exact
-  release SHA before publishing.
+- Keep GitHub Actions enabled during development. Fast CI covers application
+  tests, the API contract, lint, type checking and builds. Prefer focused local
+  validation and keep routine CI proportional to the project.
+- Run integration tests for deployment, updater, installer, database and
+  infrastructure changes or targeted diagnosis. Reuse passing results while
+  relevant inputs are unchanged. See [CI checks](docs/DEVELOPMENT.md#local-checks-and-ci).
+- Before publishing a stable release, require full CI, integration and a
+  successful GHCR rehearsal for the exact release version and SHA.
 
 ## Stable versions and changelog
 

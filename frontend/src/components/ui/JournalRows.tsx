@@ -15,12 +15,14 @@ export function TaskRow({
   hideRoom,
   children,
   onSave,
+  preserveFocus,
 }: {
   task: Task
   metadata?: string
   hideRoom?: boolean
   children?: ReactNode
   onSave?: (covered?: string[]) => Promise<boolean>
+  preserveFocus?: () => boolean
 }) {
   const { t } = useTranslation()
   const { save, busy } = useCompleteTask()
@@ -43,9 +45,15 @@ export function TaskRow({
         <button
           className="add-icon"
           type="button"
-          disabled={busy}
+          disabled={busy && !preserveFocus}
+          aria-disabled={preserveFocus && busy}
           aria-label={t('completion.logNamed', { name: task.name })}
+          onMouseDown={event => {
+            // Touch taps can also dispatch mousedown before the native click.
+            if (event.button === 0 && preserveFocus?.()) event.preventDefault()
+          }}
           onClick={async () => {
+            if (busy) return
             setSaving(true)
             try {
               const selected = covers.length ? covers.filter(child => !omitted.includes(child.id)).map(child => child.id) : undefined

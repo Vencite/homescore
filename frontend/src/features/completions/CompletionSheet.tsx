@@ -34,6 +34,7 @@ export function CompletionSheet({
   const notify = useToast()
   const formId = useId()
   const nameInput = useRef<HTMLInputElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const [oneOff, setOneOff] = useState(Boolean(entry && !entry.task))
   const [date, setDate] = useState(entry?.completed_at ?? '')
   const [week, setWeek] = useState(
@@ -207,6 +208,7 @@ export function CompletionSheet({
             <label>
               {t('completion.searchTask')}
               <input
+                ref={searchInput}
                 data-initial-focus="true"
                 type="search"
                 value={search}
@@ -283,6 +285,7 @@ export function CompletionSheet({
                   <TaskRow
                     key={task.id}
                     task={task}
+                    preserveFocus={() => document.activeElement === searchInput.current}
                     onSave={async (covered_tasks) => {
                       const saved = await save({ ...dates, note: catalogNote, task: task.id, covered_tasks })
                       if (saved) setCatalogNote('')

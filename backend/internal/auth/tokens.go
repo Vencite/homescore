@@ -47,13 +47,16 @@ func (s *Service) apiToken(w http.ResponseWriter, r *http.Request) (any, error) 
 	scopes := []string{"read"}
 	for _, scope := range input.Scopes {
 		switch scope {
-		case "read", "completions:write", "catalog:write", "goals:write", "reminders:read", "reminders:write":
+		case "read", "completions:write", "catalog:write", "goals:write", "reminders:read", "reminders:write", "expenses:read", "expenses:write":
 			if !slices.Contains(scopes, scope) {
 				scopes = append(scopes, scope)
 			}
 		default:
 			return nil, web.BadRequest("Nieznany zakres tokenu.")
 		}
+	}
+	if slices.Contains(scopes, "expenses:write") && !slices.Contains(scopes, "expenses:read") {
+		return nil, web.BadRequest("Zapis wydatków wymaga odczytu wydatków.")
 	}
 	var expiry any
 	if input.Expires != "" {
@@ -114,7 +117,7 @@ func authenticateBearer(r *http.Request, db credentialReader) (User, error) {
 	if err := json.Unmarshal([]byte(packed), &scopes); err != nil {
 		return User{}, err
 	}
-	if required == "" || !slices.Contains(scopes, required) {
+	if required == "" || !slices.Contains(scopes, required) || required == "expenses:write" && !slices.Contains(scopes, "expenses:read") {
 		return User{}, web.Error{Status: 403, Message: "Token nie ma dostępu do tej operacji."}
 	}
 	user.tokenScopes = scopes
@@ -127,6 +130,10 @@ func AllowsScope(r *http.Request, scope string) bool {
 
 func tokenScope(pattern string) string {
 	switch pattern {
+	case "GET /api/expenses", "GET /api/expenses/{id}", "GET /api/expenses/summary", "GET /api/expense-categories", "GET /api/expenses/currency", "GET /api/expenses/csv/export", "GET /api/expenses/csv/template":
+		return "expenses:read"
+	case "POST /api/expenses", "PATCH /api/expenses/{id}", "DELETE /api/expenses/{id}", "POST /api/expense-categories", "PATCH /api/expense-categories/{id}", "DELETE /api/expense-categories/{id}", "POST /api/expenses/csv/preview", "POST /api/expenses/csv/import":
+		return "expenses:write"
 	case "GET /api/reminders", "GET /api/reminders/{id}":
 		return "reminders:read"
 	case "POST /api/reminders", "PATCH /api/reminders/{id}", "POST /api/reminders/{id}/resolve", "POST /api/reminders/{id}/cancel":

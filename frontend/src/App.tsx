@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
+import { AnchoredPopover } from './components/ui/AnchoredPopover'
+import { ExpenseSheet } from './features/expenses/ExpenseSheet'
+import { ExpensesView } from './features/expenses/ExpensesView'
+import { useExpenseOptions, type Identity } from './features/expenses/expenses'
 import { ToastProvider } from './components/ui/ToastProvider'
 import { animateEnter } from './components/ui/motion'
 import { UserAvatar } from './components/UserAvatar'
@@ -18,11 +22,12 @@ import {
   LayoutDashboard,
   ListChecks,
   Plus,
+  Wallet,
   Settings,
   type LucideProps,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { loadSession, logout, type SessionState } from './lib/homescore'
+import { loadSession, logout, type SessionState, type GuestSession } from './lib/homescore'
 import { AuthShell, BrandLockup, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
 import { catalogueAdmin, maintenanceTabs } from './features/settings/maintenanceTabs'
 import { SettingsTiles } from './features/settings/SettingsTiles'
@@ -46,6 +51,7 @@ const routes: AppRoute[] = [
   { path: '/', label: 'common.home', title: 'common.home', icon: LayoutDashboard },
   { path: '/zadania', label: 'common.tasks', title: 'common.tasks', icon: ListChecks },
   { path: '/tydzien', label: 'common.week', title: 'common.week', icon: CalendarDays },
+  { path: '/wydatki', label: 'expense.titleNav', title: 'expense.titleNav', icon: Wallet },
   { path: '/statystyki', label: 'statistics.title', title: 'statistics.title', icon: BarChart3 },
   { path: '/historia', label: 'common.history', title: 'common.history', icon: History },
   { path: '/przypomnienia', label: 'reminders.title', title: 'reminders.title', icon: Bell },
@@ -72,9 +78,10 @@ function App() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('homescore-sidebar') === 'collapsed')
   const [path, setPath] = useState(getCurrentPath)
   const [adding, setAdding] = useState(false)
+  const [addingExpense, setAddingExpense] = useState(false)
   const [sendingReminder, setSendingReminder] = useState(false)
   const queryClient = useQueryClient()
-  const [state, setState] = useState<SessionState | { needsSetup: boolean } | null>(null)
+  const [state, setState] = useState<SessionState | GuestSession | null>(null)
   const [sessionError, setSessionError] = useState('')
   const [reconnecting, setReconnecting] = useState(false)
   const session = state && 'user' in state ? state : null
@@ -88,6 +95,7 @@ function App() {
         const nextPath = getCurrentPath()
         if (nextPath !== path) {
           setAdding(false)
+          setAddingExpense(false)
           setSendingReminder(false)
           setPath(nextPath)
         }
@@ -117,6 +125,7 @@ function App() {
       queryClient.clear()
       currentUser.current = user
       setAdding(false)
+      setAddingExpense(false)
       setSendingReminder(false)
     }
     setSessionError('')
@@ -184,6 +193,7 @@ function App() {
 
     window.history.pushState(null, '', nextPath)
     setAdding(false)
+    setAddingExpense(false)
     setSendingReminder(false)
     setPath(nextPath)
     window.scrollTo(0, 0)
@@ -210,6 +220,8 @@ function App() {
     }
     if (activeRoute.path === '/zadania')
       return <TaskCatalog key={path} householdId={session.household.id} path={path} userId={session.user.id} />
+    if (activeRoute.path === '/wydatki') return <ExpensesView
+      identity={{ household: session.household.id, actor: session.user.id }} owner={session.user.role === 'owner'} />
     if (path === '/statystyki') return <StatisticsView householdId={session.household.id} />
     if (activeRoute.path === '/przypomnienia') return <RemindersView key={path} householdId={session.household.id} actor={session.user.id}
       id={path.split('/')[2]} onInbox={() => navigate('/przypomnienia')} />
@@ -265,7 +277,7 @@ function App() {
 
   if (!session) {
     return 'needsSetup' in state && state.needsSetup ? (
-      <SetupScreen onCreated={accountChanged} />
+      <SetupScreen onCreated={accountChanged} currencies={state.expense_currencies ?? { PLN: 2 }} />
     ) : (
       <LoginScreen onLoggedIn={accountChanged} />
     )
@@ -294,6 +306,7 @@ function App() {
     ...(session.user.role === 'owner' ? Object.fromEntries([...maintenanceTabs, catalogueAdmin].map(({ path, label }) => [path, t(label)])) : {}),
   }
   const title = settingsTitles[path] ?? t(activeRoute.title)
+  const expenseIdentity = { household: session.household.id, actor: session.user.id }
   const shell = (
     <div className={collapsed ? 'app-shell collapsed' : 'app-shell'} key={session.user.id}>
       <aside className="desktop-sidebar">
@@ -325,6 +338,8 @@ function App() {
           </div>
         </div>
         {sendingReminder && <ReminderComposer householdId={session.household.id} actor={session.user.id} onClose={() => setSendingReminder(false)} />}
+        <ExpenseOptionsPrefetch identity={expenseIdentity} />
+        {addingExpense && <ExpenseSheet identity={expenseIdentity} onClose={() => setAddingExpense(false)} />}
         {adding && <CompletionSheet householdId={session.household.id} onClose={() => setAdding(false)} />}
         <main className={activeRoute.path === '/ustawienia' ? 'view-panel settings-view' : 'view-panel'}>
           {settingsTitles[path] && (
@@ -339,12 +354,22 @@ function App() {
                 <SendReminderButton householdId={session.household.id} actor={session.user.id} dashboard={false}
                   onClick={() => { if (canLeaveDraft()) setSendingReminder(true) }} />
               )}
-              {activeRoute.path !== '/ustawienia' && activeRoute.path !== '/statystyki' && activeRoute.path !== '/przypomnienia' && (
-                <button type="button" className="completion-launch primary-button"
-                  aria-label={t('navigation.addCompletion')} onClick={() => { if (canLeaveDraft()) setAdding(true) }}>
-                  <Plus aria-hidden="true" /> <span>{t('navigation.addCompletion')}</span>
-                </button>
-              )}
+              {activeRoute.path === '/wydatki' ?
+                <button type="button" className="completion-launch primary-button" aria-label={t('expense.add')}
+                  onClick={() => { if (canLeaveDraft()) setAddingExpense(true) }}>
+                  <Wallet aria-hidden="true" /><span>{t('expense.add')}</span>
+                </button> :
+                <AnchoredPopover label={t('expense.quickActions')} buttonClassName="completion-launch primary-button"
+                  trigger={<><Plus aria-hidden="true" /><span>{t('expense.quickActions')}</span></>}>
+                  {close => <>
+                    <button type="button" onClick={() => { close(); if (canLeaveDraft()) setAdding(true) }}>
+                      <ListChecks aria-hidden="true" />{t('navigation.addCompletion')}
+                    </button>
+                    <button type="button" onClick={() => { close(); if (canLeaveDraft()) setAddingExpense(true) }}>
+                      <Wallet aria-hidden="true" />{t('expense.add')}
+                    </button>
+                  </>}
+                </AnchoredPopover>}
             </div>
           </header>
           {sessionError && !reconnecting && (
@@ -428,6 +453,11 @@ function Navigation({
         })}
     </nav>
   )
+}
+
+function ExpenseOptionsPrefetch({ identity }: { identity: Identity }) {
+  useExpenseOptions(identity)
+  return null
 }
 
 export default App

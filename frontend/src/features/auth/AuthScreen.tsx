@@ -80,10 +80,11 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> })
   )
 }
 
-export function SetupScreen({ onCreated }: { onCreated: () => Promise<void> }) {
+export function SetupScreen({ onCreated, currencies }: { onCreated: () => Promise<void>; currencies: Record<string, number> }) {
   const { t, i18n } = useTranslation()
   const [error, setError] = useState<{ value: unknown } | null>(null)
   const [householdName, setHouseholdName] = useState<string | null>(null)
+  const [currency, setCurrency] = useState<string>()
   const [pending, setPending] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -92,7 +93,7 @@ export function SetupScreen({ onCreated }: { onCreated: () => Promise<void> }) {
     setPending(true)
     setError(null)
     try {
-      await setup({ ...accountInput(form), household: String(form.get('household') ?? ''), locale: accountLanguage(i18n.language, undefined) })
+      await setup({ ...accountInput(form), household: String(form.get('household') ?? ''), locale: accountLanguage(i18n.language, undefined), expense_currency: String(form.get('expense_currency') ?? 'PLN') })
       await onCreated()
     } catch (error) {
       setError({ value: error })
@@ -108,6 +109,11 @@ export function SetupScreen({ onCreated }: { onCreated: () => Promise<void> }) {
           {t('auth.householdName')}
           <input autoComplete="organization" name="household" required value={householdName ?? t('auth.householdPlaceholder')}
             onChange={(event) => setHouseholdName(event.target.value)} maxLength={120} />
+        </label>
+        <label>{t('expense.currency')}
+          <select name="expense_currency" value={currency ?? (i18n.language === 'pl' ? 'PLN' : currencies.EUR !== undefined ? 'EUR' : 'PLN')} onChange={event => setCurrency(event.target.value)}>
+            {Object.keys(currencies).sort().map(code => <option key={code}>{code}</option>)}
+          </select>
         </label>
         <AccountFields />
         {error && <p className="form-error" role="alert">{errorMessage(error.value, t('auth.setupFailed'))}</p>}

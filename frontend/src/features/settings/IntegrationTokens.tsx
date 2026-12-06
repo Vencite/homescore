@@ -13,6 +13,8 @@ const permissions = {
   'catalog:write': 'tokens.catalogScope',
   'reminders:read': 'reminders.readScope',
   'reminders:write': 'reminders.writeScope',
+  'expenses:read': 'expense.readScope',
+  'expenses:write': 'expense.writeScope',
   'goals:write': 'tokens.goalsScope',
 }
 
@@ -45,9 +47,11 @@ export function IntegrationTokens() {
     if (change.isPending) return
     const form = new FormData(event.currentTarget)
     const expires = String(form.get('expires') ?? '')
+    const scopes = form.getAll('scope').map(String)
+    if (scopes.includes('expenses:write') && !scopes.includes('expenses:read')) scopes.push('expenses:read')
     change.mutate({
       name: String(form.get('name') ?? ''),
-      scopes: form.getAll('scope').map(String),
+      scopes,
       expires: expires ? new Date(expires).toISOString() : undefined,
     })
   }

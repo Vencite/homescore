@@ -15,6 +15,7 @@ export function Dialog({
   drawer = false,
   swipe = true,
   fullScreen = false,
+  focusField = false,
   className,
   footer,
 }: {
@@ -28,6 +29,7 @@ export function Dialog({
   drawer?: boolean
   swipe?: boolean
   fullScreen?: boolean
+  focusField?: boolean
   className?: string
   footer?: (dismiss: () => void) => ReactNode
 }) {
@@ -70,7 +72,7 @@ export function Dialog({
     }
     showDrawer()
     if (drawer) inline.addEventListener('change', switchDrawer)
-    if (drawer || (dialog.classList.contains('compact-dialog') && mobile.matches)) {
+    if (drawer || (dialog.classList.contains('compact-dialog') && mobile.matches && !dialog.hasAttribute('data-focus-field'))) {
       dialog.querySelector<HTMLButtonElement>('.sheet-header button')?.focus()
     } else dialog.querySelector<HTMLElement>('[data-initial-focus="true"]')?.focus()
     return () => {
@@ -131,6 +133,7 @@ export function Dialog({
       ref={ref}
       className={[drawer ? 'filter-drawer' : compact ? 'compact-dialog' : '', className].filter(Boolean).join(' ')}
       aria-labelledby={id}
+      data-focus-field={focusField ? '' : undefined}
       data-swipe={swipe && !fullScreen ? '' : undefined}
       data-sheet-fullscreen={fullScreen ? '' : undefined}
       onClickCapture={event => {

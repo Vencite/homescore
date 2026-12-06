@@ -19,6 +19,8 @@ Use the instance address, such as `https://homescore.example.test`, with the `/a
 | `goals:write` | Set weekly goals |
 | `reminders:read` | Read reminders where the token actor is a participant |
 | `reminders:write` | Send and manage reminders as the token actor |
+| `expenses:read` | Read shared expense records, categories and export CSV |
+| `expenses:write` | Edit shared expense records and categories, and preview or import CSV. Requires `expenses:read` |
 | Session only | Tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
 
 ## Response format
@@ -518,3 +520,69 @@ HTTP 200 on a write means queued. Read `operation.id` and `phase` for the outcom
 Before setup and sign-in, the browser uses its locally chosen language, then the first supported browser preference, then Polish. After sign-in the account override takes precedence over the household default, with Polish as the fallback. Signing out restores the anonymous selection. Server messages remain available to existing API clients, and clients can use machine-readable codes and reasons.
 
 Password-reset email uses the recipient’s effective account language. The SMTP test uses the initiating administrator’s effective language. Use the same locale for subject, plain text and HTML. The reset endpoint must keep a uniform public response and never disclose the recipient's locale.
+
+## Household expenses
+
+Active members can read and modify shared expenses and their categories. Expense
+Bearer scopes are explicit. Reads require `expenses:read`, and writes require
+both `expenses:read` and `expenses:write`. Currency changes require an owner
+session. An existing general `read` token cannot access expenses. Setup accepts
+an optional `expense_currency` and a fresh setup session includes
+`expense_currencies` with the supported exponents. Existing households and
+clients default to PLN. After the first expense the currency stays locked,
+even if the journal is emptied.
+
+| Request | Session access and input | Result |
+| --- | --- | --- |
+| `GET /api/expenses` | Member. Filters: `dateFrom`, `dateTo`, `payer`, `participant`, `category` (use `-` for uncategorized) and `q` (title substring). Optional `limit` (1–100, default 50) and `before` cursor | `{items,next}` sorted by actual date, creation time and ID descending. Empty `next` marks the final page |
+| `POST /api/expenses` | Member. Minimum input `{"amount_minor":2450,"idempotency_key":"example"}` | Expense with amount, currency, date, payer, allocations, provenance and revision |
+| `GET /api/expenses/{id}` | Member | Expense or 404 |
+| `PATCH /api/expenses/{id}` | Member. Send current `revision` and changed fields | Corrected expense with incremented revision. Omitted values remain; blank title/category clears it |
+| `DELETE /api/expenses/{id}` | Member. JSON with current `revision` | `null`. Deleted identities cannot be recreated through a retry |
+| `GET /api/expenses/summary` | Member. Same filters as the journal without pagination | Whole filtered total, separate paid and allocated totals per member, category totals and previous total for a complete calendar month filter |
+| `GET /api/expenses/currency` | Member | Currency, exponent, lock, supported ISO codes, local date and member IDs, display names and active states |
+| `PUT /api/expenses/currency` | Owner session. `{"currency":"EUR"}` | Updated currency settings or 409 `expense_currency_locked` |
+| `GET /api/expense-categories` | Member | Active and archived expense categories |
+| `POST /api/expense-categories` | Member. `{"name":"Groceries"}` | Expense category |
+| `PATCH /api/expense-categories/{id}` | Member. New `name` | Renamed category |
+| `DELETE /api/expense-categories/{id}` | Member | `null`. Archives the category and retains historical references |
+| `GET /api/expenses/csv/export` | Member. Same filters as the journal without pagination | UTF-8 allocation CSV |
+| `GET /api/expenses/csv/template` | Member | UTF-8 sample for the active currency and actor |
+| `POST /api/expenses/csv/preview` | Member. Multipart `file` and optional JSON-string `mapping` field | Ready/duplicate counts, issues, total and a confirmation when valid |
+| `POST /api/expenses/csv/import` | Member. Same file and mapping plus reviewed `confirmation` | `{created,duplicates}`. Atomic on failure. Confirmation belongs to the actor and exact resolved review |
+
+Amounts are positive integers in minor units up to 1,000,000,000,000. The
+household total stays within the JavaScript exact integer range. Omitted
+expense date defaults to today in the instance timezone. Future expenses
+are rejected. Omitted payer defaults to the actor. Omitted allocation
+defaults to the payer on creation. On update a payer-only allocation follows
+the payer and amount, while custom splits are preserved and must still sum
+to the new total. Send either `allocations` entries with `member_id` and
+`amount_minor`, or `equal_members` as member IDs. Equal allocation distributes
+remainder minor units in ascending member ID order. Zero shares are omitted
+by equal allocation. Payer and beneficiary are independent. Inactive
+references can be retained on edit and cannot be newly assigned. A
+participant filter selects expenses with that member's allocation and keeps
+each selected expense's full amount in the total.
+
+POST keys are scoped to actor and household. The same normalized input
+replays the creation response. Different content returns 409
+`idempotency_conflict`, and a deleted expense returns 404. Stale edit/delete
+returns 409 `expense_stale`. Unresolved or changed CSV reviews return 409
+`expense_csv_changed`; preview again before confirming. Other validation
+errors expose stable `expense_*` reasons.
+
+Expense CSV v1 uses the header
+`expense_ref,date,title,currency,amount,payer_ref,payer_name,category,note,allocation_member_ref,allocation_member_name,allocation_amount`.
+Each allocation gets a row. Repeat the expense fields consistently and
+preserve blank titles and categories. Exports use the currency's canonical
+decimal precision. Imports accept a UTF-8 BOM, semicolon or comma delimiters,
+and decimal comma when correctly delimited or quoted. The file limit is
+2 MiB and 5000 allocation rows. Map ambiguous or missing references
+explicitly via `{"members":{"foreign-id":"member-id"},"categories":{"Label":{"id":"category-id"}}}`.
+Use `{"name":"New label"}` to explicitly create a category. Imports never
+create members. Text starting with a spreadsheet formula marker or an
+apostrophe is exported with a protective apostrophe, and import reverses
+that convention. Expense references persist across retries and deletion.
+Identical live entries are skipped; conflicting or deleted references are
+rejected. For intentional duplicates assign a new reference.

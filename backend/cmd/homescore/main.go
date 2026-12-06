@@ -22,6 +22,7 @@ import (
 	"homescore/internal/catalog"
 	"homescore/internal/completions"
 	"homescore/internal/database"
+	"homescore/internal/expenses"
 	"homescore/internal/maintenance"
 	"homescore/internal/recommendations"
 	"homescore/internal/reminders"
@@ -213,6 +214,7 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	catalog.Service{DB: db, Location: location}.Register(mux, session)
 	reminders.Service{DB: db}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
+	expenses.Service{DB: db, Location: location}.Register(mux, session)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
 	recommendations.Service{Location: location, Tasks: taskCatalog}.Register(mux, session.Require)
 }

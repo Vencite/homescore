@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"homescore/internal/money"
 	"homescore/internal/web"
 
 	"golang.org/x/crypto/bcrypt"
@@ -194,6 +195,9 @@ func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if errors.Is(err, unauthorized) {
 		var setup bool
 		err := s.DB.QueryRowContext(r.Context(), "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&setup)
+		if setup && err == nil {
+			return map[string]any{"needsSetup": true, "expense_currencies": money.Currencies()}, nil
+		}
 		return map[string]bool{"needsSetup": setup}, err
 	}
 	if err != nil {
@@ -219,7 +223,8 @@ func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
 	var input struct {
 		accountInput
-		Locale json.RawMessage `json:"locale"`
+		Locale          json.RawMessage `json:"locale"`
+		ExpenseCurrency *string         `json:"expense_currency"`
 	}
 	if err := web.Decode(w, r, &input); err != nil {
 		return nil, err
@@ -260,6 +265,14 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if locale != nil {
 		if _, err := tx.ExecContext(r.Context(), "UPDATE household_preferences SET locale=? WHERE id=1", *locale); err != nil {
+			return nil, err
+		}
+	}
+	if input.ExpenseCurrency != nil {
+		if _, ok := money.Currencies()[*input.ExpenseCurrency]; !ok {
+			return nil, web.Error{Status: 400, Reason: "expense_currency", Message: "Nieobsługiwana waluta."}
+		}
+		if _, err := tx.ExecContext(r.Context(), "UPDATE household_preferences SET expense_currency=? WHERE id=1", *input.ExpenseCurrency); err != nil {
 			return nil, err
 		}
 	}

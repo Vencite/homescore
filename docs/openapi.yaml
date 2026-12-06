@@ -4,6 +4,393 @@ info:
   version: 0.2.0
   description: See API.md for permissions and examples. Any route can return 503 service_updating during maintenance.
 paths:
+  /api/expenses:
+    get:
+      summary: List filtered expenses
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: dateFrom, in: query, schema: {type: string, format: date}}
+      - {name: dateTo, in: query, schema: {type: string, format: date}}
+      - {name: payer, in: query, schema: {type: string}}
+      - {name: participant, in: query, schema: {type: string}}
+      - {name: category, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: before, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpensePage'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Create an expense
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseCreate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/{id}:
+    get:
+      summary: Read an expense
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Edit an expense at its current revision
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpensePatch'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Expense'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Delete an expense at its current revision
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseRevision'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/summary:
+    get:
+      summary: Total all expenses matching the filters
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: dateFrom, in: query, schema: {type: string, format: date}}
+      - {name: dateTo, in: query, schema: {type: string, format: date}}
+      - {name: payer, in: query, schema: {type: string}}
+      - {name: participant, in: query, schema: {type: string}}
+      - {name: category, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseSummary'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/currency:
+    get:
+      summary: Read household currency, supported exponents and member references
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCurrency'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    put:
+      summary: Set currency before the first expense
+      x-session-role: owner
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseCurrencyInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCurrency'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expense-categories:
+    get:
+      summary: List active and historical expense categories
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategories'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    post:
+      summary: Create an expense category
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseCategoryInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategory'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expense-categories/{id}:
+    patch:
+      summary: Rename an expense category
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExpenseCategoryInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCategory'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    delete:
+      summary: Archive an expense category
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/csv/export:
+    get:
+      summary: Download filtered expense allocations
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      - {name: dateFrom, in: query, schema: {type: string, format: date}}
+      - {name: dateTo, in: query, schema: {type: string, format: date}}
+      - {name: payer, in: query, schema: {type: string}}
+      - {name: participant, in: query, schema: {type: string}}
+      - {name: category, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Success
+          content:
+            text/csv:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/csv/template:
+    get:
+      summary: Download a sample expense CSV
+      x-bearer-scope: expenses:read
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            text/csv:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/csv/preview:
+    post:
+      summary: Review an expense CSV and obtain confirmation
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ExpenseCSVUpload'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCSVReport'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/expenses/csv/import:
+    post:
+      summary: Commit a reviewed expense CSV atomically
+      x-bearer-scope: expenses:write
+      security: [{sessionCookie: []}, {integrationBearer: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ExpenseCSVCommit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExpenseCSVResult'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '404': {$ref: '#/components/responses/HTTP404'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/settings/mail:
     get:
       summary: Read SMTP settings
@@ -1896,6 +2283,160 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    ExpenseCurrencyCode: {type: string, enum: [PLN, EUR, USD, GBP, CHF, CZK, SEK, NOK, DKK, JPY, KWD]}
+    ExpenseAmount: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+    ExpenseTotal: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+    ExpenseAllocation:
+      type: object
+      required: [member_id, amount_minor]
+      additionalProperties: false
+      properties:
+        member_id: {type: string}
+        amount_minor: {$ref: '#/components/schemas/ExpenseAmount'}
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {type: string, maxLength: 160}
+        amount_minor: {$ref: '#/components/schemas/ExpenseAmount'}
+        currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
+        date: {type: string, format: date}
+        payer_id: {type: string}
+        category_id: {type: string, description: Empty clears the category.}
+        note: {type: string, maxLength: 2000}
+        allocations: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/ExpenseAllocation'}}
+        equal_members: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string}}
+        revision: {type: integer, format: int64, minimum: 1}
+        idempotency_key: {type: string, minLength: 1, maxLength: 128}
+    ExpenseCreate:
+      allOf:
+      - {$ref: '#/components/schemas/ExpenseInput'}
+      - {type: object, required: [amount_minor, idempotency_key]}
+    ExpensePatch:
+      allOf:
+      - {$ref: '#/components/schemas/ExpenseInput'}
+      - {$ref: '#/components/schemas/ExpenseRevision'}
+    ExpenseRevision:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, format: int64, minimum: 1}
+    Expense:
+      type: object
+      required: [id, title, amount_minor, currency, date, payer_id, category_id, note, allocations, created_by, updated_by, created, updated, revision]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        amount_minor: {$ref: '#/components/schemas/ExpenseAmount'}
+        currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
+        date: {type: string, format: date}
+        payer_id: {type: string}
+        category_id: {type: string}
+        note: {type: string}
+        allocations: {type: array, items: {$ref: '#/components/schemas/ExpenseAllocation'}}
+        created_by: {type: string}
+        updated_by: {type: string}
+        created: {type: string, format: date-time}
+        updated: {type: string, format: date-time}
+        revision: {type: integer, format: int64, minimum: 1}
+    ExpensePage:
+      type: object
+      required: [items, next]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Expense'}}
+        next: {type: string}
+    ExpenseSummary:
+      type: object
+      required: [total_minor, previous_total_minor, previous_month, members, categories]
+      properties:
+        total_minor: {$ref: '#/components/schemas/ExpenseTotal'}
+        previous_total_minor: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991, nullable: true}
+        previous_month: {type: string}
+        members:
+          type: array
+          items:
+            type: object
+            required: [member_id, paid_minor, allocated_minor]
+            properties:
+              member_id: {type: string}
+              paid_minor: {$ref: '#/components/schemas/ExpenseTotal'}
+              allocated_minor: {$ref: '#/components/schemas/ExpenseTotal'}
+        categories:
+          type: array
+          items:
+            type: object
+            required: [category_id, amount_minor]
+            properties:
+              category_id: {type: string}
+              amount_minor: {$ref: '#/components/schemas/ExpenseTotal'}
+    ExpenseCurrencyInput:
+      type: object
+      required: [currency]
+      additionalProperties: false
+      properties:
+        currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
+    ExpenseCurrency:
+      type: object
+      required: [currency, exponent, locked, supported, today, members]
+      properties:
+        currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
+        exponent: {type: integer, minimum: 0, maximum: 3}
+        locked: {type: boolean}
+        supported: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 3}}
+        today: {type: string, format: date}
+        members: {type: array, items: {$ref: '#/components/schemas/ExpenseCategory'}}
+    ExpenseCategoryInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+    ExpenseCategory:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+    ExpenseCategories: {type: array, items: {$ref: '#/components/schemas/ExpenseCategory'}}
+    ExpenseCSVUpload:
+      type: object
+      required: [file]
+      properties:
+        file: {type: string, format: binary}
+        mapping: {type: string, description: JSON member and category mappings}
+    ExpenseCSVCommit:
+      allOf:
+      - {$ref: '#/components/schemas/ExpenseCSVUpload'}
+      - type: object
+        required: [confirmation]
+        properties:
+          confirmation: {type: string}
+    ExpenseCSVReport:
+      type: object
+      required: [rows, ready, duplicates, total_minor, currency, issues]
+      properties:
+        rows: {type: integer}
+        ready: {type: integer}
+        duplicates: {type: integer}
+        total_minor: {$ref: '#/components/schemas/ExpenseTotal'}
+        currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}
+        issues:
+          type: array
+          items:
+            type: object
+            required: [row, field, value]
+            properties:
+              row: {type: integer}
+              field: {type: string}
+              value: {type: string}
+        confirmation: {type: string}
+    ExpenseCSVResult:
+      type: object
+      required: [created, duplicates]
+      properties:
+        created: {type: integer}
+        duplicates: {type: integer}
     CSVReconcile:
       type: object
       required: [version]
@@ -2093,7 +2634,7 @@ components:
           type: string, minLength: 1, maxLength: 120}}, required: [name, email, password], additionalProperties: false}
     Setup: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, email: {type: string, format: email,
           maxLength: 254}, password: {type: string, minLength: 12, maxLength: 72, writeOnly: true, format: password}, household: {
-          type: string, minLength: 1, maxLength: 120}, locale: {$ref: '#/components/schemas/Locale'}}, required: [name, email, password, household], additionalProperties: false}
+          type: string, minLength: 1, maxLength: 120}, locale: {$ref: '#/components/schemas/Locale'}, expense_currency: {$ref: '#/components/schemas/ExpenseCurrencyCode'}}, required: [name, email, password, household], additionalProperties: false}
     Login: {type: object, properties: {email: {type: string, format: email, maxLength: 254}, password: {type: string, minLength: 12,
           maxLength: 72, writeOnly: true, format: password}, remember: {type: boolean}}, required: [email, password], additionalProperties: false}
     User: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, role: {type: string, enum: [
@@ -2105,17 +2646,17 @@ components:
           enum: [member, owner]}, household: {type: string, minLength: 1}, active: {type: boolean}, expand: {type: object,
           properties: {user: {$ref: '#/components/schemas/User'}}, required: [user]}}, required: [id, user, role, household,
         active, expand]}
-    Session: {oneOf: [{type: object, properties: {needsSetup: {type: boolean}}, required: [needsSetup]}, {type: object, properties: {
+    Session: {oneOf: [{type: object, properties: {needsSetup: {type: boolean}, expense_currencies: {type: object, additionalProperties: {type: integer, minimum: 0, maximum: 3}}}, required: [needsSetup]}, {type: object, properties: {
             user: {$ref: '#/components/schemas/User'}, household: {type: object, properties: {id: {type: string, minLength: 1},
                 name: {type: string}, locale: {$ref: '#/components/schemas/Locale'}}, required: [id, name]}}, required: [user, household]}]}
     TokenInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 80}, scopes: {type: array, items: {
-            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, expires: {type: string, format: date-time}},
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write', 'expenses:read', 'expenses:write']}}, expires: {type: string, format: date-time}},
       required: [name], additionalProperties: false}
     Token: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array, items: {
-            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, issued: {type: string}, expires: {
+            type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write', 'expenses:read', 'expenses:write']}}, issued: {type: string}, expires: {
           type: string, format: date-time, nullable: true}}, required: [id, name, scopes, issued, expires]}
     IssuedToken: {type: object, properties: {id: {type: string, minLength: 1}, name: {type: string}, scopes: {type: array,
-          items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write']}}, issued: {type: string},
+          items: {type: string, enum: [read, 'catalog:write', 'completions:write', 'goals:write', 'reminders:read', 'reminders:write', 'expenses:read', 'expenses:write']}}, issued: {type: string},
         expires: {type: string, format: date-time, nullable: true}, token: {type: string, pattern: '^[a-f0-9]{64}$'}}, required: [
         id, name, scopes, issued, expires, token]}
     Room: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 120}, icon: {type: string, maxLength: 64, example: "mdi:bird"},

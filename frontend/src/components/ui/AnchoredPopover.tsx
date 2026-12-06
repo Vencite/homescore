@@ -1,10 +1,11 @@
 import { useId, useRef, type ReactNode } from 'react'
 
-export function AnchoredPopover({ trigger, label, iconOnly, triggerId, children }: {
+export function AnchoredPopover({ trigger, label, iconOnly, triggerId, buttonClassName, children }: {
   trigger: ReactNode
   label: string
   iconOnly?: boolean
   triggerId?: string
+  buttonClassName?: string
   children: (close: () => void) => ReactNode
 }) {
   const id = useId()
@@ -17,7 +18,7 @@ export function AnchoredPopover({ trigger, label, iconOnly, triggerId, children 
   }
   return (
     <div className="popover-anchor">
-      <button id={buttonId} type="button" className={iconOnly ? 'icon-button' : undefined}
+      <button id={buttonId} type="button" className={buttonClassName ?? (iconOnly ? 'icon-button' : undefined)}
         popoverTarget={id} aria-label={label} onClick={(event) => {
           const box = event.currentTarget.getBoundingClientRect()
           ref.current?.style.setProperty('--anchor-right', Math.max(8, window.innerWidth - box.right) + 'px')

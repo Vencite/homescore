@@ -34,8 +34,10 @@ export function getUserAvatarUrl(user?: AuthUser | null): string | null {
   return `/api/avatars/${encodeURIComponent(user.id)}/${encodeURIComponent(user.avatar)}`
 }
 
+export type GuestSession = { needsSetup: boolean; expense_currencies?: Record<string, number> }
+
 export function loadSession() {
-  return api<SessionState | { needsSetup: boolean }>('/session')
+  return api<SessionState | GuestSession>('/session')
 }
 
 export function login(email: string, password: string, remember: boolean) {
@@ -46,7 +48,7 @@ export function logout() {
   return api('/logout', 'POST')
 }
 
-export function setup(input: AccountInput & { household: string; locale: Language }) {
+export function setup(input: AccountInput & { household: string; locale: Language; expense_currency?: string }) {
   return api('/setup', 'POST', input)
 }
 

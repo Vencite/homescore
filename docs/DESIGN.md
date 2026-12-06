@@ -110,3 +110,11 @@ when switching. Keep quick execution prominent and place catalogue creation
 in the existing overflow, with a direct action in the empty state. Use an
 in-place acknowledgement after successful saves and the shared toast for
 status and undo.
+
+## Expense entry
+
+Open the amount field first and keep one save action in the shared sheet
+footer. Keep the date, payer, category, note and split in optional details,
+with a compact summary outside the disclosure. For entries without a title,
+display the amount once as the row title and include the actual date in its
+accessible name. Keep paid and allocated amounts labelled separately.

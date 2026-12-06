@@ -136,3 +136,15 @@ Workload reads a consistent catalogue and goal snapshot independently of
 completion activity. Coverage is disclosed as possible overlap in standalone
 estimates. Calibration commits only selected task points after recomputing
 the owner-approved plan in a SQLite writer transaction.
+
+## Expenses
+
+[Expenses](../backend/internal/expenses/) owns the journal, allocations,
+categories, currency, and CSV identities. It stores exact integer minor
+units. A single transaction updates each entry and its allocations, locks
+the currency on first use and retains retry identities after deletion.
+Revision checks prevent concurrent editors from overwriting one another.
+Paid totals and allocated totals each sum to the household total, with
+allocation independent of payer. Archived references remain in history.
+Expenses stay outside task scoring and catalogue deletion and are included
+in the SQLite backup. See the [expense API](API.md#household-expenses).

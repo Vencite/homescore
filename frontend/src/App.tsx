@@ -14,7 +14,7 @@ import { ApiUserContext, setApiUser } from './lib/api'
 import { useEffect, useCallback, useRef, useLayoutEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { loadSession, logout, type SessionState, type GuestSession } from './lib/homescore'
-import { AuthShell, BrandLockup, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
+import { AuthShell, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
 import { catalogueAdmin, maintenanceTabs } from './features/settings/maintenanceTabs'
 import { SettingsTiles } from './features/settings/SettingsTiles'
 import { RoomsManager } from './views/RoomsManager'
@@ -179,6 +179,9 @@ function App() {
   const homeActions = prefs.dashboard.widgets.includes('reminders') ? ['completion', 'reminder'] : ['completion']
   const pageLauncher = launcher.filter(([id]) => id !== context?.[0] &&
     (activePath !== destinations.home.path || !homeActions.includes(id)))
+  // The phone floating button keeps every configured action; the dashboard already has
+  // its own entry points, but the thumb-reachable menu should not lose choices.
+  const floatingLauncher = layoutName === 'mobile' && !context ? launcher : pageLauncher
   const ActiveAction = actionId ? ordered<Action>(quickActions, [actionId], role)[0]?.[1].Component : undefined
   function openAction(id: string) {
     if (!actionId && canLeaveDraft()) setActionId(id)
@@ -271,11 +274,8 @@ function App() {
   const profile = (
     <button className="profile-link" aria-label={t('navigation.profile')} onClick={() => navigate(settingsRoute.path)}>
       <UserAvatar user={session.user} />
-      <span>
-        <strong>{session.user.name || session.user.email}</strong>
-        <small>{t('common.settings')}</small>
-      </span>
-      <settingsRoute.icon size={17} />
+      <strong>{session.user.name || session.user.email}</strong>
+      <settingsRoute.icon size={17} aria-hidden="true" />
     </button>
   )
   const settingsTitles: Record<string, string> = {
@@ -298,16 +298,18 @@ function App() {
       <aside className="desktop-sidebar">
         <div className="sidebar-head">
           {collapsed ? <BrandSygnet className="sidebar-sygnet" /> : <BrandWordmark className="sidebar-logo" />}
-          <SidebarToggle collapsed={collapsed} preferences={prefs} household={session.household.id} actor={session.user.id} />
         </div>
         <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.desktop} />
-        {profile}
+        <div className="sidebar-foot">
+          {profile}
+          <SidebarToggle collapsed={collapsed} preferences={prefs} household={session.household.id} actor={session.user.id} />
+        </div>
       </aside>
       <div className="app-frame">
         {layoutName === 'mobile' && <div className="mobile-header">
           <div className="person">
             <MobileNavigation key={path} role={role} layout={prefs.mobile} activePath={activePath} navigate={navigate} />
-            <BrandLockup />
+            <BrandWordmark className="mobile-logo" />
           </div>
           {profile}
         </div>}
@@ -329,7 +331,7 @@ function App() {
                     <Icon aria-hidden="true" />{t(label)}
                   </button>
               })()}
-              <QuickLauncher entries={pageLauncher} floating={!context} secondary={Boolean(context)} open={openAction} />
+              <QuickLauncher entries={floatingLauncher} floating={!context} secondary={Boolean(context)} open={openAction} />
             </div>
           </header>
           {sessionError && !reconnecting && (

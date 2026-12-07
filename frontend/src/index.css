@@ -45,7 +45,6 @@ input::placeholder,.search-launch { color: var(--muted) }
 .nav-link { justify-content: flex-start; color: var(--muted); border: 0; gap: var(--space-3); padding: var(--space-3) var(--space-4) }
 .nav-link.active,.segments button[aria-pressed=true] { color: var(--hover); background: var(--selected) }
 .profile-link { margin-top: auto; justify-content: flex-start; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: var(--space-4) var(--space-1); color: inherit; text-align: left; min-width: 0 }
-.profile-link small { display: block; font-weight: var(--weight-400) }
 .profile-link strong { overflow-wrap: anywhere }
 .profile-link svg { margin-left: auto }
 .app-frame { margin-left: var(--sidebar-width); padding: var(--space-10) clamp(var(--space-6), 3vw, var(--space-9)); padding-bottom: max(var(--space-10), var(--page-toast-clearance)) }
@@ -155,8 +154,10 @@ button.settings-tile span:last-child { margin-left: auto }
   .mobile-menu-trigger { touch-action: manipulation }
   .mobile-menu-trigger svg { pointer-events: none }
   .mobile-header .person { flex-wrap: nowrap; gap: var(--space-2); min-width: 0 }
+  .mobile-header .mobile-logo { display: block; flex: none; width: var(--brand-logo); max-width: 100%; height: auto; fill: currentColor }
+  .mobile-header .mobile-logo [data-accent] { fill: var(--brand-accent) }
   .mobile-header .profile-link { border: 0; padding: var(--space-1); margin: 0; min-width: var(--control-size) }
-  .mobile-header .profile-link span:not(.user-avatar):not([aria-hidden]),.mobile-header .profile-link svg { display: none }
+  .mobile-header .profile-link span:not(.user-avatar):not([aria-hidden]),.mobile-header .profile-link strong,.mobile-header .profile-link svg { display: none }
   :root { --page-toast-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); scroll-padding-bottom: var(--page-toast-clearance) }
   .app-frame { margin: 0; padding: var(--space-3) var(--space-4) max(calc(var(--space-4) + env(safe-area-inset-bottom)), var(--page-toast-clearance)) }
   .page-head { align-items: center }
@@ -245,20 +246,23 @@ button.settings-tile svg:last-child { margin-left: auto }
 }
 .sidebar-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-1) }
 .sidebar-head > svg { flex: none }
-.sidebar-toggle { flex: none; padding-inline: 0; border-color: transparent; background: transparent; color: var(--muted) }
+.sidebar-foot { display:flex; align-items:stretch; gap:var(--space-1); width:calc(100% + 32px); margin: auto calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) }
+.sidebar-toggle { flex: none; align-self:center; padding-inline: 0; border-color: transparent; background: transparent; color: var(--muted) }
 .sidebar-toggle:enabled:hover { color: var(--text) }
-.desktop-sidebar .profile-link { width:calc(100% + 32px); margin: auto calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding:var(--space-4); min-height:var(--sidebar-collapsed); align-self:stretch }
+.desktop-sidebar .profile-link { flex: 1 1 auto; border-top: 1px solid var(--border); border-radius: 0; padding: var(--space-4) var(--space-1); min-width: 0 }
+.sidebar-foot .sidebar-toggle { border-top: 1px solid var(--border); border-radius: 0; min-width: var(--control-size); min-height: var(--sidebar-collapsed) }
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .app-frame,.desktop-sidebar { transition: margin-left var(--motion-layout) ease, width var(--motion-layout) ease }
 }
 @media(min-width:768px) {
   .collapsed .desktop-sidebar { width:var(--sidebar-collapsed); padding-inline:var(--space-2) }
-  .collapsed .desktop-sidebar .profile-link { width:calc(100% + 16px); margin-inline:calc(-1 * var(--space-2)); justify-content:center }
-  .collapsed .sidebar-head { flex-direction:column; gap:var(--space-3) }
-  .collapsed .sidebar-toggle { justify-content:center; padding-inline: 0 }
+  .collapsed .sidebar-foot { flex-direction:column-reverse; width:calc(100% + 16px); margin-inline:calc(-1 * var(--space-2)) }
+  .collapsed .desktop-sidebar .profile-link { justify-content:center; padding-inline: 0 }
+  .collapsed .sidebar-foot .sidebar-toggle { align-self:stretch; border-top: 0; border-bottom: 1px solid var(--border) }
+  .collapsed .sidebar-head { justify-content:center }
   .collapsed .app-frame { margin-left:var(--sidebar-collapsed) }
   .collapsed .sidebar-nav .nav-link { justify-content:center }
-  .collapsed .sidebar-nav span,.collapsed .desktop-sidebar .profile-link > span:not(.user-avatar),.collapsed .desktop-sidebar .profile-link > svg { display:none }
+  .collapsed .sidebar-nav span,.collapsed .desktop-sidebar .profile-link > strong,.collapsed .desktop-sidebar .profile-link > svg { display:none }
 }
 .score-metrics { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-4); color:var(--muted); font-size:var(--type-sm) }
 .score-metrics b { white-space:nowrap; color:var(--text-secondary) }

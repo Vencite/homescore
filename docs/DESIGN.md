@@ -51,9 +51,10 @@ thresholds aligned between CSS and their JavaScript media queries.
 
 Keep one primary quick action within thumb reach and move infrequent actions
 into one overflow or the relevant sheet. Below 768px the launcher without a
-contextual create action becomes the floating button; with one it stays in the
-page header. The home search opens quick completion. Avoid repeating actions
-already available in the view or its dashboard cards.
+contextual create action becomes the floating button and carries every
+configured quick action; with one it stays in the page header. The home search
+opens quick completion. Avoid repeating actions already available in the view
+or its dashboard cards.
 Give search room to expand next to one compact filter trigger. Use segments
 for peer modes and a select or menu for grouping, sorting, export and other
 secondary settings. Keep date navigation together and list rows to one
@@ -156,4 +157,6 @@ contextual create action, show any remaining quick actions in the header.
 Dashboard cards own their queries and mount only when enabled. Keep the
 greeting and search independent of the card layout. Preview settings locally
 until Save and require review when another device saves first. The sidebar rail
-follows the desktop label setting. Old unscoped sidebar storage is ignored.
+follows the desktop label setting and the toggle in the sidebar footer, next to
+the profile, switches it. The mobile header shows the wordmark alone. Old
+unscoped sidebar storage is ignored.

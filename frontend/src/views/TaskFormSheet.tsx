@@ -291,7 +291,7 @@ export function TaskFormSheet({ householdId, task, tasks, rooms, categories, onC
   )
   if (inline) return fields
   return (
-    <Dialog title={t('catalog.newTask')} dirty={dirty} pending={pending} onClose={onClose}>
+    <Dialog title={t('catalog.newTask')} dirty={dirty} pending={pending} onClose={onClose} fullScreen>
       {fields}
     </Dialog>
   )

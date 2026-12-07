@@ -152,6 +152,7 @@ export function CompletionSheet({
         {oneOff && !entry && <button type="submit" form={formId} value="continue" disabled={busy}>{t('completion.saveAnother')}</button>}
       </> : undefined}
       compact={newSelfCompletion || (!entry && !oneOff)}
+      fullScreen={!entry}
       dirty={dirty}
       pending={busy || correct.isPending}
       onClose={onClose}

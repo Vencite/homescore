@@ -37,7 +37,8 @@ part of the existing interface.
 - Native disclosure for optional details and `Dialog` for modal forms.
   Keep the form body scrollable and put persistent actions in the dialog
   footer. Keep non-default date, week, note and beneficiary visible in
-  completion flows.
+  completion flows. Creation forms open on full screen below 768px; edits,
+  confirmations and short read-only panels remain bottom sheets.
 
 The frontend test suite checks raw visual values in CSS declarations and
 reserves shared selectors for the shared stylesheet. Keep component styles
@@ -100,13 +101,14 @@ reinstalls it. Reinstallation may affect local browser data and sign-in state.
 
 Use `Dialog` for modal forms. Pass dirty and pending state so dismissal and
 browser navigation protect the active draft. Inline forms use the same
-navigation guard via `data-inline-draft`. Below 768px it presents a bottom
-sheet with a draggable header. A downward gesture from the top of a scroll body can also
-dismiss the sheet when the browser yields the gesture. The header works
+navigation guard via `data-inline-draft`. Below 768px creation forms use
+`fullScreen` so search results are not hidden behind the keyboard, while edits
+and short confirmations keep the bottom sheet. A bottom sheet has a draggable
+header, and a downward gesture from the top of a scroll body can also
+dismiss it when the browser yields the gesture. The header works
 independently of body scrolling. Form controls, nested scrolling, browser
 edges and horizontal gestures keep their usual behavior. The mobile navigation
-drawer also opens with a left-edge drag. Use `fullScreen`
-for fullscreen mobile forms such as CSV import, or `swipe={false}` where a
+drawer also opens with a left-edge drag. Use `swipe={false}` where a
 confirmation calls for an explicit action. Desktop dialogs remain centered
 and filter panels are in flow from 1024px. Mobile sheets reserve room for
 toasts so notifications cannot cover the form controls.

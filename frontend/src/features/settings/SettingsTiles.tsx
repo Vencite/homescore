@@ -173,7 +173,7 @@ function MemberForm({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title={t('members.add')} dirty={dirty} pending={pending} onClose={onClose}>
+    <Dialog title={t('members.add')} dirty={dirty} pending={pending} onClose={onClose} fullScreen>
     <form className="sheet-body profile-form" onChange={() => setDirty(true)} onSubmit={submit}>
       <AccountFields />
       {error && (

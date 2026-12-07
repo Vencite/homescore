@@ -44,16 +44,25 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
     await dialog.locator('.task-row').getByRole('button').tap()
     await failed
     assert(await input.evaluate(node => node === document.activeElement && node.selectionStart === 2 && node.selectionEnd === 4))
-    const cdp = await phone.newCDPSession(page)
-    await dialog.locator('.sheet-header').waitFor({ state: 'visible' })
-    const header = await dialog.locator('.sheet-header').boundingBox()
-    const x = Math.round(header.x + 35)
-    const y = Math.round(header.y + 14)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-    for (const distance of [12, 35, 65, 100, 145]) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + distance }] })
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    const fullscreen = await page.locator('dialog[open]').evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return { fullscreen: node.hasAttribute('data-sheet-fullscreen'), top: Math.round(box.top), height: Math.round(box.height) }
+    })
+    assert.equal(fullscreen.fullscreen, true)
+    assert.deepEqual([fullscreen.top, fullscreen.height], [0, 844])
+    await dialog.locator('.search-field input').fill('Fixture')
+    await page.waitForTimeout(300)
+    const visibleRows = await dialog.evaluate(node => {
+      const list = node.querySelector('ul')
+      if (!list) return 0
+      const box = node.getBoundingClientRect()
+      return [...list.querySelectorAll('.task-row')].filter(row => {
+        const rowBox = row.getBoundingClientRect()
+        return rowBox.top >= box.top && rowBox.bottom <= box.bottom
+      }).length
+    })
+    assert(visibleRows > 0)
+    await dialog.getByRole('button', { name: 'Close' }).click()
     await dialog.waitFor({ state: 'hidden' })
 
     await page.goto('/')
@@ -103,6 +112,22 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
     await page.waitForURL(baseURL + '/')
     await page.goForward()
     await page.waitForURL('**/wydatki')
+
+    await page.locator('.journal-row .popover-anchor > button').first().click()
+    await page.getByRole('button', { name: 'Details', exact: true }).click()
+    const detail = page.locator('dialog[open]')
+    await detail.waitFor()
+    const cdp = await phone.newCDPSession(page)
+    await page.waitForTimeout(400)
+    const handle = await detail.locator('.sheet-header').boundingBox()
+    const x = Math.round(handle.x + 35)
+    const y = Math.round(handle.y + 14)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (const distance of [12, 35, 65, 100, 145]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + distance }] })
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await detail.waitFor({ state: 'hidden' })
 
     const member = await phone.request.post('/api/members', { headers, data: {
       name: 'Member with a longer display name', email: 'member@example.test', password: 'fixture-password',

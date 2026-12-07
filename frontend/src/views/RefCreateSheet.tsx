@@ -117,7 +117,7 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
       ? t('catalog.editCategory')
       : t('catalog.addCategory')
   return (
-    <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose}>
+    <Dialog title={title} dirty={isDirty} pending={isSubmitting} onClose={onClose} fullScreen={!isEditing}>
       <form className="sheet-body task-form" onSubmit={handleSubmit(onSubmit)}>
         <label className="field">
           <span>{t('common.name')}</span>

@@ -116,3 +116,12 @@ test('sheet dismissal requires a proportional pull or a decisive downward flick'
   assert.equal(shouldDismissSheet(23, 600, 1), false)
   assert.equal(shouldDismissSheet(40, 600, -1), false)
 })
+
+test('creation sheets open full screen on phones while confirmations stay as sheets', () => {
+  const sheets = ['features/reminders/Reminders.tsx', 'features/completions/CompletionSheet.tsx',
+    'features/expenses/ExpenseSheet.tsx', 'views/TaskFormSheet.tsx', 'views/RefCreateSheet.tsx',
+    'features/settings/SettingsTiles.tsx'].map(path => readFileSync('src/' + path, 'utf8'))
+  for (const source of sheets) assert.match(source, /fullScreen/)
+  const css = readFileSync('src/index.css', 'utf8')
+  assert.match(css, /dialog\[data-sheet-fullscreen\] > \.sheet-body \{ flex: 1; align-content: start \}/)
+})

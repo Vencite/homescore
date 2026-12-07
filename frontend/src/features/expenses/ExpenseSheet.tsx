@@ -110,6 +110,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
   }
 
   return <Dialog title={t(entry ? 'expense.edit' : 'expense.add')} onClose={onClose} pending={pending} dirty={dirty} compact focusField
+    fullScreen={!entry}
     footer={() => <button type="submit" className="primary-button" form={formId} disabled={!valid || pending}>
       {pending ? t('common.saving') : minor && !entry ? t('expense.saveAmount', { amount: money(minor) }) : t('common.saveChanges')}
     </button>}>

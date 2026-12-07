@@ -1,5 +1,5 @@
 import { Menu, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dialog } from '../../components/ui/Dialog'
 import { useTranslation } from 'react-i18next'
 import { AnchoredPopover } from '../../components/ui/AnchoredPopover'
@@ -45,6 +45,35 @@ export function MobileNavigation({ navigate, ...props }: NavigationProps & { nav
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const label = t('navigation.menu')
+  useEffect(() => {
+    // Drag from the left edge to slide the drawer out; taps and Esc still work.
+    let start: { x: number; y: number } | undefined
+    const begin = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      start = event.touches.length === 1 && !open && touch.clientX <= 32 && !document.querySelector('dialog[open]')
+        ? { x: touch.clientX, y: touch.clientY } : undefined
+    }
+    const move = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      if (!start || !touch) return
+      const dx = touch.clientX - start.x
+      if (dx >= 48 && dx >= Math.abs(touch.clientY - start.y) * 2) {
+        start = undefined
+        setOpen(true)
+      }
+    }
+    const end = () => { start = undefined }
+    document.addEventListener('touchstart', begin, { passive: true })
+    document.addEventListener('touchmove', move, { passive: true })
+    document.addEventListener('touchend', end, { passive: true })
+    document.addEventListener('touchcancel', end, { passive: true })
+    return () => {
+      document.removeEventListener('touchstart', begin)
+      document.removeEventListener('touchmove', move)
+      document.removeEventListener('touchend', end)
+      document.removeEventListener('touchcancel', end)
+    }
+  }, [open])
   return <>
     <button type="button" className="icon-button mobile-menu-trigger" aria-label={label} aria-haspopup="dialog"
       aria-expanded={open} onClick={() => setOpen(true)}><Menu aria-hidden="true" /></button>
@@ -56,10 +85,10 @@ export function MobileNavigation({ navigate, ...props }: NavigationProps & { nav
   </>
 }
 
-export function QuickLauncher({ entries, secondary, open }: { entries: (readonly [string, Action])[]; secondary: boolean; open: (id: string) => void }) {
+export function QuickLauncher({ entries, floating, secondary, open }: { entries: (readonly [string, Action])[]; floating: boolean; secondary: boolean; open: (id: string) => void }) {
   const { t } = useTranslation()
   if (!entries.length) return null
-  const launcher = secondary ? 'quick-launch quick-launch-secondary' : 'quick-launch'
+  const launcher = floating ? 'quick-launch quick-launch-fab primary-button' : secondary ? 'quick-launch quick-launch-secondary' : 'quick-launch'
   if (entries.length === 1) {
     const [id, { label, icon: Icon }] = entries[0]
     return <button type="button" className={launcher} aria-label={t(label)} onClick={() => open(id)}>

@@ -52,7 +52,7 @@ test('avatar selector shows the active choice with an initials fallback and omit
 
 test('both system palettes provide contrast for text, controls and chart series', () => {
   const css = readFileSync('src/tokens.css', 'utf8')
-  const [light, dark] = css.split('@media (prefers-color-scheme: dark)')
+  const [light, dark] = css.split(':root[data-theme="dark"]')
   function values(block: string) {
     return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value]))
   }
@@ -94,7 +94,8 @@ test('launcher assets have separate opaque normal, maskable and Apple variants',
   const html = readFileSync('index.html', 'utf8')
   const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'))
   assert.match(html, /name="color-scheme" content="light dark"/)
-  assert.match(html, /name="theme-color" media="\(prefers-color-scheme: dark\)" content="#17151e"/)
+  assert.match(html, /name="theme-color" content="#f8f7fa"/)
+  assert.match(html, /homescore:theme/)
   assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/brand\/apple-touch-icon-v2.png"/)
   assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ['/', '/', '/'])
   assert.deepEqual(manifest.icons.map(({ purpose, sizes }: { purpose: string; sizes: string }) => [purpose, sizes]),

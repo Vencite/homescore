@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { BrandLogo } from '../appearance/BrandMark'
 import { LanguageSelect } from '../../locales/LanguageSelect'
 import { accountLanguage, guestLanguageKey } from '../../locales/language'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -156,7 +157,7 @@ export function AuthShell({
 export function BrandLockup() {
   return (
     <div className="brand-lockup">
-      <img alt="HomeScore" src="/brand/homescore_logo_horizontal.svg" />
+      <BrandLogo />
     </div>
   )
 }

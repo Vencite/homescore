@@ -48,9 +48,11 @@ thresholds aligned between CSS and their JavaScript media queries.
 
 ## Mobile interaction
 
-Keep quick actions in the page header and infrequent actions in one overflow
-or the relevant sheet. The home search opens quick completion. Avoid repeating
-actions already available in the view or its dashboard cards.
+Keep one primary quick action within thumb reach and move infrequent actions
+into one overflow or the relevant sheet. Below 768px the launcher without a
+contextual create action becomes the floating button; with one it stays in the
+page header. The home search opens quick completion. Avoid repeating actions
+already available in the view or its dashboard cards.
 Give search room to expand next to one compact filter trigger. Use segments
 for peer modes and a select or menu for grouping, sorting, export and other
 secondary settings. Keep date navigation together and list rows to one
@@ -59,8 +61,8 @@ primary action plus a trailing action when needed.
 Maintain 44px touch targets, named icon-only controls, visible keyboard focus,
 readable text and usable long labels. Use Lucide for functional icons and MDI
 for user-selected room and category icons. Keep clearance for toasts and safe
-areas. Let the viewport resize without losing modal drafts or hiding form
-actions. Respect reduced motion.
+areas, including the floating button and its toasts. Let the viewport resize
+without losing modal drafts or hiding form actions. Respect reduced motion.
 
 Check synthetic Polish and English flows in a browser at narrow mobile,
 tablet and desktop widths. Include 320px, 390px, 768px, 1024px and 1440px,
@@ -74,17 +76,23 @@ Package notices and licensing ship alongside the web assets.
 
 ## System appearance
 
-The light and dark palettes share semantic roles in `tokens.css`. Browser
-appearance selects the palette at first paint and updates it while the app
-runs. Use foreground accents for readable text, separate fills for primary
-and destructive actions, and the shared focus and toast tokens. Chart series
-use the same member slots and line patterns in either palette.
+The light and dark palettes share semantic roles in `tokens.css`. Appearance
+settings on the device choose System, Light or Dark. The choice is kept in
+`homescore:theme`, applied as `data-theme` on the root element before first
+paint, and stored per device rather than in the profile. System follows the
+browser preference and re-reads it when the app becomes visible, so a stale
+value in an installed iOS app does not lock the palette. Use foreground
+accents for readable text, separate fills for primary and destructive actions,
+and the shared focus and toast tokens. Chart series use the same member slots
+and line patterns in either palette.
 
-The in-app SVGs follow browser appearance. The launcher uses separate opaque
-normal, maskable and Apple icons generated from `brand/launcher-v2.svg`.
-Keep the maskable mark inside the central 60% square. Browser chrome uses
-media-qualified theme colors, with a light manifest fallback. The operating
-system controls splash screens, installed icon tinting and refresh. An older
+The in-app SVGs follow the app theme through `currentColor` and
+`--brand-accent`, never an image-level media query. The launcher uses separate
+opaque normal, maskable and Apple icons generated from `brand/launcher-v2.svg`.
+Keep the maskable mark inside the central 60% square. Browser chrome uses a
+single theme color updated from the palette, with a light manifest fallback.
+The operating system controls splash screens, installed icon tinting and
+refresh. An older
 installation may retain its icon until the browser refreshes it or the user
 reinstalls it. Reinstallation may affect local browser data and sign-in state.
 
@@ -92,11 +100,12 @@ reinstalls it. Reinstallation may affect local browser data and sign-in state.
 
 Use `Dialog` for modal forms. Pass dirty and pending state so dismissal and
 browser navigation protect the active draft. Inline forms use the same
-navigation guard via `data-inline-draft`. Below 768px it presents a bottom sheet with a
-draggable header. A downward gesture from the top of a scroll body can also
+navigation guard via `data-inline-draft`. Below 768px it presents a bottom
+sheet with a draggable header. A downward gesture from the top of a scroll body can also
 dismiss the sheet when the browser yields the gesture. The header works
 independently of body scrolling. Form controls, nested scrolling, browser
-edges and horizontal gestures keep their usual behavior. Use `fullScreen`
+edges and horizontal gestures keep their usual behavior. The mobile navigation
+drawer also opens with a left-edge drag. Use `fullScreen`
 for fullscreen mobile forms such as CSV import, or `swipe={false}` where a
 confirmation calls for an explicit action. Desktop dialogs remain centered
 and filter panels are in flow from 1024px. Mobile sheets reserve room for

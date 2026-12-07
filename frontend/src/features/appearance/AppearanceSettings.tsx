@@ -10,6 +10,7 @@ import { available, destinations, quickActions, widgets, type Choice, type Desti
 import { announcePreferences, currentLayout, defaultPreferences, mobileBounds, uiPreferenceKey, updatePreferences,
   type LayoutName, type LayoutPreference, type UIPreferences } from './preferences'
 import { NavigationLinks } from './ShellControls'
+import { setTheme, themeChoice, type ThemeChoice } from './theme'
 
 export function AppearanceSettings({ session, saved, failed, reload }: {
   session: SessionState; saved?: UIPreferences; failed: boolean; reload: () => Promise<unknown>
@@ -25,6 +26,7 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
   const [variant, setVariant] = useState<LayoutName>(currentLayout)
   const [editing, setEditing] = useState<UIPreferences>()
   const [pending, setPending] = useState(false)
+  const [theme, setThemeChoice] = useState<ThemeChoice>(themeChoice)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
@@ -84,6 +86,16 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
       {(['mobile', 'desktop'] as const).map(item => <button key={item} type="button" aria-pressed={variant === item}
         onClick={() => setVariant(item)}>{t(item === 'mobile' ? 'appearance.mobile' : 'appearance.desktop')}</button>)}
     </div>
+    <section className="card">
+      <h2>{t('appearance.theme')}</h2>
+      <div className="segments" role="group" aria-label={t('appearance.theme')}>
+        {(['system', 'light', 'dark'] as const).map(item => <button key={item} type="button"
+          aria-pressed={theme === item} onClick={() => { setThemeChoice(item); setTheme(item) }}>
+          {t('appearance.theme' + item.charAt(0).toUpperCase() + item.slice(1))}
+        </button>)}
+      </div>
+      <p>{t('appearance.themeHelp')}</p>
+    </section>
     <div className="dashboard-columns">
       <section className="card">
         <h2>{t('navigation.main')}</h2>

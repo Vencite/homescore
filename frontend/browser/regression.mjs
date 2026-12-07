@@ -176,10 +176,19 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
             return {
               viewport: document.documentElement.clientWidth,
               document: document.documentElement.scrollWidth,
-              fixedActions: [...node.querySelectorAll('button')].filter(button => window.getComputedStyle(button).position === 'fixed').length,
+              fixedActions: [...node.querySelectorAll('button')].filter(button => window.getComputedStyle(button).position === 'fixed' && !button.closest('.quick-launch-fab')).length,
+              fab: Boolean(node.querySelector('.page-actions .quick-launch-fab')),
+              fabFixed: (() => {
+                const button = node.querySelector('.page-actions .quick-launch-fab')
+                return Boolean(button && window.getComputedStyle(button).position === 'fixed')
+              })(),
               overlap: overlap?.className,
             }
           })
+          const contextual = path === '/przypomnienia'
+          assert.equal(layout.fab, !contextual, `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
+          assert.equal(layout.fabFixed, !contextual && width < 768,
+            `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
           assert(layout.document <= layout.viewport && !layout.fixedActions && !layout.overlap,
             `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
         }

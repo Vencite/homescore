@@ -6,8 +6,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f7fa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17151e" />
+    <meta name="theme-color" content="#f8f7fa" />
+    <script>
+      // Set the palette before first paint; iOS keeps a stale prefers-color-scheme in installed apps.
+      try {
+        var choice = localStorage.getItem('homescore:theme')
+        var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.content = dark ? '#17151e' : '#f8f7fa'
+      } catch (error) {}
+    </script>
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon-v2.png" />
     <title>HomeScore</title>
   </head>

@@ -19,6 +19,7 @@
   --palette-tinted-white: #f7f5fa;
   --palette-pale-purple: #f8f6fb;
   --palette-accent-purple: #bdafe5;
+  --palette-brand-accent: #a99ae6;
   --palette-avatar-purple: #e1d8fa;
   --palette-dim-ink: #413b4d;
   --palette-handle-gray: #c6bfce;
@@ -102,6 +103,7 @@
   --border: var(--palette-lavender);
   --muted: var(--palette-gray-purple);
   --brand-lavender: var(--palette-bright-lavender);
+  --brand-accent: var(--palette-brand-accent);
   --control-border: var(--palette-mid-gray);
   --accent-fill: var(--primary);
   --accent-fill-hover: var(--hover);
@@ -163,7 +165,12 @@
   --auth-width: 460px;
   --overlay-inset: var(--space-5);
   --sheet-toast-clearance: var(--space-20);
-  color-scheme: light dark;
+  --fab-size: 56px;
+  --fab-offset: var(--space-4);
+  --fab-clearance: calc(var(--fab-offset) + var(--fab-size) + var(--space-4));
+  --toast-offset: calc(var(--fab-offset) + var(--space-1));
+  --fab-toast-offset: calc(var(--fab-offset) + var(--fab-size) + var(--space-2));
+  color-scheme: light;
   font: var(--type-body)/var(--leading-body) var(--font-body);
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -183,45 +190,45 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #17151e;
-    --surface: #211e29;
-    --surface-muted: #292531;
-    --text: #e9e5ef;
-    --text-secondary: #d0c9db;
-    --muted: #aca5b8;
-    --primary: #b9a7ef;
-    --hover: #d0bffb;
-    --selected: #352b49;
-    --selected-hover: #403455;
-    --interactive-hover: #302a3d;
-    --row-alternate: #262230;
-    --group-surface: #2b2636;
-    --border: #3c3548;
-    --control-border: #81768e;
-    --on-accent: #211a32;
-    --danger-fill: #a64c5d;
-    --danger-fill-hover: #96384a;
-    --error: #ffacb9;
-    --success: #88d6aa;
-    --toast-text: #f2eef8;
-    --handle: #8d849d;
-    --backdrop: #00000099;
-    --drawer-backdrop: #00000080;
-    --series-1: #b9a7ef;
-    --series-2: #efaa83;
-    --series-3: #75d0c4;
-    --series-4: #8db8f5;
-    --series-5: #e99bc1;
-    --series-6: #d7c17a;
-    --danger-text: var(--error);
-    --overdue: var(--error);
-    --avatar-surface: var(--selected);
-    --accent-border: var(--primary);
-    --shadow-dialog: 0 18px 64px #00000066;
-    --shadow-toast: 0 6px 24px #00000055;
-    --shadow-fab: 0 4px 12px #00000055;
-    --shadow-popover: 0 8px 24px #00000066;
-  }
+/* Explicit choice from Appearance settings; the inline script sets it before first paint. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #17151e;
+  --surface: #211e29;
+  --surface-muted: #292531;
+  --text: #e9e5ef;
+  --text-secondary: #d0c9db;
+  --muted: #aca5b8;
+  --primary: #b9a7ef;
+  --hover: #d0bffb;
+  --selected: #352b49;
+  --selected-hover: #403455;
+  --interactive-hover: #302a3d;
+  --row-alternate: #262230;
+  --group-surface: #2b2636;
+  --border: #3c3548;
+  --control-border: #81768e;
+  --on-accent: #211a32;
+  --danger-fill: #a64c5d;
+  --danger-fill-hover: #96384a;
+  --error: #ffacb9;
+  --success: #88d6aa;
+  --toast-text: #f2eef8;
+  --handle: #8d849d;
+  --backdrop: #00000099;
+  --drawer-backdrop: #00000080;
+  --series-1: #b9a7ef;
+  --series-2: #efaa83;
+  --series-3: #75d0c4;
+  --series-4: #8db8f5;
+  --series-5: #e99bc1;
+  --series-6: #d7c17a;
+  --danger-text: var(--error);
+  --overdue: var(--error);
+  --avatar-surface: var(--selected);
+  --accent-border: var(--primary);
+  --shadow-dialog: 0 18px 64px #00000066;
+  --shadow-toast: 0 6px 24px #00000055;
+  --shadow-fab: 0 4px 12px #00000055;
+  --shadow-popover: 0 8px 24px #00000066;
 }

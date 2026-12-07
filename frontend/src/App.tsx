@@ -3,6 +3,7 @@ import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } fro
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { AppearanceSettings } from './features/appearance/AppearanceSettings'
 import { MobileNavigation, Navigation, QuickLauncher } from './features/appearance/ShellControls'
+import { BrandSygnet, BrandWordmark } from './features/appearance/BrandMark'
 import { appearancePath, destinations, ordered, quickActions, resolveDestination, settingsRoute, type Action, type Destination } from './features/appearance/modules'
 import { currentLayout, defaultPreferences, uiPreferenceQuery, useLayoutName, useUIPreferences } from './features/appearance/preferences'
 import { useHouseholdMembers } from './lib/taskLogs'
@@ -296,7 +297,7 @@ function App() {
     <div className={collapsed ? 'app-shell collapsed' : 'app-shell'} key={session.user.id}>
       <aside className="desktop-sidebar">
         <div className="sidebar-head">
-          {collapsed ? <img alt="HomeScore" width="36" src="/brand/homescore_sygnet.svg" /> : <img alt="HomeScore" className="sidebar-logo" width="140" src="/brand/homescore_logotyp.svg" />}
+          {collapsed ? <BrandSygnet className="sidebar-sygnet" /> : <BrandWordmark className="sidebar-logo" />}
         </div>
         <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.desktop} />
         {profile}
@@ -327,7 +328,7 @@ function App() {
                     <Icon aria-hidden="true" />{t(label)}
                   </button>
               })()}
-              <QuickLauncher entries={pageLauncher} secondary={Boolean(context)} open={openAction} />
+              <QuickLauncher entries={pageLauncher} floating={!context} secondary={Boolean(context)} open={openAction} />
             </div>
           </header>
           {sessionError && !reconnecting && (

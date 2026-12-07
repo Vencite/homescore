@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { AppearanceSettings } from './features/appearance/AppearanceSettings'
-import { MobileNavigation, Navigation, QuickLauncher } from './features/appearance/ShellControls'
+import { MobileNavigation, Navigation, QuickLauncher, SidebarToggle } from './features/appearance/ShellControls'
 import { BrandSygnet, BrandWordmark } from './features/appearance/BrandMark'
 import { appearancePath, destinations, ordered, quickActions, resolveDestination, settingsRoute, type Action, type Destination } from './features/appearance/modules'
 import { currentLayout, defaultPreferences, uiPreferenceQuery, useLayoutName, useUIPreferences } from './features/appearance/preferences'
@@ -298,6 +298,7 @@ function App() {
       <aside className="desktop-sidebar">
         <div className="sidebar-head">
           {collapsed ? <BrandSygnet className="sidebar-sygnet" /> : <BrandWordmark className="sidebar-logo" />}
+          <SidebarToggle collapsed={collapsed} preferences={prefs} household={session.household.id} actor={session.user.id} />
         </div>
         <Navigation activePath={activePath} navigate={navigate} role={role} layout={prefs.desktop} />
         {profile}

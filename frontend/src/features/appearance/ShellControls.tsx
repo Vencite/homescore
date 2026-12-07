@@ -1,9 +1,12 @@
-import { Menu, Plus } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '../../components/ui/Dialog'
 import { useTranslation } from 'react-i18next'
 import { AnchoredPopover } from '../../components/ui/AnchoredPopover'
 import type { SessionState } from '../../lib/homescore'
+import { useToast } from '../../lib/toast'
+import { announcePreferences, uiPreferenceKey, updatePreferences, type UIPreferences } from './preferences'
 import { available, destinations, ordered, type Action, type Destination } from './modules'
 import type { LayoutPreference } from './preferences'
 
@@ -12,6 +15,36 @@ type NavigationProps = {
   activePath?: string
   role: SessionState['user']['role']
   navigate?: (path: string) => void
+}
+
+export function SidebarToggle({ collapsed, preferences, household, actor }: {
+  collapsed: boolean; preferences: UIPreferences; household: string; actor: string
+}) {
+  const { t } = useTranslation()
+  const cache = useQueryClient()
+  const notify = useToast()
+  const [pending, setPending] = useState(false)
+  const key = uiPreferenceKey(household, actor)
+  async function toggle() {
+    if (pending) return
+    setPending(true)
+    const desktop = { ...preferences.desktop, showLabels: collapsed }
+    const next = { ...preferences, desktop }
+    try {
+      const saved = await updatePreferences(next, actor)
+      cache.setQueryData<UIPreferences>(key, old => !old || old.revision <= saved.revision ? saved : old)
+      announcePreferences(household, actor, saved.revision)
+    } catch {
+      notify({ text: t('appearance.saveFailed'), variant: 'error' })
+    } finally {
+      setPending(false)
+    }
+  }
+  const label = t(collapsed ? 'navigation.expandSidebar' : 'navigation.collapseSidebar')
+  return <button type="button" className="icon-button sidebar-toggle" aria-label={label} title={label}
+    aria-expanded={!collapsed} disabled={pending} onClick={() => void toggle()}>
+    {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+  </button>
 }
 
 export function NavigationLinks({ layout, activePath, role, navigate }: NavigationProps) {

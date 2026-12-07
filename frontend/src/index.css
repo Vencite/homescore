@@ -38,8 +38,8 @@ textarea { min-height: var(--space-20); resize: vertical }
 input::placeholder,.search-launch { color: var(--muted) }
 .desktop-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); background: var(--surface); border-right: 1px solid var(--border); padding: var(--space-8) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); overflow-y: auto }
 .brand-lockup svg { display: block; width: var(--brand-logo); max-width: 100%; height: auto }
-.brand-lockup svg,.sidebar-head svg { fill: currentColor }
-.brand-lockup svg [data-accent],.sidebar-head svg [data-accent] { fill: var(--brand-accent) }
+.brand-lockup svg,.sidebar-head > svg { fill: currentColor }
+.brand-lockup svg [data-accent],.sidebar-head > svg [data-accent] { fill: var(--brand-accent) }
 .sidebar-nav { display: grid; gap: var(--space-1) }
 .sidebar-nav .nav-link { gap: var(--space-2); padding-inline: var(--space-3) }
 .nav-link { justify-content: flex-start; color: var(--muted); border: 0; gap: var(--space-3); padding: var(--space-3) var(--space-4) }
@@ -243,7 +243,10 @@ button.settings-tile svg:last-child { margin-left: auto }
   .segments { width: 100% }
   .segments button { flex: 1 1 0; overflow-wrap: anywhere }
 }
-.sidebar-head { display:flex; align-items:center; justify-content:center; gap:var(--space-1) }
+.sidebar-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-1) }
+.sidebar-head > svg { flex: none }
+.sidebar-toggle { flex: none; padding-inline: 0; border-color: transparent; background: transparent; color: var(--muted) }
+.sidebar-toggle:enabled:hover { color: var(--text) }
 .desktop-sidebar .profile-link { width:calc(100% + 32px); margin: auto calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding:var(--space-4); min-height:var(--sidebar-collapsed); align-self:stretch }
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .app-frame,.desktop-sidebar { transition: margin-left var(--motion-layout) ease, width var(--motion-layout) ease }
@@ -252,6 +255,7 @@ button.settings-tile svg:last-child { margin-left: auto }
   .collapsed .desktop-sidebar { width:var(--sidebar-collapsed); padding-inline:var(--space-2) }
   .collapsed .desktop-sidebar .profile-link { width:calc(100% + 16px); margin-inline:calc(-1 * var(--space-2)); justify-content:center }
   .collapsed .sidebar-head { flex-direction:column; gap:var(--space-3) }
+  .collapsed .sidebar-toggle { justify-content:center; padding-inline: 0 }
   .collapsed .app-frame { margin-left:var(--sidebar-collapsed) }
   .collapsed .sidebar-nav .nav-link { justify-content:center }
   .collapsed .sidebar-nav span,.collapsed .desktop-sidebar .profile-link > span:not(.user-avatar),.collapsed .desktop-sidebar .profile-link > svg { display:none }
@@ -368,7 +372,7 @@ dialog.filter-drawer {
   .inline-task-form > .sheet-actions { grid-column: 1 / -1 }
 }
 
-.sidebar-head svg { max-width: 100%; height: auto }
+.sidebar-head > svg { max-width: 100%; height: auto }
 .sidebar-logo { width: var(--sidebar-logo) }
 .sidebar-sygnet { width: var(--size-avatar); height: auto }
 .statistics-view { container: statistics / inline-size }

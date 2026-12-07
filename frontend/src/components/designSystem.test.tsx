@@ -117,6 +117,13 @@ test('sheet dismissal requires a proportional pull or a decisive downward flick'
   assert.equal(shouldDismissSheet(40, 600, -1), false)
 })
 
+test('brand fill covers only the brand marks, not the sidebar controls', () => {
+  const css = readFileSync('src/index.css', 'utf8')
+  assert.match(css, /\.brand-lockup svg,\.sidebar-head > svg \{ fill: currentColor \}/)
+  assert.doesNotMatch(css, /\.sidebar-head svg\b/, 'sidebar toggle icons must keep their stroke-only Lucide look')
+  assert.match(css, /\.sidebar-toggle\b/)
+})
+
 test('creation sheets open full screen on phones while confirmations stay as sheets', () => {
   const sheets = ['features/reminders/Reminders.tsx', 'features/completions/CompletionSheet.tsx',
     'features/expenses/ExpenseSheet.tsx', 'views/TaskFormSheet.tsx', 'views/RefCreateSheet.tsx',

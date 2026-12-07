@@ -89,6 +89,13 @@ func run() error {
 			return err
 		}
 	}
+	devLogin, err := strconv.ParseBool(env("HOMESCORE_DEV_LOGIN", "false"))
+	if err != nil {
+		return fmt.Errorf("HOMESCORE_DEV_LOGIN: %w", err)
+	}
+	if devLogin && env("HOMESCORE_HOST", "0.0.0.0") != "127.0.0.1" && env("HOMESCORE_HOST", "0.0.0.0") != "localhost" {
+		return errors.New("HOMESCORE_DEV_LOGIN requires HOMESCORE_HOST=127.0.0.1")
+	}
 	if err := ops.WithLock(false, func() error {
 		var err error
 		ops.DB, err = database.Open(ctx, path)
@@ -112,7 +119,7 @@ func run() error {
 	}()
 	server := &http.Server{
 		Addr:              env("HOMESCORE_HOST", "0.0.0.0") + ":" + strconv.Itoa(port),
-		Handler:           handler(ops.DB, location, secure, assets, ops),
+		Handler:           handler(ops.DB, location, secure, assets, devLogin, ops),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	shutdownDone := make(chan struct{})
@@ -135,9 +142,9 @@ func run() error {
 	return nil
 }
 
-func handler(db *sql.DB, location *time.Location, secure bool, assets string, operations ...*maintenance.Service) http.Handler {
+func handler(db *sql.DB, location *time.Location, secure bool, assets string, devLogin bool, operations ...*maintenance.Service) http.Handler {
 	mux := http.NewServeMux()
-	registerRoutes(mux, db, location, secure, operations...)
+	registerRoutes(mux, db, location, secure, devLogin, operations...)
 	var record func(string, string, string, string)
 	if len(operations) > 0 {
 		record = operations[0].Record
@@ -199,8 +206,8 @@ func handler(db *sql.DB, location *time.Location, secure bool, assets string, op
 	}), record)
 }
 
-func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure bool, operations ...*maintenance.Service) {
-	session := &auth.Service{DB: db, SecureCookies: secure}
+func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure bool, devLogin bool, operations ...*maintenance.Service) {
+	session := &auth.Service{DB: db, SecureCookies: secure, DevLogin: devLogin}
 	if len(operations) > 0 {
 		session.MailKey = filepath.Join(filepath.Dir(operations[0].Database), "smtp.key")
 		session.MailLog = operations[0].Record

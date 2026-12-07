@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -21,15 +22,18 @@ import (
 )
 
 const cookieName = "homescore_session"
+const devSkipCookie = "homescore_dev_skip"
 const passwordCost = 12
 
 type Service struct {
 	DB            *sql.DB
 	SecureCookies bool
-	MailKey       string
-	MailLog       func(string, string, string, string)
-	mailLimits    mailLimits
-	resetJobs     chan struct{}
+	// DevLogin signs in the owner without a password. Loopback only, never in production.
+	DevLogin   bool
+	MailKey    string
+	MailLog    func(string, string, string, string)
+	mailLimits mailLimits
+	resetJobs  chan struct{}
 
 	loginMutex sync.Mutex
 	loginAfter time.Time
@@ -183,7 +187,53 @@ func sessionOnly(handler web.Handler) web.Handler {
 	}
 }
 
-func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
+// devLogin allows autologin only for a direct local request that did not opt out by logging out.
+func (s *Service) devLogin(r *http.Request) bool {
+	if !s.DevLogin || !loopback(r) {
+		return false
+	}
+	skip, err := r.Cookie(devSkipCookie)
+	return err != nil || skip.Value != "1"
+}
+
+// loopback accepts only direct local requests, so a forwarded public request cannot use dev login.
+func loopback(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	return err == nil && ip != nil && ip.IsLoopback() &&
+		r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("Forwarded") == ""
+}
+
+// devSession signs in the owner for local development when the password is not at hand.
+func (s *Service) devSession(w http.ResponseWriter, r *http.Request) (User, error) {
+	var user User
+	err := s.DB.QueryRowContext(r.Context(), `
+		SELECT id, email, name, COALESCE(avatar_version,''), role, COALESCE(locale,'')
+		FROM users WHERE active AND role='owner' LIMIT 1`).
+		Scan(&user.ID, &user.Email, &user.Name, &user.Avatar, &user.Role, &user.Locale)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, unauthorized
+	}
+	if err != nil {
+		return User{}, err
+	}
+	tx, err := s.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback()
+	cookie, err := s.createSession(r, tx, user.ID, true)
+	if err != nil {
+		return User{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
+	}
+	http.SetCookie(w, cookie)
+	return user, nil
+}
+
+func (s *Service) session(w http.ResponseWriter, r *http.Request) (any, error) {
 	var user User
 	var err error
 	if r.Header.Get("Authorization") != "" {
@@ -193,6 +243,13 @@ func (s *Service) session(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	} else {
 		user, err = s.authenticate(r)
+		if errors.Is(err, unauthorized) && s.devLogin(r) {
+			// Without an owner there is nothing to sign in; keep the guest response for first-run setup.
+			user, err = s.devSession(w, r)
+			if err != nil && !errors.Is(err, unauthorized) {
+				return nil, err
+			}
+		}
 	}
 	if errors.Is(err, unauthorized) {
 		var setup bool
@@ -298,6 +355,9 @@ func (s *Service) setup(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	http.SetCookie(w, cookie)
+	if s.DevLogin {
+		http.SetCookie(w, &http.Cookie{Name: devSkipCookie, Value: "", Path: "/", MaxAge: -1})
+	}
 	return user, nil
 }
 
@@ -402,6 +462,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	http.SetCookie(w, cookie)
+	if s.DevLogin {
+		// Signing in again re-enables autologin after an earlier logout.
+		http.SetCookie(w, &http.Cookie{Name: devSkipCookie, Value: "", Path: "/", MaxAge: -1})
+	}
 	return nil, nil
 }
 
@@ -435,5 +499,10 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	}
 	http.SetCookie(w, s.cookie(r, "", -1))
+	if s.DevLogin {
+		// Keep an explicit logout meaningful while autologin is on.
+		http.SetCookie(w, &http.Cookie{Name: devSkipCookie, Value: "1", Path: "/", HttpOnly: true,
+			Secure: s.SecureCookies || r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: 12 * 60 * 60})
+	}
 	return nil, nil
 }

@@ -32,7 +32,7 @@ func TestHomeScore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		server := httptest.NewServer(handler(db, time.UTC, false, web))
+		server := httptest.NewServer(handler(db, time.UTC, false, web, false))
 		close := func() { server.Close(); db.Close() }
 		t.Cleanup(close)
 		return server, close
@@ -223,7 +223,7 @@ func TestLoginWithTextPasswordHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer server.Close()
 	const credentials = `{"email":"owner@example.test","password":"fixture-password"}`
 	request(t, browser(t), server.URL, "POST", "/api/setup",

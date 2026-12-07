@@ -26,7 +26,7 @@ func TestCatalogueDeletion(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			server := httptest.NewServer(handler(db, time.UTC, false, ""))
+			server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 			defer server.Close()
 			owner, member := browser(t), browser(t)
 			req := func(method, path, body string, status int) string {

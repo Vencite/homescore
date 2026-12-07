@@ -54,7 +54,7 @@ Account fields `name`, `email` and `password` are required strings. Names have u
 
 | Request | Access and input | Response and effect |
 | --- | --- | --- |
-| `GET /api/session` | Public, with optional cookie or Bearer `read`. No body | `{"needsSetup":true}` for a fresh instance, `{"needsSetup":false}` for a guest, or `{"user":{"id":"u","name":"Ada","role":"owner"},"household":{"id":"home","name":"Home"}}`. Cookie sessions can include email, avatar version and language preferences |
+| `GET /api/session` | Public, with optional cookie or Bearer `read`. No body | `{"needsSetup":true}` for a fresh instance, `{"needsSetup":false}` for a guest, or `{"user":{"id":"u","name":"Ada","role":"owner"},"household":{"id":"home","name":"Home"}}`. Cookie sessions can include email, avatar version and language preferences. Local development with `HOMESCORE_DEV_LOGIN` signs a passwordless loopback guest in as the owner and sets a cookie; it is unavailable in production and after an explicit logout |
 | `POST /api/setup` | One-time public request without Bearer. `{"name":"Ada","email":"a@example.test","password":"example-pass-123","household":"Home","locale":"en"}`. Household name up to 120 characters. Locale optional | User object with role `owner`. Creates the household and sets a cookie. Repeat setup returns 409 |
 | `POST /api/login` | Public without Bearer. `{"email":"a@example.test","password":"example-pass-123","remember":true}`. `remember` defaults to false | `null` and a cookie. Sessions last 12 hours or 30 days when remembered. 401 or 429 on failure |
 | `POST /api/logout` | Active sessions require a matching actor header. No body | `null`, clears the current session and cookie |

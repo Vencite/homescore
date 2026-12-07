@@ -33,7 +33,7 @@ func TestCatalogueDeletionRechecksAuthorization(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			server := httptest.NewServer(handler(db, time.UTC, false, ""))
+			server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 			defer server.Close()
 			client := browser(t)
 			actor := idOf(t, request(t, client, server.URL, "POST", "/api/setup", `{"household":"Fixture","email":"a@example.test","name":"Owner","password":"owner-password"}`, 200))

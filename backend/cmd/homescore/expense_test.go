@@ -25,7 +25,7 @@ func expenseFixture(t *testing.T) (*sql.DB, *httptest.Server, *http.Client, func
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	server := httptest.NewServer(handler(db, time.FixedZone("fixture", 14*3600), false, ""))
+	server := httptest.NewServer(handler(db, time.FixedZone("fixture", 14*3600), false, "", false))
 	t.Cleanup(server.Close)
 	client := browser(t)
 	call := func(c *http.Client, method, path, body string, status int) string {

@@ -38,7 +38,7 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 	defer db.Close()
 	port, delivered := smtpFixture(t, dir)
 	ops := &maintenance.Service{DB: db, Database: path, Directory: filepath.Join(dir, "backups"), Location: time.UTC}
-	server := httptest.NewServer(handler(db, time.UTC, false, "", ops))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false, ops))
 	defer server.Close()
 	owner, member, guest := browser(t), browser(t), http.DefaultClient
 	hit := func(client *http.Client, method, path, body string, status int) string {
@@ -134,7 +134,7 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 	// Recreate the HTTP service with the same database and key to reset the
 	// process-local throttles and exercise recovery for both roles.
 	server.Close()
-	server = httptest.NewServer(handler(db, time.UTC, false, "", ops))
+	server = httptest.NewServer(handler(db, time.UTC, false, "", false, ops))
 	defer server.Close()
 	hit(guest, "POST", requestPath, `{"email":"member@example.test"}`, 200)
 	memberMessage := receiveMail(t, delivered)
@@ -164,7 +164,7 @@ func TestMailAndPasswordRecovery(t *testing.T) {
 	// A definitely undelivered replacement link must not stay valid.
 	hit(owner, "PUT", mailPath, strings.Replace(config, "fixture-secret", "wrong-secret", 1), 200)
 	server.Close()
-	server = httptest.NewServer(handler(db, time.UTC, false, "", ops))
+	server = httptest.NewServer(handler(db, time.UTC, false, "", false, ops))
 	defer server.Close()
 	hit(guest, "POST", requestPath, `{"email":"member@example.test"}`, 200)
 	// The failure is logged after the worker invalidates the undelivered link.

@@ -16,7 +16,7 @@ func TestLanguagePreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer server.Close()
 	guest, member, owner := browser(t), browser(t), browser(t)
 	setup := `{"household":"Home","email":"a@example.test","name":"Ada","password":"owner-password","locale":"LANG"}`

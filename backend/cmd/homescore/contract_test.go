@@ -58,7 +58,7 @@ func compareRoutes(want, got routeIndex) error {
 func TestAPIContract(t *testing.T) {
 	doc := loadContract(t)
 	registered := routeIndex{}
-	registerRoutes(registered, nil, time.UTC, false, &maintenance.Service{})
+	registerRoutes(registered, nil, time.UTC, false, false, &maintenance.Service{})
 	spec := routeIndex{}
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

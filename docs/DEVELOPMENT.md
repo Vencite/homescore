@@ -21,6 +21,13 @@ if needed and keeps development data in `.data/` by default. The script
 loads and executes the root `.env` as shell input. Use a file you trust and
 keep the development configuration separate from production data.
 
+`dev.sh` sets `HOMESCORE_DEV_LOGIN=true`, so a browser without a session signs
+in as the household owner instead of asking for a password. The server accepts
+this only from a direct loopback request, and it refuses to start with the flag
+while `HOMESCORE_HOST` is not `127.0.0.1` or `localhost`. Logging out keeps that
+browser signed out until it logs in again. Use your password if you need the
+real sign-in flow, and never set the variable outside local development.
+
 Use the [localization guide](I18N.md) when changing interface text,
 formatting, errors or language preferences.
 

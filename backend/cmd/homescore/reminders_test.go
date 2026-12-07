@@ -20,7 +20,7 @@ func TestHouseholdReminders(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer server.Close()
 	owner, sender, recipient := browser(t), browser(t), browser(t)
 	with := func(client *http.Client, method, path, body string, status int) string {

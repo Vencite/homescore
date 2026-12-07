@@ -19,7 +19,7 @@ func TestUIPreferencesAccessAndRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer server.Close()
 	owner, otherDevice, member := browser(t), browser(t), browser(t)
 	run := func(client *http.Client, method, path, body string, status int) string {

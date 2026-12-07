@@ -21,7 +21,7 @@ func TestCatalogSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, location, false, ""))
+	server := httptest.NewServer(handler(db, location, false, "", false))
 	defer server.Close()
 	owner, member := browser(t), browser(t)
 	req := func(method, path, body string, status int) string {
@@ -102,7 +102,7 @@ func TestHouseholdManagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	server := httptest.NewServer(handler(db, time.UTC, false, ""))
+	server := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer server.Close()
 	owner, member := browser(t), browser(t)
 	admin := func(method, path, body string, status int) string {

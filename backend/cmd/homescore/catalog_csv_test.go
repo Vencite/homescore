@@ -23,7 +23,7 @@ func TestCatalogueCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	srv := httptest.NewServer(handler(db, time.UTC, false, ""))
+	srv := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer srv.Close()
 	owner := browser(t)
 	ui := func(m, p, b string, code int) string { return request(t, owner, srv.URL, m, p, b, code) }
@@ -193,7 +193,7 @@ func TestCatalogueCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer targetDB.Close()
-	target := httptest.NewServer(handler(targetDB, time.UTC, false, ""))
+	target := httptest.NewServer(handler(targetDB, time.UTC, false, "", false))
 	defer target.Close()
 	targetURL = target.URL
 	destination := browser(t)

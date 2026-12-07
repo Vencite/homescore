@@ -28,7 +28,7 @@ func TestManagedBackupHTTPAndRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.DB = db
-		server := httptest.NewServer(handler(db, time.UTC, false, "", s))
+		server := httptest.NewServer(handler(db, time.UTC, false, "", false, s))
 		t.Cleanup(func() { server.Close(); db.Close() })
 		return server, s
 	}

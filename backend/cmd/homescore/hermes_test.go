@@ -20,7 +20,7 @@ func TestHermesJournal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	srv := httptest.NewServer(handler(db, time.UTC, false, ""))
+	srv := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer srv.Close()
 	owner := browser(t)
 	ui := func(m, p, b string, code int) string { return request(t, owner, srv.URL, m, p, b, code) }

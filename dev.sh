@@ -11,6 +11,7 @@ fi
 export HOMESCORE_DATA_DIR="${HOMESCORE_DATA_DIR:-$root/.data}"
 export HOMESCORE_HOST=127.0.0.1
 export HOMESCORE_PORT="${HOMESCORE_PORT:-8080}"
+export HOMESCORE_DEV_LOGIN="${HOMESCORE_DEV_LOGIN:-true}"
 frontend_port="${FRONTEND_PORT:-5173}"
 
 if [ ! -x "$root/frontend/node_modules/.bin/vite" ]; then

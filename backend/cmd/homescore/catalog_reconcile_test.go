@@ -22,7 +22,7 @@ func TestCatalogueReconciliation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	srv := httptest.NewServer(handler(db, time.UTC, false, ""))
+	srv := httptest.NewServer(handler(db, time.UTC, false, "", false))
 	defer srv.Close()
 	owner := browser(t)
 	ui := func(method, path, body string) string { return request(t, owner, srv.URL, method, path, body, 200) }

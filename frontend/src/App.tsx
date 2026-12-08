@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ChevronLeft } from 'lucide-react'
 import { accountLanguage, guestLanguage, guestLanguageKey, i18n, languages } from './locales/language'
 import { CompletionProvider } from './features/completions/CompletionProvider'
 import { AppearanceSettings } from './features/appearance/AppearanceSettings'
@@ -176,12 +177,8 @@ function App() {
   const context = activeRoute === 'settings' || !activeRoute.contextAction
     ? undefined : ordered<Action>(quickActions, [activeRoute.contextAction], role)[0]
   const preparation = new Map([...launcher, ...(context ? [context] : [])])
-  const homeActions = prefs.dashboard.widgets.includes('reminders') ? ['completion', 'reminder'] : ['completion']
-  const pageLauncher = launcher.filter(([id]) => id !== context?.[0] &&
-    (activePath !== destinations.home.path || !homeActions.includes(id)))
-  // The phone floating button keeps every configured action; the dashboard already has
-  // its own entry points, but the thumb-reachable menu should not lose choices.
-  const floatingLauncher = layoutName === 'mobile' && !context ? launcher : pageLauncher
+  // The floating button is the one consistent place to add anything, on every page and width.
+  const floatingLauncher = launcher
   const ActiveAction = actionId ? ordered<Action>(quickActions, [actionId], role)[0]?.[1].Component : undefined
   function openAction(id: string) {
     if (!actionId && canLeaveDraft()) setActionId(id)
@@ -316,13 +313,12 @@ function App() {
         {[...preparation].map(([id, { prepare: Prepare }]) => Prepare ? <Prepare key={id} session={session} /> : null)}
         {ActiveAction && <ActiveAction session={session} onClose={() => setActionId(undefined)} />}
         <main className={activeRoute === 'settings' ? 'view-panel settings-view' : 'view-panel'}>
-          {settingsTitles[path] && (
-            <button className="link" onClick={() => navigate(settingsRoute.path)}>
-              {t('navigation.backSettings')}
-            </button>
-          )}
           <header className="page-head">
-            <div>{activePath === destinations.home.path ? <Greeting name={session.user.name} /> : <h1>{title}</h1>}</div>
+            <div className="page-title">
+              {settingsTitles[path] && <button type="button" className="icon-button page-back" aria-label={t('navigation.backSettings')}
+                title={t('navigation.backSettings')} onClick={() => navigate(settingsRoute.path)}><ChevronLeft aria-hidden="true" /></button>}
+              {activePath === destinations.home.path ? <div><Greeting name={session.user.name} /></div> : <h1>{title}</h1>}
+            </div>
             <div className="page-actions">
               {context && (() => {
                 const [id, { label, icon: Icon, context: ContextButton }] = context
@@ -331,7 +327,7 @@ function App() {
                     <Icon aria-hidden="true" />{t(label)}
                   </button>
               })()}
-              <QuickLauncher entries={floatingLauncher} floating={!context} secondary={Boolean(context)} open={openAction} />
+              <QuickLauncher entries={floatingLauncher} floating secondary={false} open={openAction} />
             </div>
           </header>
           {sessionError && !reconnecting && (

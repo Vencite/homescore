@@ -151,7 +151,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
   )
   const content = (
     <div className="stack statistics-view">
-      <section className="card">
+      <div className="period-block">
         <PeriodToolbar range={displayDate(period.dateFrom) + ' – ' + displayDate(period.dateTo)}
           previous={() => move(-1)} next={() => move(1)}
           preset={<select aria-label={t('statistics.periodLabel')} value={preset} onChange={(event) => {
@@ -174,7 +174,7 @@ function Statistics({ householdId, today }: { householdId: string; today: string
         />
         {compare && <small role="status">{t('statistics.comparisonRange', { range: displayDate(comparison.dateFrom) + ' – ' + displayDate(comparison.dateTo) })}
           {previous.isError ? ' · ' + t('statistics.compareFailed') : ''}</small>}
-      </section>
+      </div>
       {!query.isSuccess ? <QueryState failed={query.isError} retry={query.refetch} /> : (
         <>
           <div className="statistics-overview">

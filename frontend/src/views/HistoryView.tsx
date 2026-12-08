@@ -2,7 +2,7 @@ import { FilterLayout } from '../components/ui/FilterLayout'
 import { useToast } from '../lib/toast'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import { ActivityRow, QueryState } from '../components/ui/JournalRows'
 import { FilterDrawer } from '../components/ui/FilterDrawer'
 import { Dialog } from '../components/ui/Dialog'
@@ -91,8 +91,10 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
     </FilterDrawer>
   )
   const content = (
-    <div className="card">
+    <div className="stack">
       <div className="toolbar search-toolbar">
+        <label className="search-field">
+        <Search aria-hidden="true" />
         <input
           aria-label={t('history.search')}
           type="search"
@@ -100,15 +102,17 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        </label>
+        <div className="member-control">
+        <AvatarSelector members={members.data ?? []} value={user} onChange={setUser}
+          label={t('common.members')} empty={t('common.everyone')} all />
+      </div>
         <button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}
           aria-expanded={filters} onClick={() => setFilters(!filters)}>
           <SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count > 0 && <small aria-hidden="true">{count}</small>}
         </button>
       </div>
-      <div className="member-control">
-        <AvatarSelector members={members.data ?? []} value={user} onChange={setUser}
-          label={t('common.members')} empty={t('common.everyone')} all />
-      </div>
+      <div className="card">
       {!query.data ? (
         <QueryState failed={query.isError} retry={query.refetch} />
       ) : groups.size === 0 ? (
@@ -198,6 +202,7 @@ export function HistoryView({ householdId, userId }: { householdId: string; user
           </div>
         </Dialog>
       )}
+      </div>
     </div>
   )
   return <FilterLayout panel={panel}>{content}</FilterLayout>

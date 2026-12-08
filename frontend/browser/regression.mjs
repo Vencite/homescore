@@ -112,7 +112,7 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
     assert.equal(await amount.inputValue(), '24.50')
     assert(await amount.evaluate(node => document.activeElement === node))
     const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/expenses'))
-    await dialog.locator('footer button[type=submit]').click()
+    await dialog.locator('footer button[type=submit].primary-button').click()
     const result = await save
     assert(result.ok(), await result.text())
     assert.equal((await result.json()).amount_minor, 2450)
@@ -220,10 +220,8 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
               overlap: overlap?.className,
             }
           })
-          const contextual = path === '/przypomnienia'
-          assert.equal(layout.fab, !contextual, `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
-          assert.equal(layout.fabFixed, !contextual && width < 768,
-            `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
+          // The floating launcher is present and fixed on every page and width.
+          assert(layout.fab && layout.fabFixed, `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
           assert(layout.document <= layout.viewport && !layout.fixedActions && !layout.overlap,
             `${locale} ${width}px ${path}: ${JSON.stringify(layout)}`)
         }
@@ -237,15 +235,19 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
         await view.getByRole('heading', { name: title, exact: true }).waitFor()
         const month = view.getByLabel(period, { exact: true })
         await month.waitFor()
-        const controls = await view.locator('.period-range > *, .search-toolbar > *').evaluateAll(nodes =>
+        const controls = await view.locator('.period-range > *, .period-search, .period-toolbar .page-actions > *').evaluateAll(nodes =>
           nodes.map(node => {
             const { left, right, top, bottom } = node.getBoundingClientRect()
             return { left, right, top, bottom }
           }))
         assert(await view.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-        const [arrow, picker, next, searchBox, filter, actions] = controls
+        const [arrow, picker, next] = controls
         assert(arrow.right <= picker.left && picker.right <= next.left)
-        assert(searchBox.right <= filter.left && filter.right <= actions.left && searchBox.top < actions.bottom)
+        // Period, search, filter and overflow share one toolbar without overlapping.
+        assert(controls.every((box, index) => controls.slice(index + 1).every(other =>
+          Math.min(box.right, other.right) - Math.max(box.left, other.left) <= 1 ||
+          Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) <= 1)), JSON.stringify(controls))
+        assert.equal(controls.length, 6)
         const nav = view.getByRole('navigation', { name: navigationName })
         if (width < 768) await view.getByRole('button', { name: 'Menu', exact: true }).click()
         await nav.waitFor()

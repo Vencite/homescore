@@ -64,7 +64,11 @@
 - UI work starts with [DESIGN.md](docs/DESIGN.md). Reuse its tokens and shared
   components. Extend a shared variant before adding route-specific styling.
   Verify synthetic Polish and English views at mobile and desktop widths in a
-  local browser. Fix verified layout regressions before completion.
+  local browser: run `bash ops/screenshots.sh` and inspect the contact sheets
+  in `screenshots/` before and after the change. Fix verified layout
+  regressions before completion. Keep every view on the shared page
+  structure, period toolbar, control height and card title pattern in
+  DESIGN.md instead of view-specific variants.
 
 - Store editable UX/UI mockups as SVGs in `/design/issue-<number>-<topic>/`
   on `main` and link to them from the corresponding GitHub issue. Do not

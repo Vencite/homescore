@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react'
 import { useToast } from '../../lib/toast'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -79,7 +80,7 @@ export function MailSettings({ user }: { user: AuthUser }) {
         <label className="field">{t('mail.baseUrl')}<input name="baseUrl" type="url" defaultValue={config.baseUrl} maxLength={2048} /></label>
         <button type="submit" className="primary-button" disabled={pending}>{t('mail.save')}</button>
       </form>
-      <h2>{t('mail.test')}</h2>
+      <h2><Send aria-hidden="true" />{t('mail.test')}</h2>
       {dirty && <p role="status">{t('mail.unsaved')}</p>}
       <form className="profile-form" onSubmit={(event) => void submit(event, true)}>
         <label className="field">{t('common.email')}<input name="email" type="email" defaultValue={user.email} maxLength={254} required /></label>

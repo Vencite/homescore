@@ -3,7 +3,7 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { Bell, Check, Plus, Send } from 'lucide-react'
+import { Bell, Check, Plus, Send, Inbox } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { OverflowMenu } from '../../components/ui/OverflowMenu'
 import { QueryState } from '../../components/ui/JournalRows'
@@ -292,7 +292,7 @@ export function ReminderDashboard({ householdId, actor, onOpen, onSend }: Props 
   return (
     <section className="card">
       <header className="section-head">
-        <h2>{t('reminders.received')}{page && ' (' + page.pending + ')'}</h2>
+        <h2><Inbox aria-hidden="true" />{t('reminders.received')}{page && ' (' + page.pending + ')'}</h2>
         <SendReminderButton householdId={householdId} actor={actor} dashboard onClick={onSend} />
       </header>
       {query.isError && !page ? <QueryState failed retry={query.refetch} /> : page?.items.length ? <ReminderRows householdId={householdId} actor={actor} items={page.items.slice(0, 3)} compact onOpen={(item) => onOpen(item.id)} /> : null}

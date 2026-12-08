@@ -19,9 +19,16 @@ part of the existing interface.
   secondary, primary, icon-only, low-emphasis and destructive buttons.
   Use `OverflowMenu` for secondary row and panel actions. Use
   `AnchoredPopover` for other short, anchored choices.
-- `PeriodToolbar` for previous and next navigation, a range, an optional
-  preset or current period and optional actions. Callers own the distinction
-  between execution dates and accounting weeks.
+- `PeriodToolbar` is the only period picker: a bordered stepper (previous,
+  live range, next), an optional `current` jump back, an optional `search`
+  that fills the rest of the row, then presets and actions on the trailing
+  edge. Pass `picker` to let the range open a native picker, as Expenses does
+  for months. It sits on the canvas, never inside a card. Callers own the
+  distinction between execution dates and accounting weeks.
+- Page structure is the same everywhere: `page-head` title (with a back
+  button on settings subpages), then one toolbar row on the canvas (period,
+  search with its icon, filters, overflow), then cards. Card titles are
+  `h2` with a leading Lucide icon; the icon takes the primary colour.
 - `FilterLayout` with `FilterDrawer` for a nonmodal, in-flow right panel
   from 1024px and a modal drawer below that width. The same form keeps its
   draft when crossing the breakpoint. Apply commits the draft, clear resets
@@ -40,6 +47,11 @@ part of the existing interface.
   completion flows. Creation forms open on full screen below 768px; edits,
   confirmations and short read-only panels remain bottom sheets.
 
+Controls share one height: buttons, inputs, selects and the segmented
+control all resolve to `--control-size` (44px), and borders use
+`--border-width`. Do not set per-component heights or paddings that change
+it.
+
 The frontend test suite checks raw visual values in CSS declarations and
 reserves shared selectors for the shared stylesheet. Keep component styles
 on existing variants first. Structural values such as borders, percentages,
@@ -50,9 +62,10 @@ thresholds aligned between CSS and their JavaScript media queries.
 ## Mobile interaction
 
 Keep one primary quick action within thumb reach and move infrequent actions
-into one overflow or the relevant sheet. Below 768px the launcher without a
-contextual create action becomes the floating button and carries every
-configured quick action; with one it stays in the page header. The home search
+into one overflow or the relevant sheet. The quick launcher is a floating
+button on every page and width: a labelled pill from 768px and a round button
+below. It carries every configured quick action; a page's contextual create
+action stays in the page header. The home search
 opens quick completion. Avoid repeating actions already available in the view
 or its dashboard cards.
 Give search room to expand next to one compact filter trigger. Use segments
@@ -126,6 +139,12 @@ in the existing overflow, with a direct action in the empty state. Use an
 in-place acknowledgement after successful saves and the shared toast for
 status and undo.
 
+Creation sheets focus their first field so the keyboard opens once, and
+repeated entry never closes it: "Save and add another" keeps the sheet,
+clears per-entry fields and returns focus without blurring (the button
+prevents the focus change on press). Enter in a name field moves to the next
+field instead of submitting.
+
 ## Expense entry
 
 Open the amount field first and keep one save action in the shared sheet
@@ -151,8 +170,7 @@ Show all destinations directly in the desktop sidebar and in the mobile
 drawer. Show configured destinations first in their saved order. Mobile keeps
 three to five preferred destinations. Hidden labels keep accessible names and
 active indicators. Zero quick actions removes the launcher, one opens its
-form directly, and several use the shared anchored menu. On pages with a
-contextual create action, show any remaining quick actions in the header.
+form directly, and several use the shared anchored menu.
 
 Dashboard cards own their queries and mount only when enabled. Keep the
 greeting and search independent of the card layout. Preview settings locally
@@ -160,3 +178,14 @@ until Save and require review when another device saves first. The sidebar rail
 follows the desktop label setting and the toggle in the sidebar footer, next to
 the profile, switches it. The mobile header shows the wordmark alone. Old
 unscoped sidebar storage is ignored.
+
+## Settings structure
+
+Settings start with a profile card (avatar, name, email, role and household,
+edit profile and sign out), followed by groups in this order: Your account
+(appearance, language), Household (members, scoring, workload, rooms,
+categories), Integrations (API, email) and, for owners, Administration
+(backups, updates, diagnostics, catalogue management). Each row shows an
+icon tile, its name and a one-line description. Members list as rows with a
+role badge and one overflow menu for every action, including editing your
+own profile.

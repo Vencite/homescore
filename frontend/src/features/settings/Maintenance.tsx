@@ -2,7 +2,7 @@ import { useToast } from '../../lib/toast'
 import { formattingLocale } from '../../locales/language'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Download, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Plus, ShieldCheck, Archive, CalendarClock, Activity } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiError, api, errorMessage } from '../../lib/api'
 
@@ -102,7 +102,7 @@ function Backups() {
     <>
       <section className="card">
         <div className="section-head maintenance-heading">
-          <h2>{t('backup.status')}</h2>
+          <h2><ShieldCheck aria-hidden="true" />{t('backup.status')}</h2>
           <button className="primary-button" disabled={create.isPending || status.isPending} onClick={() => create.mutate()}>
             <Plus size={17} aria-hidden="true" /> {create.isPending ? t('auth.creating') : t('backup.create')}
           </button>
@@ -127,7 +127,7 @@ function Backups() {
         {create.isError && <p className="form-error" role="alert">{errorMessage(create.error, t('backup.createFailed'))}</p>}
       </section>
       <section className="card">
-        <h2>{t('backup.saved')}</h2>
+        <h2><Archive aria-hidden="true" />{t('backup.saved')}</h2>
         <p className="maintenance-note">{t('backup.warning')}</p>
         {data && backups.length === 0 && <p>{t('backup.empty')}</p>}
         {backups.length > 0 && (
@@ -178,7 +178,7 @@ function BackupSettings({ config }: { config: Config }) {
   }
   return (
     <section className="card">
-      <h2>{t('backup.settings')}</h2>
+      <h2><CalendarClock aria-hidden="true" />{t('backup.settings')}</h2>
       <form className="profile-form" key={JSON.stringify(config)} onSubmit={submit}>
         <div className="backup-schedule">
           <label className="updates-toggle"><input name="enabled" type="checkbox" defaultChecked={config.enabled} /> {' ' + t('backup.automatic')}</label>
@@ -213,7 +213,7 @@ function Diagnostics() {
   return (
     <section className="card">
       <div className="section-head maintenance-heading">
-        <h2>{t('diagnostics.recent')}</h2>
+        <h2><Activity aria-hidden="true" />{t('diagnostics.recent')}</h2>
         <a className="maintenance-download" href="/api/admin/diagnostics/download" download>
           <Download size={17} aria-hidden="true" /> {' ' + t('diagnostics.download')}
         </a>

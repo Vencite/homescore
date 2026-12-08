@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, Search, Wallet, Users, ReceiptText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../../components/ui/Dialog'
 import { FilterDrawer } from '../../components/ui/FilterDrawer'
@@ -37,7 +37,7 @@ export function ExpensesView({ identity, owner }: { identity: Identity; owner: b
 function Journal({ identity, currency, categories, owner }: {
   identity: Identity; currency: Currency; categories: Category[]; owner: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const cache = useQueryClient()
   const notify = useToast()
   const [month, setMonth] = useState(currency.today.slice(0, 7))
@@ -114,27 +114,29 @@ function Journal({ identity, currency, categories, owner }: {
     <div className="stack">
       <PeriodToolbar previous={() => { if (month > '1900-01') setMonth(stepMonth(month, -1)) }}
         next={() => { if (month < currency.today.slice(0, 7)) setMonth(stepMonth(month, 1)) }}
-        range={<input type="month" aria-label={t('expense.period')} min="1900-01" max={currency.today.slice(0, 7)} value={month}
+        range={new Date(month + '-01T12:00:00').toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' })}
+        current={month !== currency.today.slice(0, 7) ? { label: t('expense.currentMonth'), onClick: () => setMonth(currency.today.slice(0, 7)) } : undefined}
+        picker={<input type="month" aria-label={t('expense.period')} min="1900-01" max={currency.today.slice(0, 7)} value={month}
+          onClick={event => { try { event.currentTarget.showPicker() } catch { /* unsupported */ } }}
           onChange={event => { if (/^\d{4}-\d{2}$/.test(event.target.value) && event.target.validity.valid) setMonth(event.target.value) }} />}
-      />
-      <div className="toolbar search-toolbar">
+        search={<label className="search-field"><Search aria-hidden="true" />
         <input type="search" aria-label={t('expense.search')} placeholder={t('expense.search')} maxLength={160} value={search}
-          onChange={event => setSearch(event.target.value)} />
-        <button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}
+          onChange={event => setSearch(event.target.value)} /></label>}
+        actions={<><button type="button" className="catalog-filter" aria-label={t('common.filters') + (count ? ' (' + count + ')' : '')}
           aria-expanded={filters} onClick={() => setFilters(value => !value)}><SlidersHorizontal aria-hidden="true" /><span>{t('common.filters')}</span>{count || null}</button>
         <OverflowMenu label={t('expense.actions')}>{close => <>
           <button type="button" onClick={() => { close(); setSettings(true) }}>{t('expense.settings')}</button>
           <button type="button" onClick={() => { close(); setExportLocation(false); setExporting(true) }}>{t('expense.csvExport')}</button>
           <button type="button" onClick={() => { close(); setImporting(true) }}>{t('expense.csvImport')}</button>
-        </>}</OverflowMenu>
-      </div>
+        </>}</OverflowMenu></>}
+      />
       <div className="segments">
         <button type="button" aria-pressed={mode === 'journal'} onClick={() => setMode('journal')}>{t('expense.journal')}</button>
         <button type="button" aria-pressed={mode === 'statistics'} onClick={() => setMode('statistics')}>{t('statistics.title')}</button>
       </div>
       <div className="dashboard-columns">
         <section className="card">
-          <h2>{t('expense.total')}</h2>
+          <h2><Wallet aria-hidden="true" />{t('expense.total')}</h2>
           {summary.data ? <>
             <strong className="score-value">{money(summary.data.total_minor)}</strong>
             {summary.data.previous_total_minor !== null && <p>
@@ -145,8 +147,19 @@ function Journal({ identity, currency, categories, owner }: {
             </li>)}</ul>}
           </> : <QueryState failed={summary.isError} retry={summary.refetch} />}
         </section>
-        {mode === 'journal' && <section className="card">
-          <h2>{t('expense.journal')}</h2>
+        {summary.data && summary.data.members.length > 0 && <section className="card">
+          <h2><Users aria-hidden="true" />{t('common.members')}</h2>
+          <ul className="ranked-list">
+            {summary.data.members.map(member => <li className="journal-row" key={member.member_id}>
+              <UserAvatar user={{ id: member.member_id, name: memberName(member.member_id), email: '' }} />
+              <div className="row-copy"><strong>{memberName(member.member_id)}</strong>
+                <p>{t('expense.paid', { amount: money(member.paid_minor) })} · {t('expense.allocated', { amount: money(member.allocated_minor) })}</p>
+              </div>
+            </li>)}
+          </ul>
+        </section>}
+        {mode === 'journal' && <section className="card dashboard-wide">
+          <h2><ReceiptText aria-hidden="true" />{t('expense.journal')}</h2>
           {!list.data ? <QueryState failed={list.isError} retry={list.refetch} /> : expenses.length ? [...groups].map(([date, items]) =>
             <section className="stack" key={date}>
               <h3>{displayDate(date)}</h3>
@@ -171,17 +184,6 @@ function Journal({ identity, currency, categories, owner }: {
             </section>) : <p>{t('expense.empty')}</p>}
           {list.hasNextPage && <button type="button" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('history.loadMore')}</button>}
           {list.isFetchNextPageError && <p role="alert">{t('history.pageFailed')}</p>}
-        </section>}
-        {summary.data && <section className="card">
-          <h2>{t('common.members')}</h2>
-          <ul className="ranked-list">
-            {summary.data.members.map(member => <li className="journal-row" key={member.member_id}>
-              <UserAvatar user={{ id: member.member_id, name: memberName(member.member_id), email: '' }} />
-              <div className="row-copy"><strong>{memberName(member.member_id)}</strong>
-                <p>{t('expense.paid', { amount: money(member.paid_minor) })} · {t('expense.allocated', { amount: money(member.allocated_minor) })}</p>
-              </div>
-            </li>)}
-          </ul>
         </section>}
       </div>
     </div>

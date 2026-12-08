@@ -128,7 +128,7 @@ export function CompletionSheet({
           setName('')
           setPoints('')
           setNote('')
-          nameInput.current?.focus()
+          nameInput.current?.focus({ preventScroll: true })
         }
       }
       return
@@ -149,9 +149,11 @@ export function CompletionSheet({
           disabled={busy || correct.isPending || Boolean(forMember && !recipientReady) || Boolean(request && selectedDate && today && selectedDate > today)}>
           {busy || correct.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('completion.saveCompletion')}
         </button>
-        {oneOff && !entry && <button type="submit" form={formId} value="continue" disabled={busy}>{t('completion.saveAnother')}</button>}
+        {oneOff && !entry && <button type="submit" form={formId} value="continue" disabled={busy}
+          onMouseDown={event => event.preventDefault()}>{t('completion.saveAnother')}</button>}
       </> : undefined}
       compact={newSelfCompletion || (!entry && !oneOff)}
+      focusField={newSelfCompletion}
       fullScreen={!entry}
       dirty={dirty}
       pending={busy || correct.isPending}
@@ -184,6 +186,13 @@ export function CompletionSheet({
               <input
                 ref={nameInput}
                 name="name"
+                data-initial-focus={newSelfCompletion}
+                enterKeyHint="next"
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                  event.preventDefault()
+                  event.currentTarget.form?.querySelector<HTMLInputElement>('input[name="points"]')?.focus()
+                }}
                 aria-invalid={fieldError === 'name'}
                 aria-describedby={fieldError === 'name' ? 'missing-name' : undefined}
                 required
@@ -205,6 +214,7 @@ export function CompletionSheet({
                 aria-describedby={fieldError === 'points' ? 'invalid-points' : undefined}
                 required
                 inputMode="decimal"
+                enterKeyHint="done"
                 pattern="[0-9]+([.,][0-9]+)?"
                 value={points}
                 onChange={(e) => setPoints(e.target.value)}

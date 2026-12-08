@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Archive, Download, DoorOpen, ListChecks, RotateCcw, Tag, Trash2 } from 'lucide-react'
+import { Archive, Download, DoorOpen, ListChecks, RotateCcw, Tag, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsRow } from '../../components/ui/SettingsRow'
@@ -64,7 +64,7 @@ export function CatalogueAdministration() {
       </SettingsRow>
     </section>
     <section className="card">
-      <h2>{t('catalogueDeletion.destructive')}</h2>
+      <h2><TriangleAlert aria-hidden="true" />{t('catalogueDeletion.destructive')}</h2>
       <p>{t('catalogueDeletion.preserved')}</p>
       <div>
         {scopes.map(value => <SettingsRow key={value} icon={scopeIcons[value]}

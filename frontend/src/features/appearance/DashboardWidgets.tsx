@@ -1,3 +1,4 @@
+import { CalendarDays, Timer, History, Wallet } from 'lucide-react'
 import { ReminderDashboard } from '../reminders/Reminders'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -25,7 +26,7 @@ export function WeeklyWidget({ session, navigate: onNavigate }: WidgetProps) {
   return (
     <section>
       <header className="section-head">
-        <h2>{t('dashboard.thisWeek')}</h2>
+        <h2><CalendarDays aria-hidden="true" />{t('dashboard.thisWeek')}</h2>
         <button className="link" onClick={() => onNavigate('/tydzien')}>
           {t('dashboard.fullWeek')}
         </button>
@@ -59,7 +60,7 @@ export function SuggestionsWidget({ session, navigate: onNavigate }: WidgetProps
   return (
     <section className="card">
       <header className="section-head">
-        <h2>{t('dashboard.haveTime')}</h2>
+        <h2><Timer aria-hidden="true" />{t('dashboard.haveTime')}</h2>
         <PanelCount title={t('dashboard.haveTime')} count={suggestionCount} onChange={setSuggestionCount} initial={3} />
       </header>
       <div className="segments">
@@ -100,7 +101,7 @@ export function ActivityWidget({ session, navigate: onNavigate }: WidgetProps) {
   return (
     <section className="card">
       <header className="section-head">
-        <h2>{t('dashboard.recent')}</h2>
+        <h2><History aria-hidden="true" />{t('dashboard.recent')}</h2>
         <PanelCount title={t('dashboard.recent')} count={recentCount} onChange={setRecentCount} initial={4} />
       </header>
       {!logs.isSuccess ? (
@@ -138,7 +139,7 @@ export function ExpenseWidget({ session, navigate }: WidgetProps) {
   })
   const own = summary.data?.members.find(item => item.member_id === actor)
   return <section className="card">
-    <h2>{t('appearance.expensesWidget')}</h2>
+    <h2><Wallet aria-hidden="true" />{t('appearance.expensesWidget')}</h2>
     {currency.data && summary.data ? <>
       <strong className="score-value">{formatMoney(summary.data.total_minor, currency.data)}</strong>
       <p>{t('expense.paid', { amount: formatMoney(own?.paid_minor ?? 0, currency.data) })}

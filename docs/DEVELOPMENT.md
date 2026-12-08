@@ -47,6 +47,13 @@ Playwright Chromium browser with `(cd frontend && npx playwright install chromiu
 and run `bash ops/test-browser.sh`. The test starts its own server on loopback
 port 15340 and removes its disposable SQLite data on exit.
 
+To review the interface, run `bash ops/screenshots.sh`. It builds the app,
+starts an isolated loopback server with synthetic data and captures every
+main view and settings page at 390px and 1440px into `screenshots/`
+(ignored by git), plus `sheet-mobile.png` and `sheet-desktop.png` contact
+sheets. Set `HOMESCORE_SCREENSHOT_LOCALE=en`, `HOMESCORE_SCREENSHOT_THEME=dark`
+or `HOMESCORE_SCREENSHOT_ONLY=<route part>` to vary the run.
+
 For deployment changes, validate Compose and test in a separate project
 with private test volumes and a free loopback port. For a full local
 container rehearsal, use this sequence with Docker and Compose available:

@@ -1,3 +1,4 @@
+import { CalendarClock, ListChecks } from 'lucide-react'
 import { displayDate } from '../lib/calendar'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -48,7 +49,7 @@ export function WeekView({ householdId }: { householdId: string }) {
       <PeriodToolbar range={weekLabel}
         previous={() => setWeek(format(addWeeks(parseISO(weekStart), -1), 'yyyy-MM-dd'))}
         next={() => setWeek(format(addWeeks(parseISO(weekStart), 1), 'yyyy-MM-dd'))}
-        preset={week && <button type="button" onClick={() => setWeek(undefined)}>{t('weekly.current')}</button>}
+        current={week ? { label: t('weekly.current'), onClick: () => setWeek(undefined) } : undefined}
         actions={<WeeklyGoalSection weekStart={weekStart} target={summary.target} />}
       />
       <ScoreCards members={membersQuery.data ?? []} summary={summary} />
@@ -57,7 +58,7 @@ export function WeekView({ householdId }: { householdId: string }) {
         if (planned && !entries.length) return null
         return (
           <section className="card" key={String(planned)}>
-            <h2>{planned ? t('completion.planned') : t('weekly.completions')}</h2>
+            <h2>{planned ? <CalendarClock aria-hidden="true" /> : <ListChecks aria-hidden="true" />}{planned ? t('completion.planned') : t('weekly.completions')}</h2>
             {entries.length ? (
               <ul>
                 {entries.map((log) => (

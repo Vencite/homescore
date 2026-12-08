@@ -1,4 +1,4 @@
-import { Timer } from 'lucide-react'
+import { Timer, PackageCheck } from 'lucide-react'
 import { SettingsRow } from '../../components/ui/SettingsRow'
 import { useToast } from '../../lib/toast'
 import { useTranslation } from 'react-i18next'
@@ -72,7 +72,7 @@ export function Updates() {
   return (
     <>
       <section className="card">
-        <h2>{t('updates.version')}</h2>
+        <h2><PackageCheck aria-hidden="true" />{t('updates.version')}</h2>
         {status.isPending && <p role="status">{t('updates.reading')}</p>}
         {data && (
           <dl className="maintenance-metrics">

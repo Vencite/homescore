@@ -52,6 +52,7 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
+  const amountInput = useRef<HTMLInputElement>(null)
   const attempt = useRef<{ payload: string; key: string } | null>(null)
   const memberName = (id: string) => currency.members.find(member => member.id === id)?.name ?? t('common.member')
   const minor = parseMinor(amount, digits)
@@ -99,7 +100,15 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
       if (getApiUser() === identity.actor) {
         refreshExpenses(cache, identity)
         notify({ text: t('expense.saved') })
-        onClose()
+        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+        if (!entry && submitter?.value === 'continue') {
+          // Keep the sheet, the payer, date and category; clear what differs per receipt.
+          attempt.current = null
+          setAmount('')
+          setTitle('')
+          setNote('')
+          amountInput.current?.focus({ preventScroll: true })
+        } else onClose()
       }
     } catch (failure) {
       if (getApiUser() === identity.actor) setError(errorMessage(failure, t('expense.failed')))
@@ -111,12 +120,16 @@ function ExpenseForm({ identity, entry, onClose, currency, categories }: Props &
 
   return <Dialog title={t(entry ? 'expense.edit' : 'expense.add')} onClose={onClose} pending={pending} dirty={dirty} compact focusField
     fullScreen={!entry}
-    footer={() => <button type="submit" className="primary-button" form={formId} disabled={!valid || pending}>
-      {pending ? t('common.saving') : minor && !entry ? t('expense.saveAmount', { amount: money(minor) }) : t('common.saveChanges')}
-    </button>}>
+    footer={() => <>
+      <button type="submit" className="primary-button" form={formId} disabled={!valid || pending}>
+        {pending ? t('common.saving') : minor && !entry ? t('expense.saveAmount', { amount: money(minor) }) : t('common.saveChanges')}
+      </button>
+      {!entry && <button type="submit" form={formId} value="continue" disabled={!valid || pending}
+        onMouseDown={event => event.preventDefault()}>{t('completion.saveAnother')}</button>}
+    </>}>
     <form id={formId} className="sheet-body" onSubmit={submit}>
       <label>{t('expense.amount')} ({currency.currency})
-        <input data-initial-focus="true" inputMode="decimal" autoComplete="off" maxLength={24} aria-invalid={Boolean(amount && !minor)}
+        <input ref={amountInput} data-initial-focus="true" enterKeyHint="done" inputMode="decimal" autoComplete="off" maxLength={24} aria-invalid={Boolean(amount && !minor)}
           value={amount} onChange={event => setAmount(event.target.value)} />
       </label>
       {amount && !minor && <p className="field-error">{t('errors.expense_amount')}</p>}

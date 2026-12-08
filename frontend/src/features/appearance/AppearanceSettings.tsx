@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, X, SunMoon, Navigation, Eye, Zap, LayoutDashboard } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { QueryState } from '../../components/ui/JournalRows'
@@ -87,7 +87,7 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
         onClick={() => setVariant(item)}>{t(item === 'mobile' ? 'appearance.mobile' : 'appearance.desktop')}</button>)}
     </div>
     <section className="card">
-      <h2>{t('appearance.theme')}</h2>
+      <h2><SunMoon aria-hidden="true" />{t('appearance.theme')}</h2>
       <div className="segments" role="group" aria-label={t('appearance.theme')}>
         {(['system', 'light', 'dark'] as const).map(item => <button key={item} type="button"
           aria-pressed={theme === item} onClick={() => { setThemeChoice(item); setTheme(item) }}>
@@ -98,7 +98,7 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
     </section>
     <div className="dashboard-columns">
       <section className="card">
-        <h2>{t('navigation.main')}</h2>
+        <h2><Navigation aria-hidden="true" />{t('navigation.main')}</h2>
         <p>{t('appearance.navigationOrder')}</p>
         <label><input type="checkbox" checked={layout.showLabels} disabled={pending}
           onChange={event => editLayout({ showLabels: event.target.checked })} />{t('appearance.labels')}</label>
@@ -107,7 +107,7 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
           change={navigation => editLayout({ navigation })} />
       </section>
       <section className="card">
-        <h2>{t('appearance.preview')}</h2>
+        <h2><Eye aria-hidden="true" />{t('appearance.preview')}</h2>
         <div className="preference-preview desktop" role="group" aria-label={t('appearance.preview')}>
           <NavigationLinks layout={layout} role={role} activePath={destinationOptions.find(([id]) => id === layout.startRoute)?.[1].path} />
         </div>
@@ -119,12 +119,12 @@ function Editor({ session, saved, reload }: { session: SessionState; saved: UIPr
         <p>{t('appearance.startHelp')}</p>
       </section>
       <section className="card">
-        <h2>{t('expense.quickActions')}</h2>
+        <h2><Zap aria-hidden="true" />{t('expense.quickActions')}</h2>
         <OrderedChoices choices={actionOptions} ids={layout.quickActions} pending={pending}
           change={quickActions => editLayout({ quickActions })} />
       </section>
       <section className="card">
-        <h2>{t('appearance.widgets')}</h2>
+        <h2><LayoutDashboard aria-hidden="true" />{t('appearance.widgets')}</h2>
         {draft.dashboard.widgets.length > 0 && <div className="preference-preview mobile" role="group" aria-label={t('appearance.preview')}>
           {draft.dashboard.widgets.flatMap(id => {
             const widget = widgetOptions.find(([key]) => key === id)?.[1]

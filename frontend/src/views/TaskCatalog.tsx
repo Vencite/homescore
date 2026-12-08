@@ -220,7 +220,7 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
     </FilterDrawer>
   )
   const content = (
-    <section className={view.density === 'compact' ? 'card catalog-list catalog-compact' : 'card catalog-list'}>
+    <div className="stack catalog-list">
       <div className="toolbar catalog-tools">
         <div className="catalog-search">
           <Search size={17} aria-hidden="true" />
@@ -284,6 +284,7 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
           ))}
         </div>
       )}
+      <section className={view.density === 'compact' ? 'card catalog-compact' : 'card'}>
       {!query.isSuccess && !editing ? (
         <QueryState failed={query.isError} retry={query.refetch} />
       ) : visible.length ? groups.map((group) => {
@@ -399,7 +400,8 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
           onClose={() => setEditing(undefined)}
         />
       )}
-    </section>
+      </section>
+    </div>
   )
   return <FilterLayout panel={panel}>{content}</FilterLayout>
 }

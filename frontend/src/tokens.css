@@ -91,7 +91,7 @@
   --size-avatar: 36px;
   --size-check: 18px;
   --size-touch: 44px;
-  --size-input: 46px;
+  --border-width: 1px;
 
   /* Semantic roles */
   --surface: var(--palette-paper);
@@ -145,7 +145,7 @@
 
   /* Shared components and layout */
   --control-size: var(--size-touch);
-  --field-size: var(--size-input);
+  --field-size: var(--size-touch);
   --card-inset: var(--space-5);
   --card-gap: var(--space-4);
   --row-inset: var(--space-2);

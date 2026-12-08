@@ -37,3 +37,4 @@ docs/plans/
 *.sqlite3*
 *.zip
 *.log
+/screenshots/

@@ -123,7 +123,9 @@ export function RefCreateSheet({ kind, householdId, onClose, onCreated, editing 
           <span>{t('common.name')}</span>
           <input
             autoComplete="off"
-            placeholder={isRoom ? 'np. Kuchnia' : 'np. Pranie'}
+            data-initial-focus={!isEditing}
+            enterKeyHint="done"
+            placeholder={t(isRoom ? 'rooms.namePlaceholder' : 'categories.namePlaceholder')}
             maxLength={120}
             aria-invalid={Boolean(errors.name)}
             aria-describedby={errors.name ? 'ref-name-error' : undefined}

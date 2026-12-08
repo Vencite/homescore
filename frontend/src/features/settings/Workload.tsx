@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDays, format, parseISO } from 'date-fns'
-import { BarChart3, CalendarCheck, CalendarDays, Check, Clock, SlidersHorizontal, Tag, Target } from 'lucide-react'
+import { BarChart3, CalendarCheck, Check, Clock, SlidersHorizontal, Tag, Target, Scale } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RoomIcon } from '../../components/RoomIcon'
 import { workloadTimeState } from '../../lib/workloadTime'
@@ -57,8 +57,7 @@ export function Workload({ scoring, owner, onNavigate }: { scoring: boolean; own
       </nav>
     </header>
     {week && <PeriodToolbar range={range(week)} previous={() => move(-7)} next={() => move(7)}
-      preset={selectedWeek && <button type="button" className="icon-button" aria-label={t('completion.currentWeek')}
-        onClick={() => setWeek('')}><CalendarDays aria-hidden="true" /></button>} />}
+      current={selectedWeek ? { label: t('weekly.current'), onClick: () => setWeek('') } : undefined} />}
     {!balance.data ? <QueryState failed={balance.isError} retry={balance.refetch} /> : scoring
       ? owner ? <Calibration key={week} week={week} recurring={balance.data.recurring} /> : <p role="alert">{t('settings.ownerRequired')}</p>
       : <BalanceView key={week} value={balance.data} />}
@@ -111,7 +110,7 @@ function BalanceView({ value }: { value: Balance }) {
   return <>
     {!value.recurring.tasks && !value.unscheduled.tasks && <p>{t('workload.empty')}</p>}
     <header className="section-head">
-      <h2>{t('workload.weeklyWork')}</h2>
+      <h2><Scale aria-hidden="true" />{t('workload.weeklyWork')}</h2>
       <button type="button" onClick={() => {
         setGoal(undefined)
         setCapacity('')

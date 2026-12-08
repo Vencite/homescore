@@ -1,7 +1,6 @@
 import { ReminderDashboard } from '../reminders/Reminders'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { SessionState } from '../../lib/homescore'
 import { useRecommendations, type TimeLimit } from '../../lib/recommendations'
@@ -28,7 +27,7 @@ export function WeeklyWidget({ session, navigate: onNavigate }: WidgetProps) {
       <header className="section-head">
         <h2>{t('dashboard.thisWeek')}</h2>
         <button className="link" onClick={() => onNavigate('/tydzien')}>
-          {t('dashboard.fullWeek')}{' '} <ArrowRight />
+          {t('dashboard.fullWeek')}
         </button>
       </header>
       {members.isSuccess && scores.isSuccess ? (
@@ -84,7 +83,7 @@ export function SuggestionsWidget({ session, navigate: onNavigate }: WidgetProps
         <p>{t('dashboard.noSuggestions', { limit: minutes })}</p>
       )}
       <button className="link" onClick={() => onNavigate('/zadania')}>
-        {t('dashboard.allTasks')}{' '} <ArrowRight />
+        {t('dashboard.allTasks')}
       </button>
     </section>
   )
@@ -116,7 +115,7 @@ export function ActivityWidget({ session, navigate: onNavigate }: WidgetProps) {
         <p>{t('dashboard.noActivity')}</p>
       )}
       <button className="link" onClick={() => onNavigate('/historia')}>
-        {t('dashboard.fullHistory')}{' '} <ArrowRight />
+        {t('dashboard.fullHistory')}
       </button>
     </section>
   )
@@ -145,7 +144,7 @@ export function ExpenseWidget({ session, navigate }: WidgetProps) {
       <p>{t('expense.paid', { amount: formatMoney(own?.paid_minor ?? 0, currency.data) })}
         {' · '}{t('expense.allocated', { amount: formatMoney(own?.allocated_minor ?? 0, currency.data) })}</p>
     </> : <QueryState failed={currency.isError || summary.isError} retry={currency.isError ? currency.refetch : summary.refetch} />}
-    <button className="link" onClick={() => navigate('/wydatki')}>{t('expense.titleNav')} <ArrowRight /></button>
+    <button className="link" onClick={() => navigate('/wydatki')}>{t('expense.titleNav')}</button>
   </section>
 }
 

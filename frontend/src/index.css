@@ -5,8 +5,8 @@ body { margin: 0 }
 body:has(dialog:modal) { overflow: hidden }
 h1,h2,h3,p,ul { margin: 0 }
 h1,h2,h3 { line-height: var(--leading-heading); text-wrap: pretty; overflow-wrap: anywhere }
-h1 { font-size: clamp(var(--type-title),4vw,var(--type-display)); letter-spacing: -.045em }
-h2 { font-size: var(--type-heading); letter-spacing: -.03em }
+h1 { font-size: clamp(var(--type-title),4vw,var(--type-display)); letter-spacing: -.02em }
+h2 { font-size: var(--type-heading); letter-spacing: -.01em }
 h3 { font-size: var(--type-body); font-weight: var(--weight-650) }
 ul { padding: 0; list-style: none }
 p,small { color: var(--muted) }
@@ -70,8 +70,11 @@ input::placeholder,.search-launch { color: var(--muted) }
 .scores,.dashboard-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-4) }
 .dashboard-columns { align-items: start }
 .dashboard-wide { grid-column: 1 / -1 }
-.score-card { display: grid; border-top: 3px solid var(--accent-border) }
-.score-value { font-size: var(--type-display); line-height: 1.15; font-weight: var(--weight-700); letter-spacing: -.05em }
+.score-card { display: grid }
+.score-card progress::-webkit-progress-value { background: var(--progress-color, var(--accent-fill)) }
+.score-card progress::-moz-progress-bar { background: var(--progress-color, var(--accent-fill)) }
+.card > .link { justify-self: start }
+.score-value { font-size: var(--type-display); line-height: 1.15; font-weight: var(--weight-700); letter-spacing: -.02em }
 .score-value small { font-size: var(--type-body); font-weight: var(--weight-500); letter-spacing: 0 }
 .score-card p,.row-copy p { font-size: var(--type-sm) }
 progress { appearance: none; display: block; width: 100%; height: 7px; border: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--selected); color: var(--primary) }

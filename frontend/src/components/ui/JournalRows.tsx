@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Check, Plus, LoaderCircle, UserRound } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { relativeDay } from '../../lib/calendar'
 import type { Task } from '../../lib/tasks'
 import type { TaskLog, HouseholdMemberUser } from '../../lib/taskLogs'
@@ -143,7 +143,7 @@ export function ScoreCards({ summary, members }: { summary: ScoreSummary; member
         const earned = score?.goalPoints ?? 0
         const goal = summary.target
         return (
-          <article className="score-card" key={user} style={{ borderTopColor: getMemberColor(memberColorIndex(user)) }}>
+          <article className="score-card" key={user} style={{ '--progress-color': getMemberColor(memberColorIndex(user)) } as CSSProperties}>
             <div className="person">
               <UserAvatar user={expand?.user} />
               <strong>{getUserDisplayName(expand?.user, t('common.member'))}</strong>

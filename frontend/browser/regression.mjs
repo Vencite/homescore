@@ -28,6 +28,8 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
     const navigation = page.getByRole('navigation', { name: 'Main navigation' })
     await navigation.waitFor()
     assert.equal(await navigation.getByRole('link').count(), 7)
+    // The phone drawer always shows labels, whatever the label setting for the layout.
+    assert.equal(await navigation.locator('a span:visible').count(), 7)
     assert.equal(await navigation.locator('[aria-current=page]').getAttribute('href'), '/')
     await page.keyboard.press('Escape')
     await navigation.waitFor({ state: 'hidden' })

@@ -112,7 +112,7 @@ export function MobileNavigation({ navigate, ...props }: NavigationProps & { nav
       aria-expanded={open} onClick={() => setOpen(true)}><Menu aria-hidden="true" /></button>
     {open && <Dialog title={label} className="navigation-drawer" swipe={false} onClose={() => setOpen(false)}>
       <div className="sheet-body">
-        <Navigation {...props} navigate={path => { setOpen(false); navigate(path) }} />
+        <Navigation {...props} layout={{ ...props.layout, showLabels: true }} navigate={path => { setOpen(false); navigate(path) }} />
       </div>
     </Dialog>}
   </>

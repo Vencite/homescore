@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.1
+
+HomeScore 0.5.1 fixes the phone navigation drawer, which showed only icons.
+
+### Fixed
+
+- Show module names in the phone navigation drawer, even when icon labels are turned off for the phone layout.
+
+[Full comparison](https://github.com/Vencite/homescore/compare/v0.5.0...v0.5.1)
+
 ## v0.5.0
 
 HomeScore 0.5.0 gives every page one consistent layout, a clearer settings home and a per-device theme. It also adds an opt-in local development sign-in.

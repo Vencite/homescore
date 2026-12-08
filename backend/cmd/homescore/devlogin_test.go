@@ -59,6 +59,27 @@ func TestDevLoginSignsInTheOwnerFromLoopbackOnly(t *testing.T) {
 	if body.User != nil {
 		t.Fatal("dev login accepted a forwarded request")
 	}
+
+	// A loopback address reached through another hostname (DNS rebinding) is not local.
+	rebound, err := http.NewRequestWithContext(t.Context(), "GET", server.URL+"/api/session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebound.Host = "attacker.example.test:8080"
+	reboundResponse, err := anon.Do(rebound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reboundResponse.Body.Close()
+	var reboundBody struct {
+		User *struct{ Role string } `json:"user"`
+	}
+	if err := json.NewDecoder(reboundResponse.Body).Decode(&reboundBody); err != nil {
+		t.Fatal(err)
+	}
+	if reboundBody.User != nil {
+		t.Fatal("dev login accepted a rebound hostname")
+	}
 }
 
 func TestDevLoginDoesNotReplaceAnExistingSession(t *testing.T) {

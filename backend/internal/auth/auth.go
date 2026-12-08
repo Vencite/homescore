@@ -201,7 +201,17 @@ func loopback(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
 	return err == nil && ip != nil && ip.IsLoopback() &&
-		r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("Forwarded") == ""
+		r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("Forwarded") == "" && localHost(r.Host)
+}
+
+// localHost accepts only the loopback names, so a DNS-rebinding page cannot
+// reach dev login through a hostname that resolves to 127.0.0.1.
+func localHost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = hostport
+	}
+	return host == "localhost" || host == "127.0.0.1"
 }
 
 // devSession signs in the owner for local development when the password is not at hand.

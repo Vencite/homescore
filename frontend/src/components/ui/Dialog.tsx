@@ -187,7 +187,7 @@ export function Dialog({
           <div className="sheet-body">
             <p>{t('dialog.discardSummary')}</p>
             <div className="sheet-actions">
-              <button onClick={() => setDiscard(false)}>{t('dialog.keepEditing')}</button>
+              <button data-initial-focus="true" onClick={() => setDiscard(false)}>{t('dialog.keepEditing')}</button>
               <button className="danger" onClick={() => { setDiscard(false); close() }}>
                 {t('dialog.discard')}
               </button>

@@ -169,7 +169,7 @@ export function CompletionSheet({
         {request && <><strong>{request.text}</strong><CoverageSelection covers={covers} omitted={omitted} onChange={setOmitted} /></>}
         {forMember && <>
           <strong>{forMember.task.name} · {formatPoints(forMember.task.points)} {t('common.pointUnit')}</strong>
-          {members.isSuccess ? eligible.length ? <div className="field member-control">
+          {members.isSuccess ? eligible.length ? <div className="field member-control inline-field">
             {t('completion.recipient')}
             <AvatarSelector members={eligible} value={recipient} onChange={setRecipient}
               label={t('completion.recipient')} empty={t('completion.chooseRecipient')} />

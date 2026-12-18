@@ -54,7 +54,7 @@ export function ReminderComposer({ householdId, actor, onClose }: Props & { onCl
   return (
     <ReminderForm heading={t('reminders.new')} householdId={householdId} busy={action.busy} onClose={onClose}
       extraDirty={Boolean(recipient)} before={(
-        <div className="field member-control">
+        <div className="field member-control inline-field">
           {t('reminders.recipient')}
           <AvatarSelector members={eligible} value={selectedRecipient} onChange={setRecipient}
             label={t('reminders.recipient')} empty={t('completion.chooseRecipient')} />

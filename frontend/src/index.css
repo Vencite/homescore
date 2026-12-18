@@ -519,6 +519,7 @@ details[open] > summary::before { transform: rotate(45deg) }
 .reminder-option > svg { flex: none; opacity: 0 }
 .reminder-option[aria-pressed=true] { border-color: var(--accent-border); background: var(--selected); color: var(--hover) }
 .reminder-option[aria-pressed=true] > svg { opacity: 1; color: var(--primary) }
+.member-control.inline-field { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3) }
 .member-control .popover-anchor > button { max-width: 100%; text-align: start; overflow-wrap: anywhere }
 .field > .member-control .popover-anchor, .field > .member-control .popover-anchor > button { width: 100% }
 .field > .member-control .popover-anchor > button { justify-content: flex-start }
@@ -588,7 +589,6 @@ details[open] > summary::before { transform: rotate(45deg) }
 .mdi-results button { min-width: var(--control-size); padding: 0 }
 .mdi-results button[aria-pressed=true] { background: var(--selected); border-color: var(--primary) }
 
-.workload-header { align-items: center }
 .workload-metrics > div { display: grid; align-content: start; gap: var(--space-1) }
 .workload-metrics small { font-size: var(--type-sm) }
 .workload-averages { gap: var(--space-1) var(--space-3) }

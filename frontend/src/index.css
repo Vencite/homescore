@@ -368,6 +368,10 @@ html:has(.quick-launch-fab) {
     max-height: calc(var(--sheet-toast-space) - var(--space-2));
     overflow: auto;
   }
+  dialog[data-sheet-fullscreen]:modal > .toast-host {
+    top: auto;
+    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
   .compact-dialog .completion-body { padding: var(--space-3) var(--space-4); gap: var(--space-3) }
   .compact-dialog .sheet-header,.compact-dialog .dialog-footer { padding-inline: var(--space-3) }
 }

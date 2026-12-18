@@ -22,6 +22,7 @@ HomeScore 0.5.2 makes the completion sheet compact and easier to use on phones. 
 ### Fixed
 
 - Remove the empty band above the completion sheet on phones.
+- Show save messages at the bottom of full-screen sheets so they do not cover the close button.
 
 [Full comparison](https://github.com/Vencite/homescore/compare/v0.5.1...v0.5.2)
 

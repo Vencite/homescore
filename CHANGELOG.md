@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.2
+
+HomeScore 0.5.2 makes the completion sheet compact and easier to use on phones. It also removes point calibration, which has been retired.
+
+### Added
+
+- Show when and by whom each catalogue task was last completed in the completion sheet.
+- Change the completion day with previous and next buttons beside the date, or open the calendar from the same control.
+- Use a complete catalogue list in the completion sheet, with suggestions first.
+
+### Changed
+
+- The completion sheet uses icon buttons for note and accounting week. The accounting week picker opens only on demand.
+- Task rows keep the name on the first line and place points and the add button in one column.
+- The on-demand flag actions read "Mark as needing doing" and "No longer needed" (Polish: "Oznacz do wykonania", "Nie trzeba już robić").
+- The recipient picker in reminders sits on one line with its label.
+- The close-without-saving prompt explains that the entered data will be lost and focuses "Keep editing" by default.
+- Point calibration is removed from Settings → Workload. Compatibility: `POST /api/catalog/scoring/preview` and `POST /api/catalog/scoring/apply` no longer exist and return 404. Clients that call them must stop. Existing task points are unchanged.
+
+### Fixed
+
+- Remove the empty band above the completion sheet on phones.
+
+[Full comparison](https://github.com/Vencite/homescore/compare/v0.5.1...v0.5.2)
+
 ## v0.5.1
 
 HomeScore 0.5.1 fixes the phone navigation drawer, which showed only icons.

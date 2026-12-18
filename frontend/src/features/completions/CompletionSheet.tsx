@@ -1,15 +1,17 @@
-import { CalendarDays, Search, StickyNote } from 'lucide-react'
+import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Search, StickyNote } from 'lucide-react'
+import { addDays, format, parseISO } from 'date-fns'
 import { AvatarSelector } from '../../components/ui/AvatarSelector'
 import { decimalInput, parseDecimal } from '../../lib/decimal'
 import { categoryName } from '../../lib/tasks'
 import { useTranslation } from 'react-i18next'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { WeekPicker } from './WeekPicker'
-import { displayDate, monday, range } from '../../lib/calendar'
+import { monday, range, relativeDay } from '../../lib/calendar'
 import { Dialog } from '../../components/ui/Dialog'
 import { TaskRow, QueryState, CoverageSelection } from '../../components/ui/JournalRows'
 import { useToast } from '../../lib/toast'
 import { useCompleteTask } from '../../lib/useCompleteTask'
+import { describeLastDone } from '../../lib/taskStatus'
 import { rankCatalog } from '../../lib/taskSearch'
 import { errorMessage } from '../../lib/api'
 import { useCorrectTaskLog, useHouseholdMembers, type TaskLog, type TaskLogInput } from '../../lib/taskLogs'
@@ -51,7 +53,7 @@ export function CompletionSheet({
   const [search, setSearch] = useState('')
   const [omitted, setOmitted] = useState<string[]>([])
   const [recipient, setRecipient] = useState('')
-  const [options, setOptions] = useState<'date' | 'note' | ''>('')
+  const [options, setOptions] = useState<'week' | 'note' | ''>('')
   const newSelfCompletion = !entry && !request && !forMember
   useLayoutEffect(() => {
     if (oneOff && prefillName.current) {
@@ -83,7 +85,7 @@ export function CompletionSheet({
   })
   const matching = search.trim()
     ? rankCatalog(active, search)
-    : (suggested.length ? suggested : active).slice(0, 4)
+    : [...suggested, ...active.filter(task => !suggested.includes(task))]
   const dirty =
     Boolean(catalogNote || recipient) || omitted.length > 0 ||
     name !== (entry?.task_name_snapshot ?? '') ||
@@ -274,20 +276,36 @@ export function CompletionSheet({
               </label>
         </div>}
         <div className="completion-options">
-          <button type="button" aria-expanded={options === 'date'} onClick={() => setOptions(options === 'date' ? '' : 'date')}>
-            <CalendarDays aria-hidden="true" />
-            {t('completion.dateAction', { date: !selectedDate || selectedDate === today ? t('date.today') : displayDate(selectedDate) })}
+          <div className="day-stepper" role="group" aria-label={t('completion.date')}>
+            <button type="button" className="icon-button" aria-label={t('completion.previousDay')}
+              disabled={!selectedDate} onClick={() => selectedDate && setDate(shiftDay(selectedDate, -1))}>
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <label>
+              <CalendarDays aria-hidden="true" />
+              <span>{selectedDate ? relativeDay(selectedDate, today) : t('date.today')}</span>
+              <input type="date" aria-label={t('completion.date')} value={selectedDate ?? ''} max={request ? today : undefined}
+                onChange={e => e.target.value && setDate(e.target.value)} />
+            </label>
+            <button type="button" className="icon-button" aria-label={t('completion.nextDay')}
+              disabled={!selectedDate || !today || selectedDate >= today} onClick={() => selectedDate && setDate(shiftDay(selectedDate, 1))}>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </div>
+          <button type="button" className="icon-button" aria-expanded={options === 'note'} data-set={activeNote ? '' : undefined}
+            aria-label={t(activeNote ? 'completion.noteAttached' : 'common.note')} title={t(activeNote ? 'completion.noteAttached' : 'common.note')}
+            onClick={() => setOptions(options === 'note' ? '' : 'note')}>
+            <StickyNote aria-hidden="true" />
           </button>
-          <button type="button" aria-expanded={options === 'note'} onClick={() => setOptions(options === 'note' ? '' : 'note')}>
-            <StickyNote aria-hidden="true" />{t(activeNote ? 'completion.noteAttached' : 'common.note')}
+          <button type="button" className="icon-button" aria-expanded={options === 'week'} data-set={week ? '' : undefined}
+            aria-label={t('completion.accountingWeek')} title={t('completion.accountingWeek')}
+            onClick={() => setOptions(options === 'week' ? '' : 'week')}>
+            <CalendarRange aria-hidden="true" />
           </button>
         </div>
         {activeNote && options !== 'note' && <p className="completion-note">{activeNote}</p>}
-        {week && <p className="completion-context">{t('completion.accountingWeek')} · {range(week)}</p>}
-        {options === 'date' && <div className="field">
-          <label>{t('completion.date')}<input type="date" value={selectedDate ?? ''} onChange={e => setDate(e.target.value)} /></label>
-          <WeekPicker date={selectedDate} value={week} onChange={setWeek} />
-        </div>}
+        {week && options !== 'week' && <p className="completion-context">{t('completion.accountingWeek')} · {range(week)}</p>}
+        {options === 'week' && <WeekPicker date={selectedDate} value={week} onChange={setWeek} />}
         {options === 'note' && <label>
           {t('common.note')}
           <textarea maxLength={2000}
@@ -307,6 +325,7 @@ export function CompletionSheet({
                   <TaskRow
                     key={task.id}
                     task={task}
+                    metadata={describeLastDone(task.statusInfo)}
                     preserveFocus={() => document.activeElement === searchInput.current}
                     onSave={async (covered_tasks) => {
                       const saved = await save({ ...dates, note: catalogNote, task: task.id, covered_tasks })
@@ -345,4 +364,8 @@ export function CompletionSheet({
       </form>
     </Dialog>
   )
+}
+
+function shiftDay(day: string, days: number) {
+  return format(addDays(parseISO(day), days), 'yyyy-MM-dd')
 }

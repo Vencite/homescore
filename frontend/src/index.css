@@ -187,7 +187,8 @@ button.settings-tile span:last-child { margin-left: auto }
   dialog[data-dragging]:not([data-closing]),dialog[data-dragging]:not([data-closing])::backdrop { transition: none }
   dialog[data-closing]:modal { translate: 0 105%; transition: opacity var(--motion-exit) var(--ease-exit), translate var(--motion-exit) var(--ease-exit) }
   .sheet-header { padding-top: var(--space-5) }
-  dialog[data-sheet-fullscreen] { width: 100%; height: var(--visible-height, 100dvh); max-height: none; border-radius: 0; padding-top: calc(var(--sheet-toast-space) + env(safe-area-inset-top)) }
+  dialog[data-sheet-fullscreen] { inset: var(--visible-top, 0px) 0 auto; margin: 0; width: 100%; height: var(--visible-height, 100dvh); max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top) }
+  dialog[data-sheet-fullscreen] > .sheet-header { align-items: center; padding-block: var(--space-1); padding-inline-end: var(--space-2) }
   dialog[data-sheet-fullscreen] > .sheet-body { flex: 1; align-content: start }
   [data-swipe] > .sheet-header { position: relative; touch-action: pinch-zoom }
   [data-swipe] > .sheet-header::before { content: ''; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; background: var(--handle); border-radius: var(--radius-xs) }
@@ -718,7 +719,15 @@ details[open] > summary::before { transform: rotate(45deg) }
 .segments-wide { width: 100% }
 .segments-wide > button { flex: 1 1 0; overflow-wrap: anywhere }
 .completion-options { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) }
+@media (max-width: 767px) { .completion-options { flex-wrap: nowrap } .completion-options > * { flex: none } }
 .completion-options button { padding-inline: var(--space-2); font-size: var(--type-sm) }
+.completion-options > .icon-button { position: relative; color: var(--primary) }
+.completion-options > .icon-button[data-set]::after { content: ''; position: absolute; top: var(--space-2); right: var(--space-2); width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--primary) }
+.day-stepper { flex: 1 1 auto; justify-content: space-between; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-control); min-height: var(--control-size) }
+.day-stepper .icon-button { border: 0; background: none; width: var(--space-8); min-width: 0; padding: 0 }
+.day-stepper label { position: relative; display: flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--type-sm); font-weight: 600; color: var(--primary); cursor: pointer }
+.day-stepper label svg { width: 1.1em; height: 1.1em }
+.day-stepper input { position: absolute; inset: 0; opacity: 0; width: 100%; min-height: 0; padding: 0; border: 0; cursor: pointer }
 .completion-note { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 .view-options[open] { display: grid; gap: var(--space-2) }
 .view-options label { margin: 0 }
@@ -734,12 +743,14 @@ details[open] > summary::before { transform: rotate(45deg) }
     row-gap: 0;
   }
   .task-row .row-copy { display: contents }
-  .task-row .task-headline { grid-column: 1 / -1 }
+  .task-row .task-headline { grid-column: 1; grid-row: 1 }
   .task-row .row-copy p { grid-column: 1; grid-row: 2; overflow-wrap: anywhere }
+  .task-row .row-copy p:empty { display: none }
+  .task-row:has(.row-copy > p:empty) .task-headline { grid-row: 1 / 3; align-self: center }
   .task-row .row-copy details { grid-column: 1 / -1; grid-row: 3 }
-  .task-row > .points { grid-column: 2; grid-row: 2 }
-  .task-row > .add-icon { grid-column: 3; grid-row: 2 }
-  .task-row > .popover-anchor { grid-column: 4; grid-row: 2 }
+  .task-row > .points { grid-column: 2; grid-row: 1 / 3; align-self: center }
+  .task-row > .add-icon { grid-column: 3; grid-row: 1 / 3; align-self: center }
+  .task-row > .popover-anchor { grid-column: 4; grid-row: 1 / 3; align-self: center }
 }
 
 .journal-row.task-row { transition: background-color var(--motion-control) var(--ease-standard) }

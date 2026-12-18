@@ -50,7 +50,7 @@ func TestWorkloadScheduling(t *testing.T) {
 		return call(client, "POST", "/api/completions", fmt.Sprintf(`{"task":%q,"idempotency_key":%q%s}`,
 			strings.TrimPrefix(path, "/api/tasks/"), key, extra), status)
 	}
-	history := save(owner, personal, "personal-a", "", 200)
+	save(owner, personal, "personal-a", "", 200)
 	checkJSON(t, call(owner, "GET", personal, "", 200), `"subject":"`+ownerID+`"`, `"status":"ok"`)
 	checkJSON(t, call(member, "GET", personal, "", 200), `"subject":"`+memberID+`"`, `"status":"no_history"`)
 	save(member, personal, "personal-b", "", 200)
@@ -58,37 +58,7 @@ func TestWorkloadScheduling(t *testing.T) {
 	save(owner, shared, "shared-a", "", 200)
 	checkJSON(t, call(member, "GET", shared, "", 200), `"status":"ok"`)
 
-	preview := func(selection string) string {
-		t.Helper()
-		body := call(owner, "POST", "/api/catalog/scoring/preview", selection, 200)
-		var report struct{ Confirmation string }
-		if err := json.Unmarshal([]byte(body), &report); err != nil || report.Confirmation == "" {
-			t.Fatalf("no calibration token: %s (%v)", body, err)
-		}
-		return report.Confirmation
-	}
-	selection := fmt.Sprintf(`{"minutes_per_point_hundredths":600,"selected":[%q]}`, strings.TrimPrefix(personal, "/api/tasks/"))
-	calibration := preview(selection)
-	call(member, "POST", "/api/catalog/scoring/preview", selection, 403)
-	call(owner, "PATCH", personal, `{"estimated_minutes":20}`, 200)
-	apply := func(confirmation string, status int) string {
-		t.Helper()
-		return call(owner, "POST", "/api/catalog/scoring/apply", strings.TrimSuffix(selection, "}")+fmt.Sprintf(`,"confirmation":%q}`, confirmation), status)
-	}
-	checkJSON(t, apply(calibration, 409), `"code":"calibration_changed"`)
-	calibration = preview(selection)
-	if _, err := db.Exec(`CREATE TRIGGER reject_points BEFORE UPDATE OF points ON tasks WHEN NEW.name='Personal fixture' BEGIN SELECT RAISE(ABORT,'fixture'); END`); err != nil {
-		t.Fatal(err)
-	}
-	apply(calibration, 400)
-	checkJSON(t, call(owner, "GET", personal, "", 200), `"points":1.5`)
-	if _, err := db.Exec("DROP TRIGGER reject_points"); err != nil {
-		t.Fatal(err)
-	}
-	checkJSON(t, apply(calibration, 200), `"updated":1`)
-	checkJSON(t, call(owner, "GET", personal, "", 200), `"points":3.25`)
-	checkJSON(t, call(owner, "GET", "/api/completions/"+idOf(t, history), "", 200), `"points_snapshot":1.5`)
-	apply(calibration, 409)
+	call(owner, "POST", "/api/catalog/scoring/preview", `{}`, 404)
 
 	need := task(`"name":"Personal need","points":2,"scope":"personal","cadence_type":"on_demand"`)
 	call(owner, "PATCH", need, `{"needs_done":true}`, 200)

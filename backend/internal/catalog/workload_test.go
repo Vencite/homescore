@@ -28,19 +28,6 @@ func TestWorkloadEstimate(t *testing.T) {
 	}
 }
 
-func TestCalibrationPoints(t *testing.T) {
-	for _, test := range []struct {
-		minutes, rate int
-		points        float64
-	}{
-		{30, 600, 5}, {20, 600, 3.25}, {5, 600, .75}, {3, 800, .5}, {1, 6000, .25}, {1440, 25, 100},
-	} {
-		if got := proposedPoints(test.minutes, test.rate); got != test.points {
-			t.Errorf("%d min at %d: got %g want %g", test.minutes, test.rate, got, test.points)
-		}
-	}
-}
-
 func TestRecurringMissingTimeForSelectedWeek(t *testing.T) {
 	week, _ := time.Parse(time.DateOnly, "2026-04-27")
 	fixture := snapshot{Week: week, Tasks: []catalogTask{

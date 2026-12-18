@@ -44,13 +44,11 @@ export function SettingsTiles({
   const [editing, setEditing] = useState(false)
   if (path === '/ustawienia/uzytkownicy')
     return <MembersPage user={user} onSession={onProfileSaved} />
-  if (path === '/ustawienia/bilans' || path === '/ustawienia/bilans/punktacja')
-    return <Workload scoring={path.endsWith('/punktacja')} owner={user.role === 'owner'} onNavigate={onNavigate} />
+  if (path === '/ustawienia/bilans') return <Workload />
   if (path === '/ustawienia/punktacja')
     return (
       <div className="card settings-page">
         <HouseholdPreferences owner={user.role === 'owner'} />
-        {user.role === 'owner' && <a className="nav-link" href="/ustawienia/bilans/punktacja">{t('workload.calibrate')}</a>}
       </div>
     )
   if (path === '/ustawienia/api') return <IntegrationTokens />

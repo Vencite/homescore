@@ -1479,57 +1479,6 @@ paths:
         '403': {$ref: '#/components/responses/HTTP403'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
-  /api/catalog/scoring/preview:
-    post:
-      summary: Preview point calibration
-      x-session-role: owner
-      security:
-      - sessionCookie: []
-      parameters:
-      - {$ref: '#/components/parameters/Actor'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/CalibrationInput'}
-      responses:
-        '200':
-          description: Calibration preview
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/CalibrationPreview'}
-        '400': {$ref: '#/components/responses/HTTP400'}
-        '401': {$ref: '#/components/responses/HTTP401'}
-        '403': {$ref: '#/components/responses/HTTP403'}
-        '412': {$ref: '#/components/responses/HTTP412'}
-        '415': {$ref: '#/components/responses/HTTP415'}
-        '500': {$ref: '#/components/responses/HTTP500'}
-  /api/catalog/scoring/apply:
-    post:
-      summary: Apply confirmed calibration to selected active tasks
-      x-session-role: owner
-      security:
-      - sessionCookie: []
-      parameters:
-      - {$ref: '#/components/parameters/Actor'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/CalibrationInput'}
-      responses:
-        '200':
-          description: Committed task count
-          content:
-            application/json:
-              schema: {type: object, required: [updated], properties: {updated: {type: integer}}}
-        '400': {$ref: '#/components/responses/HTTP400'}
-        '401': {$ref: '#/components/responses/HTTP401'}
-        '403': {$ref: '#/components/responses/HTTP403'}
-        '412': {$ref: '#/components/responses/HTTP412'}
-        '415': {$ref: '#/components/responses/HTTP415'}
-        '500': {$ref: '#/components/responses/HTTP500'}
-        '409': {$ref: '#/components/responses/HTTP409'}
   /api/recommendations:
     get:
       summary: Read ranked tasks
@@ -2807,40 +2756,6 @@ components:
         per_day: {$ref: '#/components/schemas/WorkloadEstimate'}
         rooms: {type: array, items: {$ref: '#/components/schemas/WorkloadGroup'}}
         categories: {type: array, items: {$ref: '#/components/schemas/WorkloadGroup'}}
-    CalibrationInput:
-      type: object
-      required: [minutes_per_point_hundredths]
-      additionalProperties: false
-      properties:
-        week: {type: string, format: date}
-        minutes_per_point_hundredths: {type: integer, minimum: 25, maximum: 6000}
-        include_non_goal: {type: boolean}
-        selected: {type: array, maxItems: 5000, items: {type: string}}
-        confirmation: {type: string, description: "Required for apply, from an identical preview request"}
-    CalibrationPreview:
-      type: object
-      properties:
-        selected: {type: integer}
-        changed: {type: integer}
-        archived: {type: integer}
-        unknown: {type: integer}
-        excluded: {type: integer}
-        current_points: {type: number}
-        proposed_points: {type: number}
-        minutes: {type: number}
-        confirmation: {type: string}
-        rows:
-          type: array
-          items:
-            type: object
-            properties:
-              id: {type: string}
-              name: {type: string}
-              room: {type: string}
-              category: {type: string}
-              minutes: {type: integer}
-              current: {type: number}
-              proposed: {type: number}
     TaskInput: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 160}, room: {type: string}, category: {
           type: string, minLength: 1}, description: {type: string, maxLength: 2000}, aliases: {type: string, maxLength: 300},
         points: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 100}, task_type: {type: string, enum: [quick,

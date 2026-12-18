@@ -281,7 +281,6 @@ function App() {
     '/ustawienia/pomieszczenia': t('common.rooms'),
     '/ustawienia/punktacja': t('common.scoring'),
     '/ustawienia/bilans': t('workload.title'),
-    '/ustawienia/bilans/punktacja': t('workload.title'),
     '/ustawienia/api': t('common.integrations'),
     '/ustawienia/poczta': t('mail.title'),
     '/ustawienia/jezyk': t('common.language'),

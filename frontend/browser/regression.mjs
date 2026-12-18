@@ -169,8 +169,7 @@ test('mobile forms and cross-device preferences', { timeout: 120000 }, async () 
       await page.goto('/ustawienia')
       await page.locator('.settings-links a').first().waitFor()
       const settings = await page.locator('.settings-links a').evaluateAll(links => links.map(link => link.pathname))
-      const routes = new Set(['/', '/zadania', '/tydzien', '/statystyki', '/historia', '/przypomnienia', '/ustawienia',
-        '/ustawienia/bilans/punktacja', ...settings])
+      const routes = new Set(['/', '/zadania', '/tydzien', '/statystyki', '/historia', '/przypomnienia', '/ustawienia', ...settings])
       for (const [view, width] of [[page, 320], [desktopPage, 1440]]) {
         await view.setViewportSize({ width, height: 900 })
         for (const path of routes) {

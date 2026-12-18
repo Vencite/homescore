@@ -330,13 +330,11 @@ file correction or row exclusion. Relationship validation happens before
 confirmation and again inside the write transaction. CSV carries catalogue
 configuration. Personal need marks belong to individual users and are omitted.
 
-### Workload and calibration
+### Workload
 
 | Request | Access and input | Response and effect |
 |---|---|---|
 | `GET /api/catalog/workload?week=YYYY-MM-DD` | Member session or Bearer `read`. Monday defaults to the current local week. | Household and per-person estimates, recurring breakdown, unscheduled chores and weekly target comparison. |
-| `POST /api/catalog/scoring/preview` | Owner session, no Bearer. JSON calibration request. | Proposed values, current and proposed recurring goal points, unchanged estimated minutes, and confirmation when applicable. |
-| `POST /api/catalog/scoring/apply` | Owner session, no Bearer. Same request with confirmation. | Atomic `{"updated":2}`. Changed state or expired confirmation returns 409 `calibration_changed`. |
 
 For a recurring task, the estimate is active calendar days in the week
 divided by interval days, times one for shared tasks or the number of active
@@ -348,16 +346,6 @@ reported separately and do not enter daily capacity. Recurring totals
 treat tasks as standalone and form an upper bound when tasks cover one
 another. Only `counts_toward_weekly_goal` controls goal eligibility. The
 target uses the existing shared weekly goal and defaults to 20 per person.
-
-Calibration request fields are `minutes_per_point_hundredths` (25–6000, use
-600 for six minutes per point), optional `week`, `include_non_goal` (default
-false), and `selected` task IDs (omit to select all eligible proposals).
-Preview rounds to the nearest quarter point, half up, then clamps to
-0.25–100. Unknown times and archived tasks are excluded. Copy the
-`confirmation` from the exact selected preview into the apply request.
-A stale or repeated request must re-preview. Refetch the catalogue,
-recommendations and workload after applying. Past completion snapshots remain
-intact.
 
 ### Schedules and covered tasks
 

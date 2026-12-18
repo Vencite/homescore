@@ -13,7 +13,7 @@ const only = env.HOMESCORE_SCREENSHOT_ONLY ?? ''
 const theme = env.HOMESCORE_SCREENSHOT_THEME ?? 'light'
 const routes = ['/', '/zadania', '/tydzien', '/wydatki', '/statystyki', '/historia', '/przypomnienia',
   '/ustawienia', '/ustawienia/wyglad', '/ustawienia/jezyk', '/ustawienia/uzytkownicy', '/ustawienia/punktacja',
-  '/ustawienia/bilans', '/ustawienia/bilans/punktacja', '/ustawienia/pomieszczenia', '/ustawienia/kategorie',
+  '/ustawienia/bilans', '/ustawienia/pomieszczenia', '/ustawienia/kategorie',
   '/ustawienia/api', '/ustawienia/poczta', '/ustawienia/kopie-zapasowe', '/ustawienia/aktualizacje',
   '/ustawienia/diagnostyka', '/ustawienia/zarzadzanie-katalogiem'].filter(route => !only || route.includes(only))
 const widths = [['mobile', 390, 844], ['desktop', 1440, 900]]

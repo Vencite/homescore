@@ -134,8 +134,7 @@ rewriting any scoring snapshots. Graph edits affect future snapshots.
 
 Workload reads a consistent catalogue and goal snapshot independently of
 completion activity. Coverage is disclosed as possible overlap in standalone
-estimates. Calibration commits only selected task points after recomputing
-the owner-approved plan in a SQLite writer transaction.
+estimates.
 
 ## Expenses
 

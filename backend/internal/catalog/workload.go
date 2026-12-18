@@ -22,8 +22,6 @@ type Service struct {
 
 func (s Service) Register(mux web.Router, session *auth.Service) {
 	mux.Handle("GET /api/catalog/workload", session.Require(s.workload))
-	mux.Handle("POST /api/catalog/scoring/preview", session.RequireOwner(s.preview))
-	mux.Handle("POST /api/catalog/scoring/apply", session.RequireOwner(s.apply))
 }
 
 type estimate struct {

@@ -1,18 +1,17 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { addDays, format, parseISO } from 'date-fns'
-import { BarChart3, CalendarCheck, Check, Clock, SlidersHorizontal, Tag, Target, Scale } from 'lucide-react'
+import { BarChart3, CalendarCheck, Clock, Tag, Target, Scale } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RoomIcon } from '../../components/RoomIcon'
 import { workloadTimeState } from '../../lib/workloadTime'
 import { PeriodToolbar } from '../../components/ui/PeriodToolbar'
-import { SettingsRow } from '../../components/ui/SettingsRow'
 import { Dialog } from '../../components/ui/Dialog'
 import { QueryState } from '../../components/ui/JournalRows'
-import { ApiError, api, errorMessage } from '../../lib/api'
+import { api, errorMessage } from '../../lib/api'
 import { range } from '../../lib/calendar'
 import { decimalInput, parseDecimal } from '../../lib/decimal'
-import { categoryName, useCategoriesAll, useRoomsAll } from '../../lib/tasks'
+import { useCategoriesAll, useRoomsAll } from '../../lib/tasks'
 import { useToast } from '../../lib/toast'
 import { useUpsertWeeklyGoal } from '../../lib/weeklyGoals'
 
@@ -24,43 +23,21 @@ type Balance = {
   recurring: Estimate; unscheduled: Estimate; per_person: Estimate; per_day: Estimate
   rooms: Group[]; categories: Group[]
 }
-type Proposal = { id: string; name: string; room: string; category: string; minutes: number; current: number; proposed: number }
-type Preview = {
-  rows: Proposal[]; selected: number; changed: number; archived: number; excluded: number; unknown: number
-  current_points: number; proposed_points: number; minutes: number; confirmation?: string
-}
 function useBalance(week: string) {
   return useQuery({ queryKey: ['workload', week], queryFn: () => api<Balance>('/catalog/workload?week=' + encodeURIComponent(week)) })
 }
 
-type Options = { week: string; minutes_per_point_hundredths: number; include_non_goal: boolean; selected?: string[] }
-
-export function Workload({ scoring, owner, onNavigate }: { scoring: boolean; owner: boolean; onNavigate: (path: string) => void }) {
+export function Workload() {
   const { t } = useTranslation()
   const [selectedWeek, setWeek] = useState('')
   const current = useBalance('')
   const week = selectedWeek || current.data?.week || ''
   const balance = useBalance(selectedWeek)
   const move = (days: number) => setWeek(format(addDays(parseISO(week), days), 'yyyy-MM-dd'))
-  const tab = (path: string, label: string) => <a className="nav-link" aria-current={scoring === path.endsWith('/punktacja') ? 'page' : undefined}
-    href={path} onClick={(event) => {
-      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-        event.preventDefault()
-        onNavigate(path)
-      }
-    }}>{label}</a>
   return <section className="card workload">
-    <header className="section-head workload-header">
-      <nav className="segments" aria-label={t('workload.title')}>
-        {tab('/ustawienia/bilans', t('workload.balance'))}
-        {owner && tab('/ustawienia/bilans/punktacja', t('common.scoring'))}
-      </nav>
-    </header>
     {week && <PeriodToolbar range={range(week)} previous={() => move(-7)} next={() => move(7)}
       current={selectedWeek ? { label: t('weekly.current'), onClick: () => setWeek('') } : undefined} />}
-    {!balance.data ? <QueryState failed={balance.isError} retry={balance.refetch} /> : scoring
-      ? owner ? <Calibration key={week} week={week} recurring={balance.data.recurring} /> : <p role="alert">{t('settings.ownerRequired')}</p>
-      : <BalanceView key={week} value={balance.data} />}
+    {!balance.data ? <QueryState failed={balance.isError} retry={balance.refetch} /> : <BalanceView key={week} value={balance.data} />}
   </section>
 }
 
@@ -187,148 +164,6 @@ function BalanceView({ value }: { value: Balance }) {
           <p>{timeState === 'partial' || timeState === 'unknown' ? t('workload.capacityUnknown')
             : t('workload.capacityBalance', { value: (capacityValue >= value.per_day.minutes ? '+' : '') + minutes(capacityValue - value.per_day.minutes) })}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-      </div>
-    </Dialog>}
-  </>
-}
-
-function Calibration({ week, recurring }: { week: string; recurring: Estimate }) {
-  const { t, i18n } = useTranslation()
-  const cache = useQueryClient()
-  const notify = useToast()
-  const rooms = useRoomsAll('home')
-  const categories = useCategoriesAll('home')
-  const [rate, setRate] = useState('6')
-  const [include, setInclude] = useState(false)
-  const [selection, setSelection] = useState<string[]>()
-  const [room, setRoom] = useState('')
-  const [category, setCategory] = useState('')
-  const [confirmation, setConfirmation] = useState<{
-    options: Options; key: string; preview: Preview; token: string; stale: boolean
-  }>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [page, setPage] = useState(0)
-  const n = parseDecimal(rate)
-  const hundredths = Math.round(n * 100)
-  const valid = Number.isFinite(n) && Math.abs(n * 100 - hundredths) < .000001 && hundredths >= 25 && hundredths <= 6000
-  const options: Options = { week, minutes_per_point_hundredths: hundredths, include_non_goal: include, selected: selection }
-  const query = useQuery({
-    queryKey: ['workload', 'calibration', options],
-    queryFn: () => api<Preview>('/catalog/scoring/preview', 'POST', options), enabled: valid,
-    placeholderData: (previous) => previous,
-  })
-  const preview = query.data
-  const optionsKey = JSON.stringify(options)
-  const changed = Boolean(confirmation && (confirmation.key !== optionsKey ||
-    (query.isSuccess && !query.isPlaceholderData && preview?.confirmation !== confirmation.token)))
-  if (confirmation && changed && !confirmation.stale) {
-    setConfirmation({ ...confirmation, stale: true })
-  }
-  const ready = valid && !query.isFetching && !query.isError && !query.isPlaceholderData
-  const matches = preview?.rows.filter(row => (!room || row.room === room) && (!category || row.category === category)) ?? []
-  const selected = new Set(selection ?? preview?.rows.map(row => row.id))
-  const offered = new Set(preview?.rows.map(row => row.id))
-  const unavailable = selection?.filter(id => !offered.has(id)) ?? []
-  const allMatching = matches.length > 0 && matches.every(row => selected.has(row.id))
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 })
-  const pageSize = 15
-  const last = Math.max(0, Math.ceil(matches.length / pageSize) - 1)
-  const currentPage = Math.min(page, last)
-  function select(ids: string[], checked: boolean) {
-    const next = new Set(selected)
-    for (const id of ids) {
-      if (checked) next.add(id)
-      else next.delete(id)
-    }
-    setSelection([...next].sort())
-  }
-  async function apply() {
-    if (!confirmation || confirmation.stale || changed || busy || !ready) return
-    setBusy(true)
-    setError('')
-    try {
-      const result = await api<{ updated: number }>('/catalog/scoring/apply', 'POST', { ...confirmation.options, confirmation: confirmation.token })
-      setConfirmation(undefined)
-      notify({ text: t('workload.applied', { value: result.updated }) })
-      void cache.invalidateQueries({ queryKey: ['tasks'] })
-      void cache.invalidateQueries({ queryKey: ['recommendations'] })
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.code === 'calibration_changed') {
-        setConfirmation({ ...confirmation, stale: true })
-      } else {
-        setError(errorMessage(failure, t('workload.calibrationFailed')))
-      }
-    } finally {
-      await cache.invalidateQueries({ queryKey: ['workload'] })
-      setBusy(false)
-    }
-  }
-  return <>
-    <SettingsRow icon={SlidersHorizontal} title={t('workload.rate')}>
-      <input aria-label={t('workload.rate')} inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} />
-    </SettingsRow>
-    <SettingsRow icon={Target} title={t('workload.includeNonGoal')}>
-      <label className="settings-toggle"><input type="checkbox" aria-label={t('workload.includeNonGoal')} checked={include}
-        onChange={event => { setInclude(event.target.checked); setSelection(undefined) }} /></label>
-    </SettingsRow>
-    <div className="workload-controls">
-
-        <label>{t('common.room')}<select value={room} onChange={event => { setRoom(event.target.value); setPage(0) }}>
-          <option value="">{t('common.all')}</option>
-          {rooms.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label>{t('common.category')}<select value={category} onChange={event => { setCategory(event.target.value); setPage(0) }}>
-          <option value="">{t('common.all')}</option>
-          {categories.data?.map(item => <option key={item.id} value={item.id}>{categoryName(item)}</option>)}
-        </select></label>
-
-    </div>
-    {!valid ? <p role="alert">{t('workload.rateRange')}</p> : preview ? <>
-      <div className="toolbar workload-calibration-summary">
-        <strong>{t('workload.projectedPoints', { before: number.format(preview.current_points), after: number.format(preview.proposed_points) })}</strong>
-        <small>{workloadTimeState(recurring) === 'unknown' ? t('workload.timeUnknown') : workloadTimeState(recurring) === 'partial'
-          ? t('workload.timeKnown', { value: t('workload.minutes', { value: number.format(preview.minutes) }) })
-          : t('workload.minutes', { value: number.format(preview.minutes) })}</small>
-      </div>
-      {query.isError && <QueryState failed retry={query.refetch} />}
-      <small aria-live="polite">{t('workload.calibrationCounts', { selected: preview.selected, unknown: preview.unknown, archived: preview.archived, excluded: preview.excluded })}</small>
-      {!query.isFetching && unavailable.length > 0 && <button type="button" onClick={() => setSelection(selection?.filter(id => offered.has(id)))}>
-        {t('workload.clearUnavailable')}
-      </button>}
-      <label><input type="checkbox" checked={allMatching} disabled={!matches.length || busy}
-        onChange={event => select(matches.map(row => row.id), event.target.checked)} />{t('workload.selectMatching')}</label>
-      {!matches.length && <p>{t('workload.noProposals')}</p>}
-      <ul className="workload-rows scoring-rows ranked-list">{matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(row => <li key={row.id}>
-        <label><input type="checkbox" checked={selected.has(row.id)} disabled={busy} onChange={event => select([row.id], event.target.checked)} />{row.name}</label>
-        <small>{rooms.data?.find(item => item.id === row.room)?.name ?? t('common.noRoom')} · {t('workload.minutes', { value: row.minutes })}</small>
-        <span>{number.format(row.current)} → {number.format(row.proposed)} {t('common.pointUnit')}
-          {' '}({row.proposed > row.current ? '+' : ''}{number.format(row.proposed - row.current)})</span>
-      </li>)}</ul>
-      {last > 0 && <div className="toolbar">
-        <button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t('weekly.previous')}</button>
-        <span>{currentPage + 1} / {last + 1}</span>
-        <button disabled={currentPage === last} onClick={() => setPage(currentPage + 1)}>{t('weekly.next')}</button>
-      </div>}
-      <div className="page-actions"><button className="primary-button" disabled={!preview.confirmation || !ready || busy} onClick={() => {
-        if (!preview.confirmation) return
-        setError('')
-        setConfirmation({ options, key: optionsKey, preview, token: preview.confirmation, stale: false })
-      }}>
-        <Check size={17} />{t('workload.apply')}
-      </button></div>
-    </> : <QueryState failed={query.isError} retry={query.refetch} />}
-    {confirmation && <Dialog title={t('workload.apply')} pending={busy} onClose={() => setConfirmation(undefined)}>
-      <div className="sheet-body">
-        <p>{t('workload.applyCount', { value: confirmation.preview.changed })}</p>
-        {(confirmation.stale || changed || error) && <p className="form-error" role="alert">
-          {confirmation.stale || changed ? t('errors.calibration_changed') : error}
-        </p>}
-        <div className="sheet-actions">
-          <button type="button" disabled={busy} onClick={() => setConfirmation(undefined)}>{t('common.cancel')}</button>
-          <button type="button" className="primary-button" disabled={confirmation.stale || changed || !ready || busy}
-            onClick={() => void apply()}>{t('common.saveChanges')}</button>
-        </div>
       </div>
     </Dialog>}
   </>

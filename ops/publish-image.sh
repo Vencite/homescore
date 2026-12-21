@@ -4,7 +4,6 @@ set -euo pipefail
 package='user/packages/container/homescore'
 image='ghcr.io/vencite/homescore'
 tag=$VERSION
-if [[ $PUBLISH != true ]]; then tag="rehearsal-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"; fi
 
 check_package() {
   jq -c '{name, type:.package_type, visibility, owner:.owner.login, repository:.repository.full_name}' <<< "$1"

@@ -24,8 +24,11 @@
 - Run integration tests for deployment, updater, installer, database and
   infrastructure changes or targeted diagnosis. Reuse passing results while
   relevant inputs are unchanged. See [CI checks](docs/DEVELOPMENT.md#local-checks-and-ci).
-- Before publishing a stable release, require full CI, integration and a
-  successful GHCR rehearsal for the exact release version and SHA.
+- Release with one run of the [release workflow](docs/OPERATIONS.md#release-with-github-actions).
+  When the owner asks for the next version, choose it, finish its changelog
+  section, push, start the workflow and confirm the published release. The
+  workflow runs CI, and integration tests when the changes since the last
+  release need them.
 
 ## Stable versions and changelog
 

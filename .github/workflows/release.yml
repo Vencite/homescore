@@ -1,5 +1,5 @@
 name: Release
-run-name: ${{ inputs.publish && 'Publish' || 'Rehearse' }} ${{ inputs.version }}
+run-name: Release ${{ inputs.version }}
 
 on:
   workflow_dispatch:
@@ -8,10 +8,6 @@ on:
         description: Stable tag in the form vMAJOR.MINOR.PATCH
         required: true
         type: string
-      publish:
-        description: Publish a stable release (off rehearses with an isolated OCI tag)
-        type: boolean
-        default: false
       retain_draft:
         description: Keep verified assets in a draft for offline updater signing
         type: boolean
@@ -31,13 +27,15 @@ jobs:
       actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.diff.outputs.checks }}
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ inputs.version }}
-      PUBLISH: ${{ inputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Validate curated release notes
         run: bash ops/release-notes.sh "$VERSION" > /dev/null
@@ -54,29 +52,26 @@ jobs:
             exit 1
           fi
           [[ -z $(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\") | .id") ]]
-          if [[ $PUBLISH == true ]]; then
-            gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event workflow_dispatch \
-              --branch main --commit "$GITHUB_SHA" --status success --json displayTitle,headSha --limit 50 |
-              jq -e --arg title "Rehearse $VERSION" --arg sha "$GITHUB_SHA" 'any(.[]; .displayTitle==$title and .headSha==$sha)' >/dev/null ||
-              { echo 'A successful rehearsal for this tag and exact commit is required.' >&2; exit 1; }
-          fi
+      - name: Decide whether the changes since the last release need integration tests
+        id: diff
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          echo "checks=$(bash ops/ci-changes.sh "$(git rev-parse "$last^{commit}")")" >> "$GITHUB_OUTPUT"
 
-  # A successful same-version, same-SHA rehearsal already ran both suites.
   ci:
     needs: verify
-    if: '!inputs.publish'
     uses: ./.github/workflows/ci.yml
     with:
       full: true
 
   integration:
     needs: verify
-    if: '!inputs.publish'
+    if: needs.verify.outputs.checks == 'full'
     uses: ./.github/workflows/integration.yml
 
   image:
     needs: [verify, ci, integration]
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (inputs.publish || (needs.ci.result == 'success' && needs.integration.result == 'success')) }}
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.ci.result == 'success' && (needs.integration.result == 'success' || (needs.integration.result == 'skipped' && needs.verify.outputs.checks != 'full')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -94,7 +89,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-          PUBLISH: ${{ inputs.publish }}
         run: bash ops/publish-image.sh
 
   stable:
@@ -119,7 +113,6 @@ jobs:
           DIGEST: ${{ needs.image.outputs.digest }}
         run: bash ops/build-release-assets.sh "$VERSION" "$GITHUB_SHA" "$DIGEST" "$RUNNER_TEMP/homescore-assets"
       - name: Verify the draft assets and publish
-        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -131,7 +124,7 @@ jobs:
           assets="$RUNNER_TEMP/homescore-assets"
           bash ops/release-notes.sh "$VERSION" > "$RUNNER_TEMP/homescore-release-notes.md"
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
-          gh release create "$VERSION" "$assets/"* --verify-tag --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/homescore-release-notes.md"
+          gh release create "$VERSION" "$assets/"* --verify-tag --draft --target "$GITHUB_SHA" --title "$VERSION ($(TZ=Europe/Warsaw date +%d.%m.%Y))" --notes-file "$RUNNER_TEMP/homescore-release-notes.md"
           release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$VERSION\" and .draft) | .id")
           [[ $release_id =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" > "$RUNNER_TEMP/homescore-draft-assets.json"

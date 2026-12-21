@@ -242,22 +242,18 @@ Keep default workflow permissions read-only in **Settings → Actions → Genera
 
 The host reads public GitHub Releases and pulls from GHCR without credentials. The current updater ignores legacy `github-token`, `ghcr-user` and `ghcr-token` files. Revoke those tokens and remove the corresponding files if they were configured.
 
-Review the full diff from the latest stable release and choose an unused version using the SemVer rules in [AGENTS.md](../AGENTS.md). Add the curated version section to [CHANGELOG.md](../CHANGELOG.md), including the full comparison link. Both workflow modes validate that section, and publication uses it as the GitHub Release body. Specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The v0.2.0 minimum is `v0.2.0`: the published v0.1.0 tree is the legacy PocketBase application and is not an upgrade source, so keep its volumes and import that data separately. Supported 0.2.0-development builds of the Go and SQLite application count as compatible. The workflow requires the current main SHA and an unused version. The rehearsal runs full CI and integration checks. Publication reuses a successful rehearsal for the same version and SHA.
+Review the full diff from the latest stable release and choose an unused version using the SemVer rules in [AGENTS.md](../AGENTS.md). Add the curated version section to [CHANGELOG.md](../CHANGELOG.md), including the full comparison link. The workflow validates that section and uses it as the GitHub Release body. Specify the minimum app version in `ops/release-manifest.sh`. Raising the minimum stops older clients and identifies the intermediate version. The v0.2.0 minimum is `v0.2.0`: the published v0.1.0 tree is the legacy PocketBase application and is not an upgrade source, so keep its volumes and import that data separately. Supported 0.2.0-development builds of the Go and SQLite application count as compatible. The workflow requires the current main SHA and an unused version. One run tests, builds and publishes. Integration tests run only when the changes since the previous release touch deployment, the updater, the installer or the database.
 
 ```bash
-# Rehearse CI and public GHCR with the non-production rehearsal-* image tag
-gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=false
+gh workflow run release.yml --ref main -f version=v0.2.0
 gh run list --workflow release.yml
-
-# Owner runs this after a separate release decision
-gh workflow run release.yml --ref main -f version=v0.2.0 -f publish=true
 ```
 
-A rehearsal creates neither a Git tag nor a GitHub Release. Both modes prepare and verify all release assets at the exact SHA. Publication pushes the image, tags the verified commit and downloads the draft assets for byte-for-byte and checksum verification. The recorded GitHub asset digests must match before the workflow makes the release public. The updater skips drafts and prereleases. Actions uses `GITHUB_TOKEN` and synthetic data. Production SQLite, ZIPs, logs, keys and tokens stay on the host.
+The workflow prepares and verifies all release assets at the exact SHA. It pushes the image, tags the verified commit and downloads the draft assets for byte-for-byte and checksum verification. The recorded GitHub asset digests must match before the workflow makes the release public. The updater skips drafts and prereleases. Actions uses `GITHUB_TOKEN` and synthetic data. Production SQLite, ZIPs, logs, keys and tokens stay on the host.
 
 #### Manual release recovery commands
 
-On a trusted workstation use a publisher account, a new version and the exact verified SHA. Run the [local checks and container rehearsal](DEVELOPMENT.md#local-checks-and-ci) for that SHA before publishing. Verify public visibility and package linkage before and after publishing the image. Pull anonymously by digest with an empty Docker configuration.
+On a trusted workstation use a publisher account, a new version and the exact verified SHA. Run the [local checks and container check](DEVELOPMENT.md#local-checks-and-ci) for that SHA before publishing. Verify public visibility and package linkage before and after publishing the image. Pull anonymously by digest with an empty Docker configuration.
 
 ```bash
 git fetch origin main

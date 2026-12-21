@@ -56,7 +56,7 @@ or `HOMESCORE_SCREENSHOT_ONLY=<route part>` to vary the run.
 
 For deployment changes, validate Compose and test in a separate project
 with private test volumes and a free loopback port. For a full local
-container rehearsal, use this sequence with Docker and Compose available:
+container check, use this sequence with Docker and Compose available:
 
 ```bash
 docker compose config --quiet
@@ -66,9 +66,8 @@ bash ops/test-update-compose.sh
 ```
 
 The upgrade and rollback test uses synthetic volumes and runs the integration
-test with `sudo`. Keep release rehearsal separate from routine edits and
-follow the [release procedure](OPERATIONS.md#release-with-github-actions) for
-GHCR verification of the exact release SHA.
+test with `sudo`. The [release workflow](OPERATIONS.md#release-with-github-actions)
+verifies the published GHCR image.
 
 [Fast CI](../.github/workflows/ci.yml) runs frontend and backend checks in
 parallel for pull requests and pushes to `main`. New application checks
@@ -81,7 +80,8 @@ installer fixtures, build-context checks, a Compose image build, and upgrade
 and rollback tests. Deployment, updater, installer, database and infrastructure
 changes trigger it automatically. Unknown paths or an unavailable diff run
 the full suite. Use **Run workflow** when diagnosing integration behavior.
-The release rehearsal runs both workflows in full for its exact commit.
+A release runs full CI, and integration when the changes since the previous
+release would trigger it.
 
 Run `bash ops/test-install.sh` for installer argument, artifact failure, port,
 transaction and Tailscale checks against synthetic command fixtures. This

@@ -12,8 +12,9 @@ import { ToastProvider } from './components/ui/ToastProvider'
 import { animateEnter } from './components/ui/motion'
 import { UserAvatar } from './components/UserAvatar'
 import { ApiUserContext, setApiUser } from './lib/api'
-import { useEffect, useCallback, useRef, useLayoutEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useCallback, useRef, useLayoutEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { renewPush, takeNotificationPath } from './lib/push'
 import { loadSession, logout, type SessionState, type GuestSession } from './lib/homescore'
 import { AuthShell, LoginScreen, SetupScreen } from './features/auth/AuthScreen'
 import { catalogueAdmin, maintenanceTabs } from './features/settings/maintenanceTabs'
@@ -204,6 +205,26 @@ function App() {
     window.scrollTo(0, 0)
   }
 
+  const openNotification = useEffectEvent(async () => {
+    const target = await takeNotificationPath().catch(() => undefined)
+    if (target) navigate(target)
+  })
+  useEffect(() => {
+    if (!displayedUserId) return
+    void renewPush(displayedUserId).catch(() => undefined)
+    const open = () => { if (!document.hidden) void openNotification() }
+    const message = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type === 'homescore-notification') void openNotification()
+    }
+    open()
+    document.addEventListener('visibilitychange', open)
+    navigator.serviceWorker?.addEventListener('message', message)
+    return () => {
+      document.removeEventListener('visibilitychange', open)
+      navigator.serviceWorker?.removeEventListener('message', message)
+    }
+  }, [displayedUserId])
+
   const accountChanged = async () => {
     await reloadSession()
     localStorage.setItem('homescore-session', String(Date.now()) + ':' + Math.random())
@@ -284,6 +305,7 @@ function App() {
     '/ustawienia/api': t('common.integrations'),
     '/ustawienia/poczta': t('mail.title'),
     '/ustawienia/jezyk': t('common.language'),
+    '/ustawienia/powiadomienia': t('push.title'),
     '/ustawienia/uzytkownicy': t('common.members'),
     ...(session.user.role === 'owner' ? Object.fromEntries([...maintenanceTabs, catalogueAdmin].map(({ path, label }) => [path, t(label)])) : {}),
   }

@@ -32,6 +32,14 @@ Deleting a catalogue task cancels its pending reminders. Deactivating a member
 cancels their pending incoming reminders in the same transaction. The database backup
 includes reminder records, links and idempotency keys.
 
+[Push](../backend/internal/push/) encrypts notifications for each device and
+sends them to the browser vendor's push service. A subscription belongs to a
+session and is deleted with it. The signing key is created on first use and
+stored in SQLite. New reminders are announced after commit in the background.
+A reminder is announced once per due date and marked before sending, so a
+failure can lose a notification but not repeat it. The inbox is the source of
+truth.
+
 ## Completions and scoring weeks
 
 A completion has an execution date and a Monday-based accounting week.

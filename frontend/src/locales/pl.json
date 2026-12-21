@@ -932,5 +932,20 @@
   "members.count_other": "{{count}} osoby",
   "members.you": "Ty",
   "rooms.namePlaceholder": "np. Kuchnia",
-  "categories.namePlaceholder": "np. Pranie"
+  "categories.namePlaceholder": "np. Pranie",
+  "push.title": "Powiadomienia",
+  "push.device": "Powiadomienia na tym urządzeniu",
+  "push.enable": "Włącz",
+  "push.disable": "Wyłącz",
+  "push.state.on": "Włączone",
+  "push.state.off": "Wyłączone",
+  "push.state.denied": "Zablokowane w ustawieniach telefonu lub przeglądarki. Zezwól tam na powiadomienia HomeScore i otwórz aplikację ponownie.",
+  "push.state.install": "Na iPhonie najpierw dodaj HomeScore do ekranu głównego i otwórz aplikację z ikony.",
+  "push.state.insecure": "Powiadomienia działają tylko pod adresem HTTPS.",
+  "push.state.unsupported": "Ta przeglądarka nie obsługuje powiadomień.",
+  "push.explanation": "Dostaniesz powiadomienie, gdy ktoś wyśle Ci przypomnienie, oraz o 8:00 w dniu terminu. Każde urządzenie włączasz osobno. Wylogowanie wyłącza powiadomienia do następnego logowania.",
+  "push.failed": "Nie udało się zmienić powiadomień.",
+  "errors.push_delivery_failed": "Serwer HomeScore nie może połączyć się z usługą powiadomień. Sprawdź jego dostęp do internetu.",
+  "errors.push_subscription_invalid": "Ta przeglądarka nie obsługuje powiadomień HomeScore.",
+  "settings.hint.push": "Przypomnienia na telefonie i komputerze"
 }

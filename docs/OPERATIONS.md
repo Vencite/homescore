@@ -35,6 +35,13 @@ API requests.
 On Android, use the browser's install option. In iOS Safari, choose
 **Share → Add to Home Screen**. HomeScore needs a connection to the server.
 
+Each member can turn on push notifications per device in
+**Settings → Notifications**. They need the HTTPS address and, on iPhone,
+iOS 16.4 or later with the app opened from the Home Screen. The server needs
+outbound HTTPS to the browser vendor's push service, such as
+`web.push.apple.com` or `fcm.googleapis.com`. A private address is enough
+because devices receive notifications from that service. Contents are encrypted.
+
 Keep any legacy `pocketbase/pb_data/` and other PocketBase files. The SQLite service needs a separate import for that format.
 
 ## Backups and restore

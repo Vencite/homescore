@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.6.0
+
+HomeScore 0.6.0 adds push notifications for reminders on phones and computers.
+
+### Added
+
+- Get a notification when someone sends you a reminder, and at 08:00 on its due date. Tap it to open the reminder.
+- Turn notifications on or off for each device in Settings → Notifications. Turning them on sends a test notification.
+
+### Upgrade notes
+
+- Notifications need HTTPS and outbound internet access from the server. On iPhone they need iOS 16.4 or later and the app added to the Home Screen.
+- The update adds two tables and a reminder column. The updater creates a backup first.
+
+[Full comparison](https://github.com/Vencite/homescore/compare/v0.5.3...v0.6.0)
+
 ## v0.5.3
 
 HomeScore 0.5.3 makes sending reminders as quick as logging a completion.

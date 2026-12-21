@@ -24,6 +24,7 @@ import (
 	"homescore/internal/database"
 	"homescore/internal/expenses"
 	"homescore/internal/maintenance"
+	"homescore/internal/push"
 	"homescore/internal/recommendations"
 	"homescore/internal/reminders"
 	"homescore/internal/scoring"
@@ -113,9 +114,16 @@ func run() error {
 		defer close(scheduleDone)
 		ops.RunScheduleWhile(scheduleCtx, func() bool { return !updater.Gated() })
 	}()
+	dueDone := make(chan struct{})
+	go func() {
+		defer close(dueDone)
+		reminders.Service{DB: ops.DB, Location: location, Push: &push.Service{DB: ops.DB}}.
+			RunDue(scheduleCtx, func() bool { return !updater.Gated() })
+	}()
 	defer func() {
 		stopSchedule()
 		<-scheduleDone
+		<-dueDone
 	}()
 	server := &http.Server{
 		Addr:              env("HOMESCORE_HOST", "0.0.0.0") + ":" + strconv.Itoa(port),
@@ -219,7 +227,9 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	taskCatalog.Register(mux, session.Require)
 	taskCatalog.RegisterBulkDeletion(mux, session.RequireOwner)
 	catalog.Service{DB: db, Location: location}.Register(mux, session)
-	reminders.Service{DB: db}.Register(mux, session.Require)
+	notifications := &push.Service{DB: db}
+	notifications.Register(mux, session)
+	reminders.Service{DB: db, Location: location, Push: notifications}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	expenses.Service{DB: db, Location: location}.Register(mux, session)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)

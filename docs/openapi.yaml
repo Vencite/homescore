@@ -1619,6 +1619,90 @@ paths:
         '404': {$ref: '#/components/responses/HTTP404'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/push:
+    get:
+      summary: Read the key used to subscribe a device to notifications
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publicKey]
+                properties:
+                  publicKey: {type: string, description: Unpadded base64url VAPID public key}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/push/subscription:
+    put:
+      summary: Subscribe this device for the current session
+      description: Replaces an existing subscription with the same endpoint. It ends with the session.
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint, p256dh, auth]
+              properties:
+                endpoint: {type: string, format: uri, maxLength: 2048, description: HTTPS address at a supported browser push service}
+                p256dh: {type: string, description: Unpadded base64url device public key}
+                auth: {type: string, description: Unpadded base64url 16-byte device secret}
+                confirm: {type: boolean, default: false, description: Send a test notification and fail with push_delivery_failed if it is not accepted}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '409': {$ref: '#/components/responses/HTTP409'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+  /api/push/unsubscribe:
+    post:
+      summary: Remove one of your device subscriptions
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint]
+              properties:
+                endpoint: {type: string}
+      responses:
+        '200':
+          description: Success, also when the subscription does not exist
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Null'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/reminders:
     get:
       summary: List reminders for the acting participant

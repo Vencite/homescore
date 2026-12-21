@@ -6,11 +6,12 @@ import { LanguageSelect } from '../../locales/LanguageSelect'
 import type { Language } from '../../locales/language'
 import { api } from '../../lib/api'
 import { Maintenance } from './Maintenance'
+import { Notifications } from './Notifications'
 import { MailSettings } from './MailSettings'
 import { maintenanceTabs } from './maintenanceTabs'
 import { IntegrationTokens } from './IntegrationTokens'
 import { useState, type FormEvent } from 'react'
-import { KeyRound, DoorOpen, Users, SlidersHorizontal, PanelsTopLeft, Tag, Mail, Languages, ChevronRight, ChartNoAxesCombined, LogOut } from 'lucide-react'
+import { BellRing, KeyRound, DoorOpen, Users, SlidersHorizontal, PanelsTopLeft, Tag, Mail, Languages, ChevronRight, ChartNoAxesCombined, LogOut } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../lib/api'
 import { accountInput, addMember, type AuthUser } from '../../lib/homescore'
@@ -54,6 +55,7 @@ export function SettingsTiles({
   if (path === '/ustawienia/api') return <IntegrationTokens />
   const isOwner = user.role === 'owner'
   if (path === '/ustawienia/poczta') return isOwner ? <MailSettings user={user} /> : <p role="alert">{t('settings.ownerRequired')}</p>
+  if (path === '/ustawienia/powiadomienia') return <Notifications user={user.id} />
   if (path === '/ustawienia/jezyk') {
     return (
       <div className="settings-index">
@@ -74,6 +76,7 @@ export function SettingsTiles({
       rows: [
         { label: 'appearance.title', icon: PanelsTopLeft, path: appearancePath, hint: 'settings.hint.appearance' },
         { label: 'common.language', icon: Languages, path: '/ustawienia/jezyk', hint: 'settings.hint.language' },
+        { label: 'push.title', icon: BellRing, path: '/ustawienia/powiadomienia', hint: 'settings.hint.push' },
       ],
     },
     {

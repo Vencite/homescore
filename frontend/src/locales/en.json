@@ -926,5 +926,20 @@
   "members.count_few": "{{count}} members",
   "members.count_many": "{{count}} members",
   "rooms.namePlaceholder": "e.g. Kitchen",
-  "categories.namePlaceholder": "e.g. Laundry"
+  "categories.namePlaceholder": "e.g. Laundry",
+  "push.title": "Notifications",
+  "push.device": "Notifications on this device",
+  "push.enable": "Turn on",
+  "push.disable": "Turn off",
+  "push.state.on": "On",
+  "push.state.off": "Off",
+  "push.state.denied": "Blocked in your phone or browser settings. Allow HomeScore notifications there and reopen the app.",
+  "push.state.install": "On iPhone, add HomeScore to the Home Screen first and open it from its icon.",
+  "push.state.insecure": "Notifications only work at an HTTPS address.",
+  "push.state.unsupported": "This browser does not support notifications.",
+  "push.explanation": "You get a notification when someone sends you a reminder, and at 8:00 on its due date. Turn on each device separately. Signing out pauses notifications until you sign in again.",
+  "push.failed": "Could not change notifications.",
+  "errors.push_delivery_failed": "The HomeScore server cannot reach the push service. Check its internet access.",
+  "errors.push_subscription_invalid": "This browser does not support HomeScore notifications.",
+  "settings.hint.push": "Reminders on your phone and computer"
 }

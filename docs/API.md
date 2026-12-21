@@ -21,7 +21,7 @@ Use the instance address, such as `https://homescore.example.test`, with the `/a
 | `reminders:write` | Send and manage reminders as the token actor |
 | `expenses:read` | Read shared expense records, including attached locations and categories, and export CSV |
 | `expenses:write` | Edit shared expense records and categories, and preview or import CSV. Requires `expenses:read` |
-| Session only | Tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
+| Session only | Push subscriptions, tokens, members, profiles and avatars, household preferences, login, setup and all administrative operations |
 
 ## Response format
 
@@ -418,6 +418,18 @@ Only the sender and recipient can see a reminder. A cookie session uses the norm
 | `POST /api/reminders/{id}/cancel` | Sender session or sender token with `reminders:write`. No body | Terminal cancelled reminder |
 
 Inaccessible resources return 404. A transition on a terminal reminder returns 409. To resolve a catalogue reminder with points, submit its ID as optional `reminder` in the matching `POST /api/completions` request as the recipient. Tokens need both `reminders:write` and `completions:write`. The two writes commit together. Future dates return `reminder_actual_required` without changes. Correction retains the link and rejects future dates on linked completions with the same error. Deleting the linked completion reopens only that reminder, or cancels it if the recipient is inactive.
+
+## Push notifications
+
+A browser session can subscribe its own device. Members receive a notification for each new reminder and at 08:00 instance time on its due date. Bearer tokens cannot manage subscriptions, but reminders they send are announced. Delivery is best effort and does not change the reminder response.
+
+| Request | Access and input | Response and effect |
+| --- | --- | --- |
+| `GET /api/push` | Own session. No body | `{"publicKey":"…"}`, the instance VAPID key in unpadded base64url |
+| `PUT /api/push/subscription` | Own session. `endpoint`, `p256dh` and `auth` from the browser `PushSubscription`. Optional `confirm`, default false | `null`. Links the device to the session, up to 20 devices per member. Only Apple, Google, Mozilla and Microsoft push services are accepted, otherwise 400 (`push_subscription_invalid`). With `confirm`, sends a test notification. If it is not accepted, removes the subscription and returns 409 (`push_delivery_failed`) |
+| `POST /api/push/unsubscribe` | Own session. `{"endpoint":"…"}` | `null`. Removes the device if it belongs to the signed-in member |
+
+Subscriptions end with their session, including logout, expiry, password reset, account removal and restore. The endpoint and keys are never returned.
 
 ## curl examples
 

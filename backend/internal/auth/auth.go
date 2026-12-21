@@ -126,6 +126,14 @@ func (s *Service) RequireOwner(handler web.Handler) http.Handler {
 	}))
 }
 
+// RequireSession accepts a member's browser session and rejects Bearer tokens.
+func (s *Service) RequireSession(handler web.Handler) http.Handler {
+	return s.Require(sessionOnly(handler))
+}
+
+// SessionHash identifies the browser session behind a request.
+func SessionHash(r *http.Request) ([]byte, bool) { return cookieHash(r) }
+
 func checkActor(r *http.Request, user User) error {
 	if r.Header.Get("X-HomeScore-User") != user.ID {
 		return web.Error{Status: http.StatusPreconditionFailed, Message: "Sesja zmieniła się. Sprawdź konto i zapisz ponownie."}

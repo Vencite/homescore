@@ -14,10 +14,17 @@ import (
 	"time"
 
 	"homescore/internal/auth"
+	"homescore/internal/push"
 	"homescore/internal/web"
 )
 
-type Service struct{ DB *sql.DB }
+type Service struct {
+	DB       *sql.DB
+	Location *time.Location
+	Push     *push.Service
+	// Now replaces the local clock in tests.
+	Now func() time.Time
+}
 
 func (s Service) Register(mux web.Router, require func(web.Handler) http.Handler) {
 	mux.Handle("GET /api/reminders", require(s.list))
@@ -173,10 +180,15 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A reminder sent on its due date after the daily announcement is announced once, now.
+	announced := ""
+	if now := s.now(); input.Due == now.Format(time.DateOnly) && now.Hour() >= dueHour {
+		announced = input.Due
+	}
 	id = rand.Text()
-	result, err := tx.ExecContext(ctx, `INSERT INTO reminders(id,household,sender,recipient,sender_name,recipient_name,kind,text,task,note,due)
- SELECT ?,s.household,s.id,u.id,s.name,u.name,?,?,?,?,? FROM users s JOIN users u ON u.household=s.household
- WHERE s.id=? AND u.id=? AND s.active AND u.active`, id, input.Kind, name, task, input.Note, input.Due, actor, input.Recipient)
+	result, err := tx.ExecContext(ctx, `INSERT INTO reminders(id,household,sender,recipient,sender_name,recipient_name,kind,text,task,note,due,due_notified)
+ SELECT ?,s.household,s.id,u.id,s.name,u.name,?,?,?,?,?,? FROM users s JOIN users u ON u.household=s.household
+ WHERE s.id=? AND u.id=? AND s.active AND u.active`, id, input.Kind, name, task, input.Note, input.Due, announced, actor, input.Recipient)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +202,11 @@ func (s Service) create(w http.ResponseWriter, r *http.Request) (any, error) {
 	if _, err := tx.ExecContext(ctx, "INSERT INTO reminder_requests VALUES (?,?,?,?)", actor, input.Key, hash[:], id); err != nil {
 		return nil, err
 	}
-	return finish(ctx, tx, id, actor)
+	value, err := finish(ctx, tx, id, actor)
+	if err == nil {
+		s.announce(ctx, id)
+	}
+	return value, err
 }
 
 func pending(ctx context.Context, tx *sql.Tx, id, actor, field string) (string, sql.NullString, error) {

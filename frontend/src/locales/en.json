@@ -231,6 +231,8 @@
   "reminders.note": "Note (optional)",
   "reminders.due": "Due date (optional)",
   "reminders.send": "Send",
+  "reminders.sendNamed": "Send reminder: {{name}}",
+  "reminders.noDue": "No due date",
   "reminders.saved": "Reminder updated.",
   "reminders.sentToast": "Reminder sent.",
   "reminders.cancelledToast": "Reminder cancelled.",

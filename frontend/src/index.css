@@ -370,7 +370,10 @@ html:has(.quick-launch-fab) {
   }
   dialog[data-sheet-fullscreen]:modal > .toast-host {
     top: auto;
-    bottom: max(var(--space-3), env(safe-area-inset-bottom));
+    bottom: calc(var(--visible-bottom, 0px) + max(var(--space-3), env(safe-area-inset-bottom)));
+  }
+  dialog[data-sheet-fullscreen]:modal:has(> .dialog-footer) > .toast-host {
+    bottom: calc(var(--visible-bottom, 0px) + var(--control-size) + var(--space-6));
   }
   .compact-dialog .completion-body { padding: var(--space-3) var(--space-4); gap: var(--space-3) }
   .compact-dialog .sheet-header,.compact-dialog .dialog-footer { padding-inline: var(--space-3) }
@@ -529,7 +532,6 @@ details[open] > summary::before { transform: rotate(45deg) }
 .field > .member-control .popover-anchor > button { justify-content: flex-start }
 .field > .member-control .popover-anchor > button > svg:last-child { margin-inline-start: auto; color: var(--muted) }
 @media (max-width: 767px) {
-  .compact-dialog .reminder-form { padding: var(--space-3) var(--space-4); gap: var(--space-3) }
   .reminder-form .sheet-actions { margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); bottom: calc(-1 * var(--overlay-inset)) }
 }
 
@@ -642,11 +644,6 @@ details[open] > summary::before { transform: rotate(45deg) }
 
 
 @media (max-width: 767px) {
-  .compact-dialog .reminder-form .sheet-actions {
-    bottom: calc(-1 * var(--overlay-inset));
-    margin-inline: calc(-1 * var(--space-4));
-    padding-inline: var(--space-4);
-  }
   .workload-controls, .workload-metrics { gap: var(--space-3) }
 }
 

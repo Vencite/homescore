@@ -231,6 +231,8 @@
   "reminders.note": "Notatka (opcjonalna)",
   "reminders.due": "Termin (opcjonalny)",
   "reminders.send": "Wyślij",
+  "reminders.sendNamed": "Wyślij przypomnienie: {{name}}",
+  "reminders.noDue": "Bez terminu",
   "reminders.saved": "Zapisano przypomnienie.",
   "reminders.sentToast": "Wysłano przypomnienie.",
   "reminders.cancelledToast": "Anulowano przypomnienie.",

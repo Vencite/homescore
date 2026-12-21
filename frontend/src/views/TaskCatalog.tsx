@@ -10,6 +10,8 @@ import { SlidersHorizontal, ChevronRight, Search, Archive, CalendarClock, Circle
 import { RoomIcon } from '../components/RoomIcon'
 import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { CompletionSheet } from '../features/completions/CompletionSheet'
+import { ReminderComposer } from '../features/reminders/Reminders'
+import { useHouseholdMembers } from '../lib/taskLogs'
 import { groupKeys, groupRows, readCatalogView, sortCatalog, sortKeys, standardView, type CatalogView } from '../lib/catalogView'
 import { useToast } from '../lib/toast'
 import { errorMessage } from '../lib/api'
@@ -59,6 +61,9 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
   const [filters, setFilters] = useState(false)
   const [removing, setRemoving] = useState<Task | null>(null)
   const [delegating, setDelegating] = useState<Task | null>(null)
+  const [reminding, setReminding] = useState<Task | null>(null)
+  const members = useHouseholdMembers(householdId)
+  const canRemind = members.data?.some(({ active, user }) => active && user !== userId)
   const [action, setAction] = useState<Task | null>(null)
   const [editing, setEditing] = useState<Task | null | undefined>()
   const tasks = useTasks(householdId, true)
@@ -347,6 +352,12 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
                       setEditing(undefined)
                       setDelegating(task)
                     }}>{t('completion.forMember')}</button>}
+                    {canRemind && task.is_active && !task.archived_at && <button type="button" onClick={() => {
+                      close()
+                      if (!canLeaveEditor()) return
+                      setEditing(undefined)
+                      setReminding(task)
+                    }}>{t('reminders.dashboardSend')}</button>}
                     {task.cadence_type === 'on_demand' && task.is_active && (
                       <button disabled={update.isPending} onClick={() => { close(); mark(task) }}>
                         {task.needs_done ? t('catalog.clearMark') : t('catalog.flag')}
@@ -374,6 +385,7 @@ export function TaskCatalog({ householdId, path, userId }: { householdId: string
         </div>
       )}
       {delegating && <CompletionSheet householdId={householdId} forMember={{ task: delegating, actor: userId }} onClose={() => setDelegating(null)} />}
+      {reminding && <ReminderComposer householdId={householdId} actor={userId} task={reminding} onClose={() => setReminding(null)} />}
       {removing && <CatalogueDelete resource="tasks" id={removing.id} name={removing.name} onClose={() => setRemoving(null)} />}
       {action && (
         <Dialog

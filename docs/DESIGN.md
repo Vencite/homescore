@@ -143,7 +143,9 @@ Creation sheets focus their first field so the keyboard opens once, and
 repeated entry never closes it: "Save and add another" keeps the sheet,
 clears per-entry fields and returns focus without blurring (the button
 prevents the focus change on press). Enter in a name field moves to the next
-field instead of submitting.
+field instead of submitting. The reminder composer follows the completion
+sheet: each task row sends directly and the sheet stays open. Opened from a
+task menu, it covers that one task and closes after sending.
 
 ## Expense entry
 

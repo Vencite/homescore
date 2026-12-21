@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Check, Plus, LoaderCircle, UserRound } from 'lucide-react'
+import { Check, Plus, LoaderCircle, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { relativeDay } from '../../lib/calendar'
 import type { Task } from '../../lib/tasks'
@@ -17,6 +17,7 @@ export function TaskRow({
   children,
   onSave,
   preserveFocus,
+  action,
 }: {
   task: Task
   metadata?: string
@@ -24,6 +25,7 @@ export function TaskRow({
   children?: ReactNode
   onSave?: (covered?: string[]) => Promise<boolean>
   preserveFocus?: () => boolean
+  action?: { label: string; icon: LucideIcon }
 }) {
   const { t } = useTranslation()
   const { save, busy } = useCompleteTask()
@@ -36,7 +38,8 @@ export function TaskRow({
     return () => window.clearTimeout(timer)
   }, [acknowledged])
   const [omitted, setOmitted] = useState<string[]>([])
-  const covers = task.covers ?? []
+  const covers = action ? [] : task.covers ?? []
+  const Icon = action?.icon ?? Plus
   return (
     <li className="journal-row task-row" data-saved={acknowledged ? '' : undefined}>
       <div className="row-copy">
@@ -55,7 +58,7 @@ export function TaskRow({
           type="button"
           disabled={busy && !preserveFocus}
           aria-disabled={preserveFocus && busy}
-          aria-label={t('completion.logNamed', { name: task.name })}
+          aria-label={action?.label ?? t('completion.logNamed', { name: task.name })}
           onMouseDown={event => {
             // Touch taps can also dispatch mousedown before the native click.
             if (event.button === 0 && preserveFocus?.()) event.preventDefault()
@@ -77,7 +80,7 @@ export function TaskRow({
           }}
         >
           {saving ? <LoaderCircle className="spin" aria-hidden="true" />
-            : acknowledged ? <Check className="completion-check" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            : acknowledged ? <Check className="completion-check" aria-hidden="true" /> : <Icon aria-hidden="true" />}
         </button>
       )}
       {children}

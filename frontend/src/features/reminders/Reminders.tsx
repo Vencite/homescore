@@ -1,19 +1,20 @@
 import { AvatarSelector } from '../../components/ui/AvatarSelector'
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { Bell, Check, Plus, Send, Inbox } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Inbox, Plus, Search, Send, StickyNote } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { OverflowMenu } from '../../components/ui/OverflowMenu'
-import { QueryState } from '../../components/ui/JournalRows'
+import { QueryState, TaskRow } from '../../components/ui/JournalRows'
 import { CompletionSheet } from '../completions/CompletionSheet'
 import { api, errorMessage } from '../../lib/api'
-import { displayDate } from '../../lib/calendar'
+import { displayDate, relativeDay } from '../../lib/calendar'
 import { useReminder, useReminderPages, type Reminder } from '../../lib/reminders'
 import { rankCatalog } from '../../lib/taskSearch'
 import { useHouseholdMembers } from '../../lib/taskLogs'
-import { useTasks } from '../../lib/tasks'
+import { describeLastDone } from '../../lib/taskStatus'
+import { useTasks, type Task } from '../../lib/tasks'
 import { useToast } from '../../lib/toast'
 import { formatPoints, useScores } from '../../lib/weekScore'
 
@@ -43,61 +44,170 @@ function useReminderAction() {
   return { busy, run }
 }
 
-export function ReminderComposer({ householdId, actor, onClose }: Props & { onClose: () => void }) {
+export function ReminderComposer({ householdId, actor, task, onClose }: Props & { task?: Task; onClose: () => void }) {
   const { t } = useTranslation()
+  const formId = useId()
   const members = useHouseholdMembers(householdId)
   const eligible = members.data?.filter((member) => member.active && member.user !== actor) ?? []
   const [recipient, setRecipient] = useState('')
   const selectedRecipient = recipient || (eligible.length === 1 ? eligible[0].user : '')
+  const [kind, setKind] = useState<Reminder['kind']>('catalogue')
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
+  const [due, setDue] = useState('')
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [error, setError] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
+  const textInput = useRef<HTMLTextAreaElement>(null)
   const action = useReminderAction()
   const keys = useRef(new Map<string, string>())
+  const today = useScores().data?.today
+  const tasks = useTasks(householdId)
+  const catalogue = tasks.data?.filter((item) => item.is_active && !item.archived_at) ?? []
+  const matching = search.trim() ? rankCatalog(catalogue, search) : catalogue
+  // The phone keyboard can cover everything below the search field, so an
+  // active search moves that field to the top of the sheet.
+  useLayoutEffect(() => {
+    if (!search.trim()) return
+    function revealResults() {
+      const input = searchInput.current
+      const body = input?.closest<HTMLElement>('.sheet-body')
+      if (!input || !body || document.activeElement !== input || !window.matchMedia('(max-width: 767px)').matches) return
+      body.scrollTop += input.getBoundingClientRect().top - body.getBoundingClientRect().top
+    }
+    revealResults()
+    window.visualViewport?.addEventListener('resize', revealResults)
+    return () => window.visualViewport?.removeEventListener('resize', revealResults)
+  }, [search])
+  async function send(content: Pick<Draft, 'kind' | 'text' | 'task' | 'note'>) {
+    if (!eligible.some((member) => member.user === selectedRecipient)) {
+      setError(t('completion.chooseRecipient'))
+      return false
+    }
+    setError('')
+    const payload = { ...content, due, recipient: selectedRecipient }
+    const identity = JSON.stringify(payload)
+    const key = keys.current.get(identity) ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
+    keys.current.set(identity, key)
+    try {
+      const sent = await action.run('/reminders', 'POST', { ...payload, idempotency_key: key }, 'reminders.sentToast')
+      // The sheet stays open, so sending the same reminder again is a new request.
+      if (sent) keys.current.delete(identity)
+      return sent
+    } catch (failure) {
+      setError(errorMessage(failure, t('reminders.saveFailed')))
+      return false
+    }
+  }
+  async function sendTask(id: string) {
+    const sent = await send({ kind: 'catalogue', text: '', task: id, note: note.trim() })
+    if (sent) setNote('')
+    return sent
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (action.busy) return
+    if (task) {
+      if (await sendTask(task.id)) onClose()
+    } else if (kind === 'text' && text.trim() && await send({ kind, text: text.trim(), task: '', note: '' })) {
+      setText('')
+      textInput.current?.focus({ preventScroll: true })
+    }
+  }
+  const catalogueMode = Boolean(task) || kind === 'catalogue'
+  const problem = error && <p role="alert" className="form-error">{error}</p>
   return (
-    <ReminderForm heading={t('reminders.new')} householdId={householdId} busy={action.busy} onClose={onClose}
-      extraDirty={Boolean(recipient)} before={(
-        <div className="field member-control inline-field">
+    <Dialog title={t(task ? 'reminders.dashboardSend' : 'reminders.new')} onClose={onClose} pending={action.busy}
+      dirty={Boolean(text.trim() || note.trim())} compact fullScreen focusField={!task}
+      footer={task || kind === 'text' ? () => <button type="submit" form={formId} className="primary-button"
+        disabled={action.busy || (!task && !text.trim())} onMouseDown={(event) => event.preventDefault()}>
+        <Send aria-hidden="true" />{t(action.busy ? 'common.saving' : 'reminders.send')}
+      </button> : undefined}>
+      <form id={formId} className="sheet-body completion-body" onSubmit={submit}>
+        {task ? <strong>{task.name} · {formatPoints(task.points)} {t('common.pointUnit')}</strong> : (
+          <div className="segments segments-wide">
+            {(['catalogue', 'text'] as const).map((mode) => <button key={mode} type="button" aria-pressed={kind === mode}
+              onClick={() => setKind(mode)}>{t('reminders.mode.' + mode)}</button>)}
+          </div>
+        )}
+        {members.isSuccess ? eligible.length ? <div className="field member-control inline-field">
           {t('reminders.recipient')}
-          <AvatarSelector members={eligible} value={selectedRecipient} onChange={setRecipient}
+          <AvatarSelector members={eligible} value={selectedRecipient} onChange={(value) => { setRecipient(value); setError('') }}
             label={t('reminders.recipient')} empty={t('completion.chooseRecipient')} />
+        </div> : <p>{t('reminders.noRecipient')}</p> : <QueryState failed={members.isError} retry={members.refetch} />}
+        <div className="completion-options">
+          <div className="day-stepper" role="group" aria-label={t('reminders.due')}>
+            <button type="button" className="icon-button" aria-label={t('completion.previousDay')} disabled={!due || !today}
+              onClick={() => today && setDue(due > today ? shiftDay(due, -1) : '')}><ChevronLeft aria-hidden="true" /></button>
+            <label>
+              <CalendarDays aria-hidden="true" />
+              <span>{!due ? t('reminders.noDue') : today && due === shiftDay(today, 1) ? t('reminders.tomorrow') : relativeDay(due, today)}</span>
+              <input type="date" aria-label={t('reminders.due')} value={due} onChange={(event) => setDue(event.target.value)} />
+            </label>
+            <button type="button" className="icon-button" aria-label={t('completion.nextDay')} disabled={!today}
+              onClick={() => today && setDue(due ? shiftDay(due, 1) : today)}><ChevronRight aria-hidden="true" /></button>
+          </div>
+          {catalogueMode && <button type="button" className="icon-button" aria-expanded={noteOpen} data-set={note ? '' : undefined}
+            aria-label={t(note ? 'completion.noteAttached' : 'common.note')} title={t(note ? 'completion.noteAttached' : 'common.note')}
+            onClick={() => setNoteOpen(!noteOpen)}><StickyNote aria-hidden="true" /></button>}
         </div>
-      )}
-      disabled={!eligible.some((member) => member.user === selectedRecipient)}
-      save={async (draft) => {
-        const payload = { ...draft, recipient: selectedRecipient }
-        const identity = JSON.stringify(payload)
-        const key = keys.current.get(identity) ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
-        keys.current.set(identity, key)
-        return action.run('/reminders', 'POST', { ...payload, idempotency_key: key }, 'reminders.sentToast')
-      }}
-    />
+        {catalogueMode && (noteOpen ? <label>{t('common.note')}
+          <textarea maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
+        </label> : note && <p className="completion-note">{note}</p>)}
+        {!catalogueMode && <label>{t('reminders.text')}
+          <textarea ref={textInput} required maxLength={500} rows={3} value={text} onChange={(event) => setText(event.target.value)} />
+        </label>}
+        {!task && catalogueMode && <>
+          <label className="search-field">
+            <Search aria-hidden="true" />
+            <input ref={searchInput} data-initial-focus="true" type="search" aria-label={t('completion.searchTask')}
+              placeholder={t('dashboard.search')} value={search} onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
+          </label>
+          {problem}
+          {tasks.isPending || (tasks.isError && !tasks.data) ? <QueryState failed={tasks.isError} retry={tasks.refetch} /> : matching.length ? (
+            <ul>
+              {matching.map((item) => <TaskRow key={item.id} task={item} metadata={describeLastDone(item.statusInfo)}
+                action={{ label: t('reminders.sendNamed', { name: item.name }), icon: Send }}
+                preserveFocus={() => document.activeElement === searchInput.current} onSave={() => sendTask(item.id)} />)}
+            </ul>
+          ) : <p>{t(catalogue.length ? 'completion.noMatchingTasks' : 'catalog.emptyTasks')}</p>}
+        </>}
+        {(task || !catalogueMode) && problem}
+      </form>
+    </Dialog>
   )
 }
 
-function ReminderForm({ heading, householdId, busy, onClose, before, extraDirty, disabled, item, save }: {
-  heading: string; householdId: string; busy: boolean; onClose: () => void; before?: React.ReactNode
-  extraDirty?: boolean; disabled?: boolean; item?: Reminder; save: (draft: Draft) => Promise<boolean>
+function shiftDay(day: string, days: number) {
+  return format(addDays(parseISO(day), days), 'yyyy-MM-dd')
+}
+
+function ReminderForm({ householdId, busy, onClose, item, save }: {
+  householdId: string; busy: boolean; onClose: () => void; item: Reminder; save: (draft: Draft) => Promise<boolean>
 }) {
   const { t } = useTranslation()
   const [initial] = useState<Draft>(() => ({
-    kind: item?.kind ?? 'text', text: item?.kind === 'text' ? item.text : '', task: item?.task ?? '', note: item?.note ?? '', due: item?.due ?? '',
+    kind: item.kind, text: item.kind === 'text' ? item.text : '', task: item.task ?? '', note: item.note, due: item.due,
   }))
   const [draft, setDraft] = useState(initial)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [discard, setDiscard] = useState(false)
-  const formId = useId()
   const tasks = useTasks(householdId, false, { enabled: draft.kind === 'catalogue' })
   const catalogue = (tasks.data ?? []).filter((task) => task.is_active && !task.archived_at)
   const options = search.trim() ? rankCatalog(catalogue, search) : catalogue.slice(0, 4)
   const selected = catalogue.find(({ id }) => id === draft.task)
-  const chosen = selected?.name ?? (item?.task && item.task === draft.task ? item.text : '')
-  const dirty = extraDirty || draft !== initial
-  const canSend = draft.kind === 'text' ? Boolean(draft.text.trim()) : Boolean(selected || (item?.task && item.task === draft.task))
+  const chosen = selected?.name ?? (item.task && item.task === draft.task ? item.text : '')
+  const dirty = draft !== initial
+  const canSend = draft.kind === 'text' ? Boolean(draft.text.trim()) : Boolean(selected || (item.task && item.task === draft.task))
   function update(patch: Partial<Draft>) {
     setDraft((value) => ({ ...value, ...patch }))
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canSend || disabled || busy) return
+    if (!canSend || busy) return
     setError('')
     try {
       const payload = draft.kind === 'text' ? { ...draft, text: draft.text.trim(), task: '', note: '' } : { ...draft, text: '', note: draft.note.trim() }
@@ -106,22 +216,18 @@ function ReminderForm({ heading, householdId, busy, onClose, before, extraDirty,
       setError(errorMessage(failure, t('reminders.saveFailed')))
     }
   }
-  const action = <button type="submit" form={item ? undefined : formId} className="primary-button" disabled={busy || disabled || !canSend}>
-    {!item && <Send aria-hidden="true" />}{t(busy ? 'common.saving' : item ? 'common.saveChanges' : 'reminders.send')}
-  </button>
-  const form = (
-    <form id={formId} className={item ? 'reminder-form inline-task-form' : 'sheet-body reminder-form'} onSubmit={submit}
-      data-inline-draft={item ? (busy ? 'pending' : dirty ? 'dirty' : 'clean') : undefined}>
-      {before}
+  return (
+    <form className="reminder-form inline-task-form" onSubmit={submit}
+      data-inline-draft={busy ? 'pending' : dirty ? 'dirty' : 'clean'}>
       <div className="segments segments-wide">
         {(['text', 'catalogue'] as const).map((kind) => <button key={kind} type="button" aria-pressed={draft.kind === kind}
           onClick={() => update({ kind })}>{t('reminders.mode.' + kind)}</button>)}
       </div>
       {draft.kind === 'text' ? (
-        <label>{t('reminders.text')}<textarea autoFocus={Boolean(item)} required maxLength={500} rows={3} value={draft.text} onChange={(e) => update({ text: e.target.value })} /></label>
+        <label>{t('reminders.text')}<textarea autoFocus required maxLength={500} rows={3} value={draft.text} onChange={(e) => update({ text: e.target.value })} /></label>
       ) : (
         <>
-          <label>{t('completion.searchTask')}<input autoFocus={Boolean(item)} type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <label>{t('completion.searchTask')}<input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
           {tasks.isPending || tasks.isError ? <QueryState failed={tasks.isError} retry={tasks.refetch} /> : options.length ? (
             <ul className="reminder-options" aria-label={t('completion.searchTask')}>
               {options.map((task) => <li key={task.id}>
@@ -141,10 +247,10 @@ function ReminderForm({ heading, householdId, busy, onClose, before, extraDirty,
       )}
       <label>{t('reminders.due')}<input type="date" value={draft.due} onChange={(e) => update({ due: e.target.value })} /></label>
       {error && <p role="alert" className="form-error">{error}</p>}
-      {item && <div className="sheet-actions">
+      <div className="sheet-actions">
         <button type="button" disabled={busy} onClick={() => dirty ? setDiscard(true) : onClose()}>{t('common.cancel')}</button>
-        {action}
-      </div>}
+        <button type="submit" className="primary-button" disabled={busy || !canSend}>{t(busy ? 'common.saving' : 'common.saveChanges')}</button>
+      </div>
       {discard && <Dialog title={t('dialog.discardTitle')} onClose={() => setDiscard(false)}>
         <div className="sheet-body">
           <button type="button" onClick={() => setDiscard(false)}>{t('dialog.keepEditing')}</button>
@@ -153,8 +259,6 @@ function ReminderForm({ heading, householdId, busy, onClose, before, extraDirty,
       </Dialog>}
     </form>
   )
-  return item ? form : <Dialog title={heading} onClose={onClose} pending={busy} dirty={dirty} compact fullScreen
-    footer={() => action}>{form}</Dialog>
 }
 
 export function ReminderRows({ householdId, actor, items, compact = false, onOpen }: Props & {
@@ -186,7 +290,7 @@ export function ReminderRows({ householdId, actor, items, compact = false, onOpe
           const received = item.recipient === actor
           const linkable = item.kind === 'catalogue' && item.taskAvailable && item.task
           return edit?.id === item.id ? <li className="inline-task-editor" key={item.id}>
-            <ReminderForm item={edit} heading={t('common.edit')} householdId={householdId} busy={action.busy} onClose={() => {
+            <ReminderForm item={edit} householdId={householdId} busy={action.busy} onClose={() => {
               setEdit(undefined)
               requestAnimationFrame(() => document.getElementById('edit-reminder-' + item.id)?.focus())
             }}

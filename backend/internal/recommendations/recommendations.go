@@ -2,6 +2,7 @@ package recommendations
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"slices"
 	"strconv"
@@ -40,6 +41,19 @@ func (s Service) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return rank(active, minutes), nil
+}
+
+// Ranked returns the tasks suggested to a member, most urgent first.
+func (s Service) Ranked(ctx context.Context, now time.Time, user string) ([]tasks.Task, error) {
+	active, err := s.Tasks.List(ctx, false, now, user)
+	if err != nil {
+		return nil, err
+	}
+	var result []tasks.Task
+	for _, item := range rank(active, 0) {
+		result = append(result, item.Task)
+	}
+	return result, nil
 }
 
 func rank(active []tasks.Task, minutes int) []suggestion {

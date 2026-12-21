@@ -1,3 +1,4 @@
+import { NotificationTypes } from './NotificationTypes'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -27,7 +28,7 @@ export function Notifications({ user }: { user: string }) {
   }
   if (!state.data) return <QueryState failed={state.isError} retry={state.refetch} />
   const on = state.data === 'on'
-  return <div className="card settings-page">
+  return <div className="settings-index"><div className="card settings-page">
     <SettingsRow icon={BellRing} title={t('push.device')} description={t('push.state.' + state.data)}>
       {(on || state.data === 'off') && <button type="button" className={on ? undefined : 'primary-button'} disabled={busy}
         onClick={() => void change(on ? async () => { await disablePush(user); return 'off' } : () => enablePush(user))}>
@@ -37,4 +38,5 @@ export function Notifications({ user }: { user: string }) {
     {error && <p className="form-error" role="alert">{error}</p>}
     <p>{t('push.explanation')}</p>
   </div>
+  <NotificationTypes user={user} /></div>
 }

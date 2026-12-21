@@ -40,6 +40,14 @@ A reminder is announced once per due date and marked before sending, so a
 failure can lose a notification but not repeat it. The inbox is the source of
 truth.
 
+[Notifications](../backend/internal/notifications/) derives the other events
+from stored data once a minute, so undone work is not announced later. It
+pauses from 22:00 to 08:00 instance time and sends each member at most one
+message per check. `notification_log` records announced events for 60 days.
+Weekly thresholds are announced once per member and week, even after
+corrections. Completions are grouped until a member pauses for 10 minutes, or
+for at most 30 minutes. Members are never notified about their own work.
+
 ## Completions and scoring weeks
 
 A completion has an execution date and a Monday-based accounting week.

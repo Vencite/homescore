@@ -521,8 +521,8 @@ details[open] > summary::before { transform: rotate(45deg) }
 .reminder-form ul { display: grid; gap: var(--space-1) }
 .reminder-options { gap: var(--space-1) }
 .reminder-option { display: flex; width: 100%; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-color: transparent; border-radius: var(--radius-control); background: var(--surface-muted); text-align: start }
-.reminder-option .row-copy { display: grid; gap: var(--space-1) }
-.reminder-option .row-copy small { font-size: var(--type-sm); font-weight: var(--weight-400); color: var(--muted) }
+.reminder-option .row-copy,label > .row-copy { display: grid; gap: var(--space-1) }
+.reminder-option .row-copy small,label > .row-copy small { font-size: var(--type-sm); font-weight: var(--weight-400); color: var(--muted) }
 .reminder-option > svg { flex: none; opacity: 0 }
 .reminder-option[aria-pressed=true] { border-color: var(--accent-border); background: var(--selected); color: var(--hover) }
 .reminder-option[aria-pressed=true] > svg { opacity: 1; color: var(--primary) }

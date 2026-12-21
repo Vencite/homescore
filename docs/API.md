@@ -426,6 +426,8 @@ A browser session can subscribe its own device. Members receive a notification f
 | Request | Access and input | Response and effect |
 | --- | --- | --- |
 | `GET /api/push` | Own session. No body | `{"publicKey":"…"}`, the instance VAPID key in unpadded base64url |
+| `GET /api/push/preferences` | Own session. No body | Booleans `reminderDone` and `goalReached` (default true), `progress`, `behind`, `activity`, `suggestions`, `goalClose` and `weeklySummary` (default false), and `suggestionsHour` (default 17) |
+| `PATCH /api/push/preferences` | Own session. Any of the fields above. `suggestionsHour` is 8 to 21 in instance time | All preferences. Omitted fields keep their value. They apply to every device of the member |
 | `PUT /api/push/subscription` | Own session. `endpoint`, `p256dh` and `auth` from the browser `PushSubscription`. Optional `confirm`, default false | `null`. Links the device to the session, up to 20 devices per member. Only Apple, Google, Mozilla and Microsoft push services are accepted, otherwise 400 (`push_subscription_invalid`). With `confirm`, sends a test notification. If it is not accepted, removes the subscription and returns 409 (`push_delivery_failed`) |
 | `POST /api/push/unsubscribe` | Own session. `{"endpoint":"…"}` | `null`. Removes the device if it belongs to the signed-in member |
 

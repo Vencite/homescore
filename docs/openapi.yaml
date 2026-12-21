@@ -1640,6 +1640,47 @@ paths:
         '403': {$ref: '#/components/responses/HTTP403'}
         '412': {$ref: '#/components/responses/HTTP412'}
         '500': {$ref: '#/components/responses/HTTP500'}
+  /api/push/preferences:
+    get:
+      summary: Read which events notify you
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushPreferences'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '500': {$ref: '#/components/responses/HTTP500'}
+    patch:
+      summary: Change which events notify you
+      description: Omitted fields keep their value.
+      x-session-role: member
+      security: [{sessionCookie: []}]
+      parameters:
+      - {$ref: '#/components/parameters/Actor'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PushPreferencesPatch'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushPreferences'}
+        '400': {$ref: '#/components/responses/HTTP400'}
+        '401': {$ref: '#/components/responses/HTTP401'}
+        '403': {$ref: '#/components/responses/HTTP403'}
+        '412': {$ref: '#/components/responses/HTTP412'}
+        '415': {$ref: '#/components/responses/HTTP415'}
+        '500': {$ref: '#/components/responses/HTTP500'}
   /api/push/subscription:
     put:
       summary: Subscribe this device for the current session
@@ -2930,6 +2971,23 @@ components:
         updated: {type: string, format: date-time}
         resolved: {type: string, format: date-time, nullable: true}
         completion: {type: string, nullable: true}
+    PushPreferences:
+      allOf:
+      - {$ref: '#/components/schemas/PushPreferencesPatch'}
+      - {required: [reminderDone, goalReached, progress, behind, activity, suggestions, suggestionsHour, goalClose, weeklySummary]}
+    PushPreferencesPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        reminderDone: {type: boolean, description: Someone finished a reminder you sent}
+        goalReached: {type: boolean, description: Another member reached the weekly goal}
+        progress: {type: boolean, description: Another member reached 50% or 75% of the goal}
+        behind: {type: boolean, description: Another member leads by at least half the goal}
+        activity: {type: boolean, description: Another member completed tasks}
+        suggestions: {type: boolean, description: Daily list of due tasks}
+        suggestionsHour: {type: integer, minimum: 8, maximum: 21, description: Instance-local hour for suggestions}
+        goalClose: {type: boolean, description: You need at most a quarter of the goal on Sunday}
+        weeklySummary: {type: boolean, description: "Everyone's score on Monday"}
     ReminderPage:
       type: object
       required: [items, pending, more]

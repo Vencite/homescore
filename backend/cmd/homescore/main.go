@@ -24,6 +24,7 @@ import (
 	"homescore/internal/database"
 	"homescore/internal/expenses"
 	"homescore/internal/maintenance"
+	"homescore/internal/notifications"
 	"homescore/internal/push"
 	"homescore/internal/recommendations"
 	"homescore/internal/reminders"
@@ -120,10 +121,16 @@ func run() error {
 		reminders.Service{DB: ops.DB, Location: location, Push: &push.Service{DB: ops.DB}}.
 			RunDue(scheduleCtx, func() bool { return !updater.Gated() })
 	}()
+	eventsDone := make(chan struct{})
+	go func() {
+		defer close(eventsDone)
+		householdEvents(ops.DB, location, &push.Service{DB: ops.DB}).Run(scheduleCtx, func() bool { return !updater.Gated() })
+	}()
 	defer func() {
 		stopSchedule()
 		<-scheduleDone
 		<-dueDone
+		<-eventsDone
 	}()
 	server := &http.Server{
 		Addr:              env("HOMESCORE_HOST", "0.0.0.0") + ":" + strconv.Itoa(port),
@@ -227,13 +234,19 @@ func registerRoutes(mux web.Router, db *sql.DB, location *time.Location, secure 
 	taskCatalog.Register(mux, session.Require)
 	taskCatalog.RegisterBulkDeletion(mux, session.RequireOwner)
 	catalog.Service{DB: db, Location: location}.Register(mux, session)
-	notifications := &push.Service{DB: db}
-	notifications.Register(mux, session)
-	reminders.Service{DB: db, Location: location, Push: notifications}.Register(mux, session.Require)
+	devices := &push.Service{DB: db}
+	devices.Register(mux, session)
+	householdEvents(db, location, devices).Register(mux, session)
+	reminders.Service{DB: db, Location: location, Push: devices}.Register(mux, session.Require)
 	completions.Service{DB: db, Location: location}.Register(mux, session.Require)
 	expenses.Service{DB: db, Location: location}.Register(mux, session)
 	scoring.Service{DB: db, Location: location}.Register(mux, session.Require)
 	recommendations.Service{Location: location, Tasks: taskCatalog}.Register(mux, session.Require)
+}
+
+func householdEvents(db *sql.DB, location *time.Location, devices *push.Service) notifications.Service {
+	return notifications.Service{DB: db, Location: location, Push: devices,
+		Suggestions: recommendations.Service{Location: location, Tasks: tasks.Service{DB: db, Location: location}}}
 }
 
 func spa(directory string) http.Handler {
